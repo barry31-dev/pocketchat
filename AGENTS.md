@@ -114,6 +114,26 @@ with settled dependencies and disjoint write scopes may proceed independently.
 slice. Documentation, process-tool and test-only maintenance does not create a
 product slice.
 
+### 3.2 Reference-driven, complete user outcomes
+
+The maintainer's 2026-12-01 direction requires ongoing reference to both the
+ChatGPT and Claude reverse-engineering materials and complete feature loops.
+Use the [current roadmap](docs/chat-office-roadmap.zh-CN.md) and its
+[versioned reference synthesis](docs/chatgpt-claude-reference.zh-CN.md). Each
+feature contract records the relevant references from both lines, their limits
+or specific evidence gaps, and the decision to adopt, adapt or reject them.
+Do not equate the studied desktop/Codex host, Claude Desktop, Claude Code CLI
+and consumer web products, or copy proprietary source. Respect prohibited
+sources, including the user's ban on direct or indirect Apple Notes access.
+
+A feature closes only with its applicable user entry points, admitted inputs,
+usable result, failure/cancellation, restart/recovery, data lifecycle,
+proportionate verification and documentation. Explain inapplicable items.
+An isolated core, diagnostic, schema or green suite is a checkpoint, not the
+complete user outcome. Keep implementation, user acceptance, integration and
+publication separate. Reuse existing evidence; fresh reverse engineering and
+full product reruns are not required for every small change.
+
 ## 4. Local checks
 
 Run everything **from the package root**. Running `unittest discover` from a
@@ -195,6 +215,8 @@ this process only when the failure reveals a missing rule.
 | Question | Owner |
 |---|---|
 | Current slice and approval state | [`docs/slice-queue.md`](docs/slice-queue.md) or the product issues |
+| Long-term direction and feature completion | [`docs/chat-office-roadmap.zh-CN.md`](docs/chat-office-roadmap.zh-CN.md) |
+| ChatGPT / Claude references and limits | [`docs/chatgpt-claude-reference.zh-CN.md`](docs/chatgpt-claude-reference.zh-CN.md) |
 | Development, verification and release process | [`docs/development-and-release.md`](docs/development-and-release.md) |
 | Publication status | [`docs/release-ledger.md`](docs/release-ledger.md) |
 | Compatibility and deprecation | [`docs/compatibility.md`](docs/compatibility.md) |

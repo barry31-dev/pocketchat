@@ -34,7 +34,7 @@ trace 才是重点。其余一切都只是为了让「模型到底看到了什�
 ## 它不是什么
 
 - 没有通用工具调用。可选本地工具只包括 allowlist 读取、create-only 写入和只读记忆搜索。
-- 没有 Web UI、本地服务产品或打包桌面 App；同样没有云服务、账号体系或同步。
+- 可选办公网页仅监听本机 loopback；不做远程服务、打包桌面 App、云服务、账号体系或同步。
 - 没有向量检索或自动长期记忆。本地记忆必须显式写入，也不会静默注入 prompt。
 - 没有无界重试。可选 retry/fallback 有上限且全程记录。
 - 不带任何 provider SDK。它用 `urllib` 讲 OpenAI 兼容的 HTTP API，指向你配置的
@@ -42,7 +42,7 @@ trace 才是重点。其余一切都只是为了让「模型到底看到了什�
 
 ## 版本边界
 
-`v1.1.0` 是当前 CLI-only 源码版本。它沿用
+历史 `v1.1.0` 的 CLI-only 版本边界沿用
 [兼容与弃用策略](docs/compatibility.zh-CN.md) 与
 [provider 适配器契约](docs/provider-adapters.zh-CN.md) 以及
 [开发与发布流程](docs/development-and-release.zh-CN.md) 中记录的命令、退出码、
@@ -51,13 +51,14 @@ JSON envelope、文件格式与适配器边界。v1.1 的版本专属记录见
 [发布检查表](docs/release-1.0.zh-CN.md)。协作者规则见
 [AGENTS.md](AGENTS.md)；当前已批准切片见
 [切片队列](docs/slice-queue.md)，发布状态见
-[发布台账](docs/release-ledger.md)。未来 Agent 基础能力的证据门槛见
-[开发规划总则](docs/agent-development-master-plan.zh-CN.md)。候选下一步切片见
-[pc 下一步计划](docs/pc-next-steps.zh-CN.md)，入队后才开工；已实现证据字段与缺口见
+[发布台账](docs/release-ledger.md)。当前 [聊天与办公长期路线](docs/chat-office-roadmap.zh-CN.md)
+规定双端用户闭环，并参考 [ChatGPT／Claude 的版本化依据](docs/chatgpt-claude-reference.zh-CN.md)。
+[开发路线入口](docs/agent-development-master-plan.zh-CN.md) 区分现行方向与历史智能体阶段；
+[旧候选计划](docs/pc-next-steps.zh-CN.md) 不覆盖当前方向或自动激活任务。已实现证据字段与缺口见
 [证据矩阵](docs/pocketchat-evidence-matrix.md)。运行目标是 Linux、macOS、Windows 上的 CPython 3.9 与 3.13；当前本机验证只在
 macOS 上完成。包内保留跨平台 CI workflow；某个候选 SHA 是否实际跑绿，按该次
 Release 记录读取，不从运行目标或 workflow 存在本身外推。
-不包含 Web UI、本地 API、桌面端、远程服务或通用工具调用。
+上述历史 CLI-only 边界不限制已批准的本地办公入口；桌面端、远程服务和通用工具调用仍不在范围内。
 
 `v0.1.0` 是单 profile 的基础版：可安装的 CLI、一个配置好的 provider、
 `run`、`chat`、`show`、`export`、带终止事件的 trace，以及会话续接。2026-10-20
@@ -339,8 +340,9 @@ tool call id。已完成的 tool call 与结果会作为 additive session `tool_
 
 ## 范围
 
-PocketChat 只做 CLI。不规划、不支持、也不接受针对 Web UI、本地 API、桌面端、
-移动端、远程服务或通用工具调用的新开发。上面的显式本地工具边界就是完整工具面。
+PocketChat 保留现有 CLI 与已批准的 loopback 聊天／办公工作区，当前开发沿
+[办公路线图](docs/chat-office-roadmap.zh-CN.md) 推进。桌面端、原生移动端、远程服务和
+通用工具调用仍不在范围内；可选本地工具继续遵守显式 allowlist 边界。
 
 
 本包对凭据与证据所强制执行的安全规则收拢在
@@ -349,9 +351,9 @@ PocketChat 只做 CLI。不规划、不支持、也不接受针对 Web UI、本�
 
 ## 状态
 
-稳定 CLI 候选。对话内核、REPL 与会话持久化已实现。PocketChat 是面向 AI 构建者与
-技术团队的本地优先、trace-native、多模型对话 **CLI**。CLI 是唯一产品面；
-Web UI、桌面端与通用工具调用均不在范围内；显式本地工具面仍按上文提供。
+对话内核、REPL 与会话持久化已实现。当前开发通过 CLI 与已批准网页入口完善本地聊天和
+普通办公；实现及验收边界见 [办公契约](docs/office-web.zh-CN.md) 及其引用证据。
+发布事实只见 [发布台账](docs/release-ledger.md)。以下 CLI 回归保留原日期和范围。
 
 2026-10-28 的 CLI-only 回归在 CPython 3.9.6 与 3.13 上各通过 **371 tests**。
 另用 CPython 3.9 从源码建立干净 venv：模块从 `site-packages` 导入，包含 trace

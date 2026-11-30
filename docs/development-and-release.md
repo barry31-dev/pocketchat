@@ -5,7 +5,7 @@
 > publication ledger. This page is the process source for this package and
 > is intended to travel with the public repository.
 >
-> Version: 2026-11-14. Applies to the CLI and the approved local office entry.
+> Version: 2026-12-01. Applies to the CLI and the approved local office entry.
 
 ## 1. Operating model
 
@@ -98,6 +98,33 @@ Record the following separately; do not compress them into one status label:
 
 A local trace verifies that run only. A stub verifies the adapter shape, not a
 real provider. A schema declaration does not prove the event was emitted.
+
+### 2.4 Reference and feature completion
+
+The maintainer's 2026-12-01 direction requires both ChatGPT and Claude research
+to inform product development. Use the
+[reference synthesis](chatgpt-claude-reference.zh-CN.md) and
+[current roadmap](chat-office-roadmap.zh-CN.md), not the retired agent stages.
+For each feature contract, record:
+
+```text
+Reference IDs / studied product and version / relevant mechanism:
+Evidence gaps in either reference line:
+Adopt / adapt / reject, with the PocketChat reason:
+User entry -> selected input -> usable result:
+Failure / cancellation -> restart / recovery:
+Data lifecycle / verification / documentation / rollback:
+```
+
+Both lines must be considered; a missing mechanism is a named evidence gap,
+not a fabricated reference. Separate document reading from target execution.
+Existing synthesis and checks may be reused; small docs, style and regression
+work do not require new target runs. Apply the roadmap's eight completion
+exits to both clients where relevant, explaining inapplicable items. A core,
+diagnostic or green suite alone does not close a user feature. Implementation,
+user acceptance, reviewed integration and formal publication remain separate.
+This requirement neither widens the product scope nor adds a human signature
+to routine technical decisions.
 
 ## 3. Development
 
@@ -233,7 +260,8 @@ Before a release, check:
 - no key appears in config, JSON, request snapshots, traces, manifests or
   test artifacts;
 - paths in evidence remain workspace-relative where documented;
-- the package contains no removed Web/server surface.
+- the package contains no Web/server surface beyond the explicitly approved
+  loopback office entry.
 
 These are release gates, not a substitute for a product test.
 

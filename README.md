@@ -49,7 +49,7 @@ Explicitly save and accept project guidance, reopen with a current-config next-t
 
 ## Version boundaries
 
-`v1.1.0` is the current CLI-only source release. It keeps the command,
+The historical `v1.1.0` CLI-only version boundary keeps the command,
 exit-code, JSON-envelope, file-format and provider-adapter boundaries documented
 in [compatibility.md](docs/compatibility.md) and
 [provider-adapters.md](docs/provider-adapters.md). The development and release
@@ -59,17 +59,20 @@ in [slice-queue.md](docs/slice-queue.md) and publication status is in
 [release-ledger.md](docs/release-ledger.md). The version-specific v1.1 record
 is [release-1.1.md](docs/release-1.1.md); the v1.0.0
 candidate record remains [release-1.0.md](docs/release-1.0.md).
-The evidence-gated roadmap for future Agent foundations is in
-[agent-development-master-plan.zh-CN.md](docs/agent-development-master-plan.zh-CN.md).
-Candidate next slices are listed in
-[pc-next-steps.zh-CN.md](docs/pc-next-steps.zh-CN.md); they do not start until they
-are approved in the slice queue. Implemented evidence fields and remaining gaps
+The current [chat and office roadmap](docs/chat-office-roadmap.zh-CN.md) defines
+complete browser/CLI user journeys, informed by the versioned
+[ChatGPT and Claude references](docs/chatgpt-claude-reference.zh-CN.md).
+[Development navigation](docs/agent-development-master-plan.zh-CN.md) separates
+this direction from retired agent stages. Historical candidate slices in
+[pc-next-steps.zh-CN.md](docs/pc-next-steps.zh-CN.md) do not override that direction
+or activate work. Implemented evidence fields and remaining gaps
 are recorded in [pocketchat-evidence-matrix.md](docs/pocketchat-evidence-matrix.md).
 The runtime target is CPython 3.9 and 3.13 on Linux, macOS and Windows;
 current verification is local-only on macOS. The package carries a
 cross-platform CI workflow; whether it ran green for a particular candidate SHA
-is recorded per release, not inferred from the runtime target. No Web UI, local
-API, desktop client, remote service or general-purpose tool calling is in scope.
+is recorded per release, not inferred from the runtime target. The historical
+CLI-only boundary does not limit the approved local office entry above. Desktop
+clients, remote services and general-purpose tool calling remain outside scope.
 
 `v0.1.0` is the single-profile foundation: installable CLI, one configured
 provider, `run`, `chat`, `show`, `export`, traces with terminal events, and
@@ -405,10 +408,11 @@ orchestration and does not share a parent session.
 
 ## Scope
 
-PocketChat is CLI-only. It does not plan, support or accept new work for a Web
-UI, local API, desktop client, mobile client, remote service or general-purpose
-tool calling. The explicit local tool boundaries above are the complete tool
-surface.
+PocketChat supports the existing CLI and the approved loopback chat/office
+workspace. Current work follows the [office roadmap](docs/chat-office-roadmap.zh-CN.md).
+Desktop and native mobile clients, remote services and general-purpose tool
+calling remain outside scope. Optional local tools retain their explicit
+allowlisted boundaries.
 
 
 The rules this package enforces about credentials and the evidence it
@@ -418,11 +422,12 @@ formats and their compatibility rules are in
 
 ## Status
 
-Stable CLI candidate. The conversation kernel, the REPL and session persistence
-are implemented. PocketChat is a local-first, trace-native, multi-model
-conversation **CLI** for AI builders and technical teams. The CLI is the only
-product surface. Web UI, desktop clients and general-purpose tool calling are
-out of scope; the explicit local tool surface remains available as documented.
+The conversation kernel, REPL and session persistence are implemented. Current
+development extends local chat and ordinary office work through the CLI and
+approved browser entry; implementation and acceptance limits are recorded in
+[office-web.md](docs/office-web.md) and its referenced evidence. Publication
+facts remain in the [release ledger](docs/release-ledger.md). The following
+CLI regression results retain their original date and scope.
 
 On 2026-10-28 the CLI-only regression passed on CPython 3.9.6 and 3.13:
 371 tests each. A clean 3.9 venv installed from source reported the package

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — long-term chat and office roadmap
+
+- Require both ChatGPT and Claude reference findings, explicit evidence gaps and
+  complete user outcomes in feature contracts; preserve studied product/version
+  boundaries and distinguish document reading from target execution.
+- Reconcile the roadmap with existing office foundations, retain A01–A14 and
+  OF01–OF10, and prioritize the bounded P2 document-reading dependency before
+  writing/export and deterministic spreadsheet work. No runtime change or release.
+
 ## Unreleased — DOCX package check
 
 - Add read-only bounded DOCX package checks to the office CLI, with explicit

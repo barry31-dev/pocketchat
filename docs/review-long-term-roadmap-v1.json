@@ -1,0 +1,118 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "paths": [
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "README.md",
+    "README.zh-CN.md",
+    "docs/agent-development-master-plan.zh-CN.md",
+    "docs/chat-office-roadmap.zh-CN.md",
+    "docs/chatgpt-claude-reference.zh-CN.md",
+    "docs/development-and-release.md",
+    "docs/development-and-release.zh-CN.md",
+    "docs/handovers/2026-12-01-long-term-roadmap.md",
+    "docs/review-long-term-roadmap-v1.json"
+  ],
+  "categories": [
+    "docs"
+  ],
+  "tier": "low",
+  "review_depth": "quick",
+  "rounds": 1,
+  "round_decision": "review",
+  "round_scope": "full",
+  "findings": [],
+  "candidate_base": "fdf823f6227ad000f3aae584a1db5fa0f94029eb",
+  "scope": "Documentation-only long-term chat/office roadmap and ongoing reference/feature-completion requirements; no runtime, scope expansion, task activation or publication.",
+  "review_status": "approved-no-actionable-findings",
+  "reviewed_evidence": [
+    "User direction of 2026-12-01: development must refer to ChatGPT and Claude reverse materials and all features must form complete user loops.",
+    "C: fixed baseline fdf823f6227ad000f3aae584a1db5fa0f94029eb and existing office, foundations, reading contracts plus relevant review/handovers were read statically. This is not a runtime audit.",
+    "R: a separate read-only evidence audit examined selected sections of nine ordinary Markdown source reports. Product identities, studied versions, static/runtime limits and historical-run caveats are preserved in the reference synthesis; no original binary, complete upstream tree or historical runtime log was independently revalidated.",
+    "D: three official consumer-product pages returned HTTP 200 and were read on 2026-12-01. The Claude artifacts source redirected from article 9487310 to 17153992; the projects page distinguishes classic knowledge from a staged beta. No beta cloud/parallel feature enters PocketChat scope.",
+    "V: CPython 3.9.6 inline document assertions passed, exit 0: exact 11-path docs-only scope; queue and release ledger unchanged; 113 relative links resolve; four inbound heading fragments resolve; balanced fences, no private paths, English README; P1-P4, A01-A14, OF01-OF10, M01-M08 and 15 feature-family rows present. An initial inline-checker quoting syntax error was corrected before the successful check; it was not a product failure.",
+    "V: a separate CPython 3.9.6 SHA-256 check matched all nine source-report identities, exit 0. This checks report bytes only, not target behavior.",
+    "Independent fresh-context QUICK review, round 1, covered the complete tracked diff and all three untracked files, exactly the 11 declared paths. Approved with no actionable findings. Reviewer independently ran git diff --check and resolved 113 local Markdown targets; document hashes remained unchanged during that review.",
+    "The author completed only this record metadata after independent review. JSON, exact changed-path coverage, document hashes and whitespace are checked separately; no product validation is implied."
+  ],
+  "unverified_scope": "Product tests, build, browser/CLI journeys, parser/rendering/resource boundaries, provider quality, cross-platform acceptance and target application execution: not run. Historical R reports and source identity are not independent binary or historical-log validation. CI, remote integration and formal publication are not established by this record.",
+  "reviewed_documents": [
+    {
+      "path": "AGENTS.md",
+      "sha256": "4fa5ca4facd9bfb1d24772ee6a2e636c6fa33ef80eecb9bf7ec7e7a739331aaf"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "8d1c2468b778e890ad92b7ca1580811e7f36920397b58307edbeb1e2a77607ee"
+    },
+    {
+      "path": "README.md",
+      "sha256": "c1f386f8541e0ce2bd22610b84535f944b54614fde299e6f695551b4215f68ca"
+    },
+    {
+      "path": "README.zh-CN.md",
+      "sha256": "eccc2335aab7d6680370b7497d4ad594f7ec54f1385fb045e371f30e42d807bb"
+    },
+    {
+      "path": "docs/agent-development-master-plan.zh-CN.md",
+      "sha256": "942edebbe1ed69dcb9e782dc65d050e82f00b94755341deebc2a1026b92afff6"
+    },
+    {
+      "path": "docs/chat-office-roadmap.zh-CN.md",
+      "sha256": "6e3fe95e7b3ee943b2a95ea8d982049e7eff2ee57051ce0f305c118ddd042810"
+    },
+    {
+      "path": "docs/chatgpt-claude-reference.zh-CN.md",
+      "sha256": "7417a2170bc0f4edd2d980db5e53c39b874f4b535c3ad145ff090fc253df02c4"
+    },
+    {
+      "path": "docs/development-and-release.md",
+      "sha256": "b9be0bbb750772b6cdcb1c01296e250b2281973b73a551aa5f5ef57c9e2fcb76"
+    },
+    {
+      "path": "docs/development-and-release.zh-CN.md",
+      "sha256": "8a379c64fd598b6c0d190ec7cd83c645489514efb49cf9e510df9a132dc7ec6b"
+    },
+    {
+      "path": "docs/handovers/2026-12-01-long-term-roadmap.md",
+      "sha256": "20d73f9bbc6bbb808ce794dcd9ff7f6207691f70afb489fc9cc6b23bda52331a"
+    }
+  ],
+  "review_history": [
+    {
+      "reviewer_id": "01a22e55-42fc-7bc0-a87c-5e2e2fb35416",
+      "phase": "full-documentation-review",
+      "status": "approved-no-actionable-findings",
+      "coverage": "All 11 paths; no substantive file changes after review. Final review metadata is author-validated. External sources, archive hashes, historical target evidence and runtime behavior were not independently rerun by the reviewer."
+    }
+  ],
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS / CPython 3.9.6 / documentation only",
+      "command": "python3 - (inline Markdown, scope and roadmap assertions)",
+      "result": "Exit 0; 113 relative links, 4 inbound fragments, 11 exact paths, 15 feature families, stable acceptance IDs and M01-M08; no private paths; queue/ledger unchanged."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "nine ordinary Markdown source reports only",
+      "command": "python3 - (inline source-report SHA-256 comparison)",
+      "result": "Exit 0; all 9 report identities match."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "task diff",
+      "command": "git diff --check",
+      "result": "Exit 0; no whitespace errors."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "product runtime / build / real-model quality / target apps / formats / cross-platform",
+      "result": "Documentation-only change; no product or release check is inferred."
+    }
+  ]
+}
