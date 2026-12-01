@@ -96,6 +96,7 @@ class TerminalJourneyTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
+        (self.root / 'home').mkdir()
         self.path = self.root / 'custom.json'
         self.requests = []
         requests = self.requests
@@ -223,7 +224,7 @@ class TerminalJourneyTests(unittest.TestCase):
         t.until('Service:')
         t.send('/cancel\n')
         self.assertEqual(t.finish(), 2)
-        # Apple's system Python creates HOME/Library/Caches even for python -c pass.
+        # HOME is an explicit fixture; cancellation must add no product artifacts.
         self.assertEqual([p.name for p in self.root.iterdir()], ['home'])
 
     def test_existing_settings_and_declined_save_preserve_draft_through_restart(self):

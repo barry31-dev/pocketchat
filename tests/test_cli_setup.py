@@ -100,6 +100,40 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), before)
         self.assertEqual(history.read_text(), 'retained')
 
+    def test_keep_preserves_credential_names_matching_none_sentinel(self):
+        for env_name in ('NONE', 'None', 'none'):
+            with self.subTest(env_name=env_name):
+                raw = {'schema_version': '2', 'default_profile': 'a', 'profiles': {
+                    'a': {'base_url': 'https://example.invalid/v1', 'model': 'm',
+                          'api_key_env': env_name, 'requires_api_key': True}}}
+                self.path.write_text(json.dumps(raw))
+                with mock.patch.dict('os.environ', {}, clear=True), mock.patch(
+                        'socket.create_connection', side_effect=AssertionError('network')):
+                    result, output = self.flow('edit\na\n\n\n\ny\nn\n',
+                                               current_profile='a', live=True)
+                self.assertTrue(result.saved, output)
+                self.assertEqual(json.loads(self.path.read_text()), raw)
+                self.assertIsNone(result.applied_config)
+
+    def test_explicit_none_disables_a_sentinel_named_credential(self):
+        for env_name in ('NONE', 'None', 'none'):
+            for model_answers in ('\n', '/back\n\n\n'):
+                with self.subTest(env_name=env_name, model_answers=model_answers):
+                    raw = {'schema_version': '2', 'default_profile': 'a', 'profiles': {
+                        'a': {'base_url': 'https://example.invalid/v1', 'model': 'm',
+                              'api_key_env': env_name, 'requires_api_key': True}}}
+                    self.path.write_text(json.dumps(raw))
+                    with mock.patch.dict('os.environ', {}, clear=True), mock.patch(
+                            'socket.create_connection', side_effect=AssertionError('network')):
+                        result, output = self.flow(
+                            'edit\na\n\nnone\n' + model_answers + 'y\nn\n',
+                            current_profile='a', live=True)
+                    self.assertTrue(result.saved, output)
+                    raw['profiles']['a'].pop('api_key_env')
+                    raw['profiles']['a']['requires_api_key'] = False
+                    self.assertEqual(json.loads(self.path.read_text()), raw)
+                    self.assertIsNone(result.applied_config)
+
     def test_legacy_schema_is_read_only(self):
         self.path.write_text(json.dumps({'schema_version': '1', 'name': 'old',
             'provider': {'base_url': 'http://localhost/v1', 'model': 'a',

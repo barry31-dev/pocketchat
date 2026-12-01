@@ -2,6 +2,10 @@
 
 ## Unreleased — CLI setup navigation
 
+- Preserve credential-variable names when Keep is selected, including names
+  matching the `none` keyword; an explicitly entered `none` still disables
+  the credential requirement. Add interpreter-independent cancellation fixtures
+  and [integration regressions](docs/review-first-use-integration-v1.json).
 - Make the existing-configuration service choice return to the selected file's
   profile manager; explain the explicit config route when the target is absent.
 - Retain unsaved fields and the startup-default choice when Save is declined or

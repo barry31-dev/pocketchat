@@ -139,7 +139,7 @@ class _Terminal:
     def say(self, text):
         print(text, file=self.output, flush=True)
 
-    def ask(self, label, default=None):
+    def ask(self, label, default=None, *, with_keep=False):
         self.say('%s%s [/back, /cancel]' % (label, ' [Keep: %s]' % display(default) if default is not None else ''))
         line = self.reader.readline()
         if not line:
@@ -150,8 +150,8 @@ class _Terminal:
         if value.lower() == '/back':
             raise _Back()
         if not value and default is not None:
-            return default
-        return value
+            return (default, True) if with_keep else default
+        return (value, False) if with_keep else value
 
     def yes(self, label, default='n'):
         while True:
@@ -229,11 +229,17 @@ def _draft(t, raw, editing=None, seed=None):
     if editing is None:
         fields.append(('Profile name', seed[0] if seed else None, _name))
     values = {i: f[1] for i, f in enumerate(fields) if f[1] is not None}
+    credential_edited = False
     index = len(fields) - 1 if seed else 0
     while index < len(fields):
         label, default, validate = fields[index]
         try:
-            value = validate(t.ask(label, values.get(index, default)))
+            if validate is _credential:
+                answer, kept = t.ask(label, values.get(index, default), with_keep=True)
+                value = answer if kept else validate(answer)
+                credential_edited = credential_edited or not kept
+            else:
+                value = validate(t.ask(label, values.get(index, default)))
             if index == len(fields) - 1 and editing is None and raw and value in raw['profiles']:
                 raise ValueError('That profile exists. Return and choose Edit.')
             values[index] = value
@@ -251,7 +257,7 @@ def _draft(t, raw, editing=None, seed=None):
     record.update(base_url=base, model=model)
     # Keeping an existing credential choice preserves omitted/default fields.
     prior_credential = (original.get('api_key_env') if requires_api_key(original) else 'none')
-    if editing is None or credential != prior_credential:
+    if editing is None or credential_edited or credential != prior_credential:
         record['requires_api_key'] = credential != 'none'
         if credential == 'none':
             record.pop('api_key_env', None)

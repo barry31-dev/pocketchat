@@ -1,0 +1,223 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "paths": [
+    "CHANGELOG.md",
+    "docs/review-first-use-integration-v1.json",
+    "pocketchat/cli_setup.py",
+    "tests/test_cli_setup.py",
+    "tests/test_cli_setup_pty.py"
+  ],
+  "changed_paths": [
+    "CHANGELOG.md",
+    "docs/review-first-use-integration-v1.json",
+    "pocketchat/cli_setup.py",
+    "tests/test_cli_setup.py",
+    "tests/test_cli_setup_pty.py"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 2,
+  "round_decision": "review",
+  "round_scope": "Full cumulative candidate review, followed by credential and fixture correction delta only",
+  "candidate_base": "4aa0abfe3d262bbbc54fb865c77318431f3cce92",
+  "commit_or_candidate_sha": "self",
+  "scope": "Existing O1 maintenance: preserve credential settings when Keep is selected, distinguish explicit no-credential input, and make the terminal HOME fixture interpreter independent.",
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "Maintainer standing routine-development authorization and AGENTS.md proportionate regression maintenance."
+  },
+  "contract": {
+    "goal": "Keep must preserve valid existing credential-variable names, including NONE/None/none; explicit none must still disable credential requirements. Retain cancellation fixture portability.",
+    "not_doing": "New setup features, credential values/storage, provider requests, document parsing, browser changes, credential/account switching or formal publication.",
+    "done_when": "Observed credential Keep/explicit-none failures turn green; affected setup/config/terminal checks pass; independent new-diff review closes both findings. Remote CI and integration remain distinct pending gates.",
+    "exclusive_write_scope": [
+      "CHANGELOG.md",
+      "docs/review-first-use-integration-v1.json",
+      "pocketchat/cli_setup.py",
+      "tests/test_cli_setup.py",
+      "tests/test_cli_setup_pty.py"
+    ],
+    "evidence_location": "This record and matching terminal regression; full raw local outputs retained in the task checkpoint.",
+    "budget_stop": "One bounded fixture correction and delta review; do not repeat unrelated product/browser/build checks.",
+    "rollback": "Ordinary revert of the source/test/documentation correction; no schema migration. Existing affected credential choices require explicit restoration; a code revert cannot repair them.",
+    "user_entry_and_recovery": "Existing CLI setup/profile manager only; web setup remains deferred. Only explicit Save persists a credential change; Cancel/EOF and declined activation retain existing behavior. No data migration; already-altered settings are not automatically repaired."
+  },
+  "references": {
+    "source_type": "current code/tests/schema (C)",
+    "status": "verified",
+    "scope": "Existing O1 contracts and the versioned ChatGPT/Claude reference synthesis",
+    "result": "Reuse cli-first-use.md and cli-setup-navigation.md for ChatGPT M03/M07 and Claude M03/M07 explicit configuration identity and recovery. Neither reference proves Python startup cache behavior; local subprocess evidence owns that fact. No new target/research execution."
+  },
+  "findings": [
+    {
+      "id": "PTY-HOME-001",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "pty-cancel-test-requires-apple-interpreter-cache-side-effect",
+      "path": "tests/test_cli_setup_pty.py",
+      "reason": "The cancellation test required a home directory that Apple Python 3.9 creates incidentally, while Python 3.13 creates none. Create isolated HOME in setUp and retain the original no-extra-root-artifacts assertion. No product change."
+    },
+    {
+      "id": "SETUP-KEEP-CREDENTIAL-002",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "keep-normalizes-existing-credential-name-to-none-sentinel",
+      "path": "pocketchat/cli_setup.py",
+      "reason": "Observed two real-save regression methods failing in four subcases, then passing. Track whether the credential answer explicitly replaces a default; Keep bypasses none normalization, while explicit none updates authentication even for an existing lowercase none variable. Preserve that explicit choice through Back."
+    }
+  ],
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS arm64, Python 3.13.18, original 4aa0abf candidate",
+      "command": "python3.13 -m unittest discover -s tests -q",
+      "exit_code": 1,
+      "result": "2017 tests in91.708s, one failure and two skips. The sole failure expected ['home'] but observed an empty root after successful cancellation."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Same original candidate, focused RED and interpreter comparison",
+      "command": "python3.13 -m unittest tests.test_cli_setup_pty.TerminalJourneyTests.test_cancel_at_first_step_has_no_artifacts -v; same command with Python3.9; isolated python -c pass for each interpreter",
+      "result": "Focused3.13:exit1, one test fails for missing incidental home. Focused3.9:exit0. Minimal Apple3.9 subprocess creates HOME/Library/Caches;3.13 subprocess creates nothing. Only isolated temporary homes were observed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Corrected fixture, macOS arm64/Python3.13.18",
+      "command": "python3.13 -m unittest discover -s tests -q",
+      "exit_code": 0,
+      "result": "2017 tests in92.528s, OK, skipped=2. Output includes ResourceWarning messages about unclosed SQLite connections; warnings-as-errors and warning-free output are not claimed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Corrected fixture, macOS arm64/Apple Python3.9.6",
+      "command": "python3 -m unittest tests.test_cli_setup tests.test_cli_setup_pty -v",
+      "exit_code": 0,
+      "result": "27 tests in4.819s, OK; genuine fallback/curses terminal journeys included."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Changed Python test and whitespace",
+      "command": "Ruff0.17.3 check --select E9,F tests/test_cli_setup_pty.py; git diff --check",
+      "exit_code": 0,
+      "result": "All checks passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Product source at4aa0abf, before test-only correction; macOS arm64/Python3.13.18",
+      "command": "Existing scripts/release_smoke.py, offline supplied build dependencies and --no-build-isolation; installed setup help/noninteractive refusal outside source tree",
+      "exit_code": 0,
+      "result": "ok=true;93 archive members,5schemas,11 installed command families. All10 changed package files match source. Installed setup help exits0; noninteractive setup exits2 with actionable refusal and no configuration/history artifacts. The HOME-only correction did not change the package. The later credential source correction is verified by the final build entry below."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Two new credential regression methods with real temporary config saves and blocked networking",
+      "command": "python3 -m unittest tests.test_cli_setup.SetupTests.test_keep_preserves_credential_names_matching_none_sentinel tests.test_cli_setup.SetupTests.test_explicit_none_disables_a_sentinel_named_credential -v",
+      "result": "RED:exit1,2tests with4failing subcases (NONE/None Keep and lowercase none explicit disable, including Back). GREEN:exit0,2tests in0.021s. Cases cover NONE/None/none, explicit none, Back/Keep and declined activation."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Final credential/HOME correction, macOS arm64/Python3.13.18",
+      "command": "python3.13 -m unittest discover -s tests -q",
+      "exit_code": 0,
+      "result": "2019 tests in91.669s, OK, skipped=2. Existing SQLite ResourceWarning output retained; not a warning-free claim."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Final correction, macOS arm64/Apple Python3.9.6",
+      "command": "python3 -m unittest tests.test_cli_setup tests.test_cli_setup_pty tests.test_cli_first_use tests.test_cli_config_activation tests.test_config_transactions tests.test_profiles tests.test_profile_admin tests.test_agent tests.test_model_selection -q",
+      "exit_code": 0,
+      "result": "230 affected setup/config/activation/profile/agent/model/PTY tests in21.111s, OK."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Final changed Python files, Ruff0.17.3 E9/F",
+      "command": "ruff check --select E9,F pocketchat/cli_setup.py tests/test_cli_setup.py tests/test_cli_setup_pty.py",
+      "exit_code": 0,
+      "result": "All checks passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Final credential-corrected product package, macOS arm64/Python3.13.18; offline dependencies/no build isolation",
+      "command": "Existing scripts/release_smoke.py entry with offline supplied build dependencies, --no-build-isolation and --json",
+      "exit_code": 0,
+      "result": "ok=true;93members,5schemas,11 installed command families. Final cli_setup.py bytes match wheel. No upload/release."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Independent reviewer, Apple Python3.9.6; correction source blob ce901844c3f18e616ad82aeb6389b27ced06cfc1",
+      "command": "python3 -B - (memory-only discriminating setup harness)",
+      "exit_code": 0,
+      "result": "24cases,8variants across NONE/None/none: review/Back/Keep, declinedSave, explicit-none recovery, cancel,EOF, replacement name,invalid retry,Back toBaseURL. Save count/content and noactivation asserted; persistence/credentiallookup mocked, filesystem/network/activation blocked. Not a filesystem transaction check. Full/delta review closed the P2. Parent owns the separate real-save/full-suite/build results."
+    }
+  ],
+  "integration": {
+    "base": "918d6ad448206d532e9fb984bd79d85001ad8f96",
+    "reviewed_product_candidate": "4aa0abfe3d262bbbc54fb865c77318431f3cce92",
+    "original_changed_paths": 45,
+    "branch": "codex/night-first-use-integration",
+    "task_branch_push": "Original product candidate4aa0abf confirmed on task branch; this reviewed source/test/documentation correction is the current commit. Exact final remote-head readback is in the local task checkpoint.",
+    "independent_aggregate_review": "All45 original changed paths reviewed at proportionate depth, includingca1b011. Follow-up reviewed all five correction paths and closed the credential P2; no remaining blocker in the reviewed delta. Remote CI/main gate remains pending.",
+    "remote_pr": "not created: existing personal-access-token authority rejects createPullRequest",
+    "remote_ci": "not run: same token rejects workflow_dispatch withHTTP403",
+    "main_integration": "not done",
+    "historical_pr81": "Different historical material-readback candidate, already conflicted; unchanged. Its NovemberCI is not evidence for this candidate."
+  },
+  "security_and_rollback_review": "Independent full/delta review found no additional blocking security defect. Keep now preserves exact configured environment-variable names; explicit none remains an intentional change through Back/declined-Save recovery. The patch adds no credential-value access, persistence mechanism or provider request; revision-bound saving and explicit activation remain intact. Temporary HOME is test-confined. No migration introduced. Reverting preserves data but restores the old defect and cannot repair settings already altered by it.",
+  "review_status": "approved-after-fixture-and-credential-corrections-with-limits",
+  "reviewer": "Fresh-context technical reviewer Anscombe: one full cumulative review and one bounded five-file correction review.",
+  "unverified_scope": [
+    "Remote exact-candidate CI and reviewed main integration",
+    "Linux/Windows execution for this candidate",
+    "Human usability, native IME behavior, real-provider authentication/quality",
+    "Fresh browser matrix or competitor execution in this bounded setup-maintenance pass",
+    "Formal tag, Release or package publication",
+    "Installed-package credential-specific journey: not run; an optional harness construction had a parser error before product execution. Final installed command smoke is covered separately above."
+  ],
+  "baseline_artifact": {
+    "name": "pocketchat-1.2.0-py3-none-any.whl",
+    "bytes": 431259,
+    "sha256": "e33cc3e813ecfb70461e204f2402e9871a46eb069be84faf0cf2a3768c3f1aa5",
+    "status": "Superseded baseline product artifact retained for traceability; final credential-corrected artifact is recorded separately."
+  },
+  "artifact": {
+    "name": "pocketchat-1.2.0-py3-none-any.whl",
+    "bytes": 431366,
+    "sha256": "6998d3bed8ec79f516ca0bbdeae4789db1ad533ece2c5b145787dd744d8706e1",
+    "status": "final product-source local artifact; not uploaded",
+    "cli_setup_matches_final_source": true
+  },
+  "reviewed_documents": [
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "e5b4b05404e528fbb39eb33a32599aa8aff1c1a0b02b920d9f2d91ac9a647eaf"
+    },
+    {
+      "path": "pocketchat/cli_setup.py",
+      "sha256": "6dae504841d69ec6ca8c72cba09f7d7006c94f2a9f0c785e97a97e481b50a352"
+    },
+    {
+      "path": "tests/test_cli_setup.py",
+      "sha256": "0c0470af73df5b977d6df70a9ce5c78c5c6d16223910d86a71046f14018351ad"
+    },
+    {
+      "path": "tests/test_cli_setup_pty.py",
+      "sha256": "26461168d2c819cb8595188f248a8fba9f28c6e1ac7dcd35c418019155a296d3"
+    }
+  ]
+}
