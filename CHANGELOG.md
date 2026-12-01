@@ -2,6 +2,11 @@
 
 ## Unreleased — long-term chat and office roadmap
 
+- Refine the next development sequence against a pinned research snapshot:
+  time-box the production-parser decision, deliver one complete document format
+  before expanding, then finish writing/export and deterministic table workflows.
+  Preserve the development pause and distinguish selected report reading from
+  target execution, user acceptance and publication.
 - Require both ChatGPT and Claude reference findings, explicit evidence gaps and
   complete user outcomes in feature contracts; preserve studied product/version
   boundaries and distinguish document reading from target execution.

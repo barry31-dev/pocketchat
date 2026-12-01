@@ -1,0 +1,148 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "paths": [
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "README.md",
+    "README.zh-CN.md",
+    "docs/agent-development-master-plan.zh-CN.md",
+    "docs/chat-office-roadmap.zh-CN.md",
+    "docs/chatgpt-claude-reference.zh-CN.md",
+    "docs/development-and-release.md",
+    "docs/development-and-release.zh-CN.md",
+    "docs/handovers/2026-12-01-long-term-roadmap.md",
+    "docs/handovers/2026-12-01-next-development-roadmap.md",
+    "docs/review-long-term-roadmap-v1.json",
+    "docs/review-next-development-roadmap-v1.json"
+  ],
+  "categories": [
+    "docs"
+  ],
+  "tier": "low",
+  "review_depth": "quick",
+  "rounds": 1,
+  "round_decision": "review",
+  "round_scope": "full",
+  "findings": [],
+  "candidate_base": "fdf823f6227ad000f3aae584a1db5fa0f94029eb",
+  "incremental_base": "4fabfc1fb4c68ae4957a86d8677b3f930a71bcb3",
+  "scope": "Documentation-only next development sequence, fixed research consumption and combined preceding roadmap candidate; no runtime, queue, ledger or scheduling changes.",
+  "review_status": "approved-no-actionable-findings",
+  "reviewed_evidence": [
+    "User direction of 2026-12-01: plan subsequent development after fixed research synchronization. Preserve the existing development pause and schedules.",
+    "C: product source baseline fdf823f6227ad000f3aae584a1db5fa0f94029eb; preceding local documentation commit 4fabfc1fb4c68ae4957a86d8677b3f930a71bcb3 was not yet on remote main at initial inspection. No product code is changed by either documentation increment.",
+    "R: six report windows in the fixed bcd61910d9fe5ada1d1c96a7fada21a5859ac6a9 snapshot were read; exact sections, ranges and report hashes are in the reference receipt. Historical narrow protocol and synthetic-dependency runs remain report evidence, not new target execution or independent original-log verification.",
+    "V: the fixed-version research reader verified the existing snapshot and its 55 local file identities; manifest SHA-256 matched. Research remote freshness was not checked. No complete incremental comparison or other consumer baseline update is claimed.",
+    "V: CPython 3.9.6 on macOS, inline documentation assertions, exit 0: exact 13-path combined and 5-path incremental scope; 117 local links and 3 heading fragments resolve; stable A01-A14, OF01-OF10 and M01-M08; runtime, queue, ledger and workflows unchanged; balanced fences and English README.",
+    "V: separate CPython 3.9.6 table-transcription check, exit 0: all six reported hashes and the manifest digest match the fixed snapshot manifest. This verifies documentation transcription, not report conclusions.",
+    "V: public-content and unpublished-history inspection, exit 0: no private paths or token/private-key patterns, media, archives or DS_Store in the combined candidate; preceding unpublished commit uses the published author/committer identity.",
+    "V: git diff --check, exit 0. An initial apply_patch target mismatch was inspected and corrected before the successful write; it did not alter product files.",
+    "Independent fresh-context QUICK review, round 1, approved the complete 13-path candidate with no actionable findings. Reviewer independently ran whitespace and documentation/link checks; an initial URL-scheme scanner false positive was corrected. Product and research-original verification were not run by reviewer. Final metadata records the actual outcome only."
+  ],
+  "research_consumption": {
+    "source_commit": "bcd61910d9fe5ada1d1c96a7fada21a5859ac6a9",
+    "manifest_sha256": "fe392d1727891f65a9912bcaeb7badd8e092b6f5ec8e02144a799d576977caf3",
+    "verified_file_count": 55,
+    "selected_report_count": 6,
+    "previous_consumer_commit": null,
+    "comparison_scope": "first pinned consumption; no complete incremental-diff claim",
+    "remote_status": "not checked",
+    "target_execution": "not run",
+    "receipt": "docs/chatgpt-claude-reference.zh-CN.md#7-固定研究快照的增量消费"
+  },
+  "unverified_scope": "Product tests/build, real clients/providers, parser/resource enforcement, file usability/rendering, target apps, cross-platform acceptance and future scheduled triggers: not run. Remote integration and publication are not established by this record.",
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS / CPython 3.9.6 / documentation only",
+      "command": "python3 - (inline scope, Markdown, link and acceptance assertions)",
+      "result": "Exit 0; 13 combined paths, 5 incremental paths, 117 local links, 3 heading fragments; runtime/queue/ledger/workflows unchanged."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "fixed research snapshot and documented report identities",
+      "command": "fixed-version snapshot verification/read; python3 - (reference-table transcription assertions)",
+      "result": "Exit 0; 55 local identities and manifest verified; six selected report hashes correctly transcribed. No research-remote fetch or target execution."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "combined documentation candidate and preceding unpublished commit",
+      "command": "git diff --check; python3 - (public-content and commit-identity assertions)",
+      "result": "Exit 0; no whitespace/private-content findings; preceding commit uses published identity."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "local product tests/build, real clients/providers, parsers/renderers, OS guards, target apps, future schedules and cross-platform acceptance",
+      "result": "Documentation planning only; no product or release result inferred."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "independent QUICK documentation review, CPython 3.9.6",
+      "command": "fresh-context review; git diff --check candidate_base; bounded link/scope/language/privacy checks",
+      "result": "Approved with no actionable findings; all 13 paths reviewed, 117 local links, 3 candidate fragments and 5 inbound fragment references resolved. No substantive changes afterward."
+    }
+  ],
+  "reviewed_documents": [
+    {
+      "path": "AGENTS.md",
+      "sha256": "4fa5ca4facd9bfb1d24772ee6a2e636c6fa33ef80eecb9bf7ec7e7a739331aaf"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "c0514456b30488f32ecfd1c31945558c5b442f2e07658da0e8a3d662b8fe9c12"
+    },
+    {
+      "path": "README.md",
+      "sha256": "c1f386f8541e0ce2bd22610b84535f944b54614fde299e6f695551b4215f68ca"
+    },
+    {
+      "path": "README.zh-CN.md",
+      "sha256": "eccc2335aab7d6680370b7497d4ad594f7ec54f1385fb045e371f30e42d807bb"
+    },
+    {
+      "path": "docs/agent-development-master-plan.zh-CN.md",
+      "sha256": "942edebbe1ed69dcb9e782dc65d050e82f00b94755341deebc2a1026b92afff6"
+    },
+    {
+      "path": "docs/chat-office-roadmap.zh-CN.md",
+      "sha256": "94cd84549cd2343545e95ebd62d3da20c53a5a92caab0cdd21e998baea3ed9e1"
+    },
+    {
+      "path": "docs/chatgpt-claude-reference.zh-CN.md",
+      "sha256": "781834a1da34a2cb88f99fd2d0a3624851497ed49d58ba097a37af2c0db9549c"
+    },
+    {
+      "path": "docs/development-and-release.md",
+      "sha256": "b9be0bbb750772b6cdcb1c01296e250b2281973b73a551aa5f5ef57c9e2fcb76"
+    },
+    {
+      "path": "docs/development-and-release.zh-CN.md",
+      "sha256": "8a379c64fd598b6c0d190ec7cd83c645489514efb49cf9e510df9a132dc7ec6b"
+    },
+    {
+      "path": "docs/handovers/2026-12-01-long-term-roadmap.md",
+      "sha256": "20d73f9bbc6bbb808ce794dcd9ff7f6207691f70afb489fc9cc6b23bda52331a"
+    },
+    {
+      "path": "docs/handovers/2026-12-01-next-development-roadmap.md",
+      "sha256": "d44896cf4cde7630506630e5509559872b069af7ae60160e99ae4a89b6c08fc5"
+    },
+    {
+      "path": "docs/review-long-term-roadmap-v1.json",
+      "sha256": "18fde34931a68e761ab8cfc494ddcc0de4ecfd0080adee00c40a2812ba31838b"
+    }
+  ],
+  "review_history": [
+    {
+      "reviewer_id": "01a22f44-27ef-7af3-8598-a040104e6162",
+      "phase": "full-combined-documentation-review",
+      "status": "approved-no-actionable-findings",
+      "coverage": "All 13 paths against candidate_base, including preceding commit and both new files. Independently checked actual diff, exact path coverage, 117 local links, 3 candidate fragments and 5 inbound fragment references, JSON/fences/language, stable acceptance, privacy and unchanged queue/ledger/workflows. No substantive document edits after review; final review metadata is author-validated. Original private research sources/provenance and all product/target/runtime behavior were not independently revalidated."
+    }
+  ]
+}
