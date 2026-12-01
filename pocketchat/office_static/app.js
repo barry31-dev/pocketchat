@@ -7,6 +7,7 @@ let projectState = null, memoryState = null, summaryState = null, contextReview 
 let searchTimer = null, mutation = false, legacyPending = false, branchFrom = null, branchReview = null;
 let renameTarget = null, renameSaving = false;
 let composing = false, restoreComposerFocus = false;
+let watchSequence = 0;
 // Native dialogs keep narrow-screen navigation and document controls keyboard reachable.
 const narrowLayout = window.matchMedia('(max-width: 767px)');
 function closeNavigation() { if(narrowLayout.matches && $('sidebar-panel').open)$('sidebar-panel').close(); }
@@ -79,7 +80,7 @@ function renderWelcome() {
   welcome.append(mark,node('h1','What can I help with?'),node('p','A thought, a question, a first draft.'),suggestions);
   $('messages').replaceChildren(welcome);bindWelcome();
 }
-function editingBlocked() { return Boolean(activeRun || lastSubmission || opening || mutation || legacyPending); }
+function editingBlocked() { return Boolean(!draftReady || activeRun || lastSubmission || opening || mutation || legacyPending); }
 const node = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 function notice(message = '') { $('notice').textContent = message; }
 async function api(path, body) {
@@ -148,7 +149,7 @@ function restoreDraft() {
   let draft = null;
   try { draft = JSON.parse(sessionStorage.getItem(draftPrefix + (current?.id || 'new')) || 'null'); }
   catch { notice('Saved draft could not be read; no message was sent.'); }
-  if (!draft || typeof draft.prompt !== 'string' || draft.prompt.length > 12000 ||
+  if (!draft || typeof draft.prompt !== 'string' ||
       typeof draft.report !== 'boolean' || !Array.isArray(draft.sources)) draft = {prompt:'',report:false,revision:null,sources:[]};
   $('prompt').value = draft.prompt;
   selected = new Set(draft.sources.filter(id => current?.sources.some(source => source.id === id)));
@@ -195,8 +196,8 @@ async function startBranch(rid) {
     if(current?.id!==cid || run.conversation_id!==cid || run.status!=='completed' || run.request.intent!=='chat')throw new Error('Choose a completed chat turn in this conversation.');
     const wire=run.request.wire || run.request;
     $('prompt').value=wire.prompt;selected=new Set(wire.source_ids);setReport(false);setBranch(rid);
-    changedDraft();renderConversation(current);notice('Edit the question, or send it unchanged to regenerate. Review and confirm before sending.');$('prompt').focus();
-  } finally {mutation=false;busy(false);}
+    changedDraft();renderConversation(current);notice('Edit the question, or send it unchanged to regenerate. Review and confirm before sending.');
+  } finally {mutation=false;busy(false);$('prompt').focus();}
 }
 $('leave-branch').onclick=()=>{if(editingBlocked())return;setBranch(null);changedDraft();notice('Continuing the current branch. Draft text retained.');};
 async function refreshList() {
@@ -277,9 +278,12 @@ function showFailure(r) {
   retry.onclick=()=>{ if(editingBlocked())return; $('prompt').value=r.request.prompt;selected=new Set(r.request.source_ids);setReport(r.request.intent==='report',r.request.revision_id);setBranch(r.request.branch_from || null);renderConversation(current);changedDraft();notice('Review the request, then send to retry.');$('prompt').focus(); };$('notice').append(' ',retry);
 }
 function watch(rid) {
+  const sequence=++watchSequence,cid=current?.id;
+  const ownsView=()=>sequence===watchSequence && activeRun===rid && current?.id===cid;
   activeRun=rid;busy(true);if(polling)clearTimeout(polling);
   const poll=async()=>{try{
-    const r=await api('/api/runs/'+rid);$('pending').hidden=false;$('pending').textContent=r.status==='stopping'?'Stopping… waiting for the running request to exit.':'Working on your request…';
+    const r=await api('/api/runs/'+rid);if(!ownsView())return;
+    $('pending').hidden=false;$('pending').textContent=r.status==='stopping'?'Stopping… waiting for the running request to exit.':'Working on your request…';
     const follow=$('messages').scrollHeight-$('messages').scrollTop-$('messages').clientHeight<80;
     if(['running','stopping'].includes(r.status) && !$('pending-message') && !current?.messages.some(m=>m.run_id===rid)){
       $('messages').querySelector('.welcome')?.remove();
@@ -289,11 +293,16 @@ function watch(rid) {
     let preview=$('stream-preview');if(!preview){preview=node('div',undefined,'message streaming');preview.id='stream-preview';$('messages').append(preview);}preview.textContent=r.preview || 'Thinking…';
     if(['running','stopping'].includes(r.status)){if(follow)$('messages').scrollTop=$('messages').scrollHeight;polling=setTimeout(poll,350);return;}
     const conversation=await api('/api/conversations/'+r.conversation_id);
-    $('pending').hidden=true;preview.remove();renderConversation(conversation);activeRun=null;
+    if(!ownsView())return;
+    $('pending').hidden=true;preview.remove();renderConversation(conversation);activeRun=null;polling=null;
     if(r.status==='completed' && r.request.intent==='report') { const saved=current.artifacts.find(a=>a.run_id===r.id);if(saved){setReport(true,saved.id);saveDraft();openMaterials();} }
     lastSubmission=null;sessionStorage.removeItem(receiptKey);busy(false);focusComposer();
-    if(r.status!=='completed')showFailure(r);else notice('');await refreshList();if(legacyPending)showLegacyReceipt();
-  }catch(e){notice(e.message+' Status is unknown; reconnect before retrying.');polling=setTimeout(poll,2000);}};poll();
+    if(r.status!=='completed')showFailure(r);else notice('');
+    try{await refreshList();}catch(e){
+      if(sequence===watchSequence && current?.id===cid)$('notice').append(node('p','Request finished, but conversation list refresh failed: '+e.message));
+    }
+    if(sequence===watchSequence && current?.id===cid && legacyPending)showLegacyReceipt();
+  }catch(e){if(!ownsView())return;notice(e.message+' Status is unknown; reconnect before retrying.');polling=setTimeout(poll,2000);}};poll();
 }
 function uncertainSubmission(error) {
   busy(true);$('stop').hidden=true;notice(error.message + ' The outcome is unknown. Recover the same request before sending anything else.');
@@ -529,7 +538,30 @@ $('rename-form').onsubmit=async event=>{
 };
 $('search').oninput=()=>{++searchSequence;clearTimeout(searchTimer);searchTimer=setTimeout(searchMessages,160);};$('report-toggle').onclick=()=>{if(editingBlocked()||current?.archived)return;setReport(!report);changedDraft();};
 bindWelcome();
-$('upload').onchange=async()=>{if(editingBlocked()||current?.archived)return;const files=Array.from($('upload').files);changedDraft();mutation=true;busy(true);try{const cid=await ensureConversation();for(const file of files){if(file.size>12*1024)throw new Error('Each source must be at most 12 KiB.');const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());const source=await api('/api/conversations/'+cid+'/sources',{name:file.name,text});selected.add(source.id);}changedDraft();renderConversation(await api('/api/conversations/'+cid));openMaterials();}catch(e){notice(e.message);}finally{$('upload').value='';changedDraft();mutation=false;busy(false);}};
+$('upload').onchange=async()=>{
+  if(editingBlocked()||current?.archived)return;
+  const files=Array.from($('upload').files),saved=[];let cid=null,error='';
+  changedDraft();mutation=true;busy(true);
+  try{
+    try{
+      cid=await ensureConversation();
+      for(const file of files){
+        if(file.size>12*1024)throw new Error('Each source must be at most 12 KiB.');
+        const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+        const source=await api('/api/conversations/'+cid+'/sources',{name:file.name,text});saved.push(source.id);
+      }
+    }catch(e){error=e.message;}
+    if(saved.length){
+      try{
+        const conversation=await api('/api/conversations/'+cid);
+        if(!saved.every(id=>conversation.sources.some(source=>source.id===id)))throw new Error('Saved material could not be verified. Reopen this conversation.');
+        for(const id of saved)selected.add(id);
+        renderConversation(conversation);openMaterials();
+      }catch(e){error=(error?error+' ':'')+'Files were saved, but material refresh failed: '+e.message;}
+    }
+    if(error){notice(error);if($('materials-panel').open)documentNotice(error);}
+  }finally{$('upload').value='';changedDraft();mutation=false;busy(false);}
+};
 $('close-preview').onclick=()=>$('report-preview').close();
 function showLegacyReceipt() {
   busy(true);notice('An older unbound request record is saved in this tab. Check its receipt before sending anything else. It will not be replayed.');
@@ -595,5 +627,6 @@ async function boot() {
   if(legacyPending && !saved)showLegacyReceipt();
 }
 $('connect-button').onclick=async event=>{event.preventDefault();try{await api('/api/login',{token:$('token').value});$('token').value='';await boot();}catch(e){$('connect-error').textContent=e.message;}};
+busy(true);
 (async()=>{try{const token=location.hash.slice(1);if(token){history.replaceState(null,'',location.pathname);await api('/api/login',{token});}await boot();}catch(e){$('connect-error').textContent=e.message;$('connect').showModal();}})();
 window.addEventListener('beforeunload',()=>{saveDraft();if(polling)clearTimeout(polling);clearTimeout(searchTimer);});

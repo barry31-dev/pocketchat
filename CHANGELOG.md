@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — browser recovery and source disclosure
+
+- Preserve oversized unsent drafts across refresh and conversation switches;
+  message admission still refuses over-limit sends and requires fresh consent.
+- Ignore stale request polls and separate a completed receipt from a failed
+  conversation-list refresh, preserving the current conversation and newer run.
+- Reconcile partial uploads before selecting saved material; failed readback
+  leaves new material unselected and explains which step failed.
+- Lock the editor during startup draft recovery and return keyboard focus after
+  Edit question or Regenerate. Expand state and browser failure regressions;
+  see the [regression record](docs/regression-2026-12-01.md).
+
 ## Unreleased — chat composer interaction
 
 - Send with Enter and insert a newline with Shift+Enter. Guard IME composition,

@@ -62,6 +62,7 @@ async function raceAcceptance() {
   const el = id => {if (!elements.has(id)) elements.set(id, new Element()); return elements.get(id);};
   const shortcut = new Element('button'); shortcut.dataset.prompt = 'Unreviewed shortcut';
   const h = {el, storage, calls, shortcut, route: () => {throw new Error('Unexpected fixture request.');}};
+  h.tick = () => {const callbacks=[...timers.values()];timers.clear();for(const callback of callbacks)callback();};
   const context = vm.createContext({console, TextDecoder, URL, crypto: webcrypto,
    document: {getElementById: id => absent.has(id) ? null : el(id), createElement: tag => new Element(tag),
     querySelectorAll: selector => selector === '[data-prompt]' && !absent.has('weekly') ? [shortcut] : []},
@@ -96,6 +97,18 @@ async function raceAcceptance() {
  }
  const tests = [];
  const test = (name, action) => tests.push({name, action});
+ test('oversized unsent drafts survive restore without consent or dispatch', async () => {
+  for(const text of ['x'.repeat(12001), '界'.repeat(12001), '🙂'.repeat(6001)]){
+   for(const existing of [false,true]){
+    const h=harness(),a=conversation(A);h.init(existing?a:null);
+    h.run('setReport(true)');h.edit(text);h.el('consent').checked=true;
+    h.run('restoreDraft()');
+    assert.equal(h.el('prompt').value===text,true,'Restore must retain an oversized editable draft, not silently erase it.');
+    assert.equal(h.read('report'),true);
+    assert.equal(h.el('consent').checked,false);h.noPosts();
+   }
+  }
+ });
  test('branch selection saves an isolated unsent draft and excludes later history', async () => {
   const h=harness(), a=conversation(A);
   a.active_run_ids=[RID];a.chat_run_ids=[RID];
@@ -250,6 +263,76 @@ async function raceAcceptance() {
   assert.equal(h.read('activeRun'), null); assert.equal(h.el('prompt').value, 'A retained draft');
   await h.run(`openConversation('${B}')`); assert.equal(h.read('current.id'), B);
  });
+ test('completed list refresh failure never restarts a poll over another conversation draft', async () => {
+  const h=harness(),a=conversation(A),b=conversation(B);h.init(a);
+  const receipt={id:RID,conversation_id:A,status:'completed',preview:'',request:{intent:'chat',prompt:'Finished question'}};
+  let listReads=0;
+  h.route=call=>{
+   if(call.path==='/api/runs/'+RID)return receipt;
+   if(call.path==='/api/conversations/'+A)return a;
+   if(call.path==='/api/conversations/'+B)return b;
+   if(call.path==='/api/conversations'){if(++listReads===1)throw new Error('Injected list refresh failure');return {items:[a,b]};}
+   throw new Error(call.path);
+  };
+  h.run(`watch('${RID}')`);await settle();
+  assert.equal(h.read('activeRun'),null);
+  await h.run(`openConversation('${B}')`);h.edit('Only for conversation B');
+  h.tick();await settle();
+  assert.equal(h.read('current.id'),B,'A finished run must never navigate away from the current draft.');
+  assert.equal(h.el('prompt').value,'Only for conversation B');
+  assert.equal(h.calls.filter(call=>call.path==='/api/runs/'+RID).length,1,'A failed list refresh is not an unknown run.');
+ });
+ test('delayed older poll cannot replace a newer conversation run or clear its receipt', async () => {
+  const h=harness(),a=conversation(A),b=conversation(B),old=deferred(),next='f'.repeat(32);h.init(a);
+  const completed={id:RID,conversation_id:A,status:'completed',preview:'',request:{intent:'chat',prompt:'Finished A'}};
+  let reads=0;
+  h.route=call=>{
+   if(call.path==='/api/runs/'+RID)return ++reads===1?old.promise:completed;
+   if(call.path==='/api/runs/'+next)return {id:next,conversation_id:B,status:'running',preview:'',request:{intent:'chat',prompt:'Pending B'}};
+   if(call.path==='/api/conversations/'+A)return a;
+   if(call.path==='/api/conversations/'+B)return b;
+   if(call.path==='/api/conversations')return {items:[a,b]};
+   throw new Error(call.path);
+  };
+  h.run(`watch('${RID}')`);await settle();h.run(`watch('${RID}')`);await settle();
+  await h.run(`openConversation('${B}')`);h.edit('B retained draft');
+  h.run(`lastSubmission={cid:'${B}',body:{prompt:'Pending B',request_id:'pending-b'}};sessionStorage.setItem(receiptKey,JSON.stringify(lastSubmission));watch('${next}')`);await settle();
+  old.resolve(completed);await settle();
+  assert.equal(h.read('current.id'),B);assert.equal(h.read('activeRun'),next);
+  assert.equal(h.read('lastSubmission.body.request_id'),'pending-b');
+  assert.equal(JSON.parse(h.storage.get(pendingKey)).body.request_id,'pending-b');
+  assert.equal(h.el('prompt').value,'B retained draft');
+ });
+ test('partially failed upload makes every retained selection visible and removable', async () => {
+  const h=harness(),a=conversation(A);h.init(a);h.edit('Retain my upload draft');
+  const source={id:SID,name:'first.txt',bytes:1,sha256:'1'.repeat(64)};
+  h.route=call=>{
+   if(call.path.endsWith('/sources')){a.sources=[source];return source;}
+   if(call.path==='/api/conversations/'+A)return a;
+   throw new Error(call.path);
+  };
+  h.el('upload').files=[{name:'first.txt',size:1,arrayBuffer:async()=>new Uint8Array([65]).buffer},{name:'too-large.txt',size:12*1024+1}];
+  await h.run("$('upload').onchange()");
+  const controls=h.el('sources').querySelectorAll('input');
+  assert.equal(controls.length,1,'A successful partial upload must be visible even when a later file fails.');
+  assert.equal(controls[0].checked,true);assert.match(h.el('sources').textContent,/first\.txt/);
+  controls[0].checked=false;controls[0].onchange();assert.deepEqual(h.read('[...selected]'),[]);
+  assert.equal(h.el('prompt').value,'Retain my upload draft');
+  assert.match(h.el('document-notice').textContent,/12 KiB/);
+ });
+ test('upload readback failure never selects invisible newly saved material', async () => {
+  const h=harness(),a=conversation(A);h.init(a);h.edit('Retained after readback failure');
+  h.route=call=>{
+   if(call.path.endsWith('/sources'))return {id:SID,name:'saved.txt',bytes:1,sha256:'1'.repeat(64)};
+   if(call.path==='/api/conversations/'+A)throw new Error('Injected readback failure');
+   throw new Error(call.path);
+  };
+  h.el('upload').files=[{name:'saved.txt',size:1,arrayBuffer:async()=>new Uint8Array([65]).buffer}];
+  await h.run("$('upload').onchange()");
+  assert.deepEqual(h.read('[...selected]'),[],'No new material may be selected without visible readback.');
+  assert.equal(h.el('prompt').value,'Retained after readback failure');
+  assert.match(h.el('notice').textContent,/saved.*refresh failed/i);
+ });
  const saved = {cid: A, body: {prompt: 'Legacy reviewed', intent: 'chat', source_ids: [SID], revision_id: null,
   request_id: 'legacy-request-001', consent: true}};
  const wire = {prompt: saved.body.prompt, intent: 'chat', source_ids: [SID], revision_id: null};
@@ -337,10 +420,12 @@ async function remainingAcceptance(page, cli, workspace, fixtureRoot) {
  assert.ok(await page.locator('#messages').evaluate(el => el.scrollHeight > el.clientHeight * 10));
  await page.locator('#prompt').focus();
  await page.keyboard.type('Unsent long chat draft');
- await page.keyboard.press('Enter');
+ await page.keyboard.press('Shift+Enter');
  await page.keyboard.type('Second paragraph');
  const draft = 'Unsent long chat draft\nSecond paragraph';
  assert.equal(await page.locator('#prompt').inputValue(), draft);
+ assert.equal(await page.locator('#consent').isChecked(), false, 'Typing a multiline draft must never imply consent.');
+ assert.equal(cli(['conversations', 'show', '--conversation', long.id]).messages.length, 400, 'Typing a draft must not append a sent turn.');
  await page.locator('#search').focus();
  await page.keyboard.type('Saved question 003');
  const hit = page.locator('#search-results button').first();
@@ -357,6 +442,12 @@ async function remainingAcceptance(page, cli, workspace, fixtureRoot) {
  // Native tab order and focused button activation remain supported.
  await page.locator('#new-chat').focus(); await page.keyboard.press('Enter');
  await page.locator('#prompt').focus();
+ await page.keyboard.press('Tab');
+ assert.equal(await page.locator('#upload').evaluate(el=>el===document.activeElement),true);
+ await page.keyboard.press('Tab');
+ assert.equal(await page.locator('#report-toggle').evaluate(el=>el===document.activeElement),true);
+ await page.keyboard.press('Tab');
+ assert.equal(await page.locator('#preview-request').evaluate(el=>el===document.activeElement),true);
  await page.keyboard.press('Shift+Tab');
  assert.equal(await page.locator('#report-toggle').evaluate(el=>el===document.activeElement),true);
  await page.keyboard.press('Shift+Tab');
@@ -724,6 +815,24 @@ async function composerAcceptance(page, cli, fixtureRoot) {
   try{await reset();await action();checks.push(name);}
   catch(error){failures.push({name,error:error.message});}
  };
+ await check('startup keeps editing locked until the matching draft has been restored',async()=>{
+  const context=await page.context().browser().newContext({storageState:await page.context().storageState()});
+  const fresh=await context.newPage();
+  let release,arrived,dispatches=0;
+  const gate=new Promise(resolve=>{release=resolve;}),requested=new Promise(resolve=>{arrived=resolve;});
+  fresh.on('request',request=>{if(request.method()==='POST' && /\/(confirmed|runs)$/.test(new URL(request.url()).pathname))dispatches++;});
+  await fresh.route('**/api/project',async route=>{arrived();await gate;await route.continue();},{times:1});
+  try{
+   await fresh.goto(page.url());
+   let timer;try{await Promise.race([requested,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Startup did not reach project hydration.')),4000);})]);}finally{clearTimeout(timer);}
+   for(const id of ['prompt','upload','report-toggle','consent','send'])assert.equal(await fresh.locator('#'+id).isDisabled(),true,id+' must be locked while saved drafts are loading.');
+   release();await fresh.waitForFunction(()=>!document.getElementById('prompt').disabled);
+   await fresh.locator('#new-chat').click();await fresh.locator('#prompt').fill('Typed after hydration');
+   await fresh.reload();await fresh.waitForFunction(()=>!document.getElementById('prompt').disabled);
+   assert.equal(await fresh.locator('#prompt').inputValue(),'Typed after hydration');
+   assert.equal(await fresh.locator('#consent').isChecked(),false);assert.equal(dispatches,0);
+  }finally{release();await context.close();}
+ });
  await check('blank messages cannot be sent by button or Enter',async()=>{
   assert.equal(await page.locator('#send').isDisabled(),true);
   const count=posts.length;
@@ -786,6 +895,34 @@ async function composerAcceptance(page, cli, fixtureRoot) {
   assert.ok(await page.locator('#prompt').evaluate(e=>e.getBoundingClientRect().height)<tall,'Short draft should shrink.');
   assert.equal(posts.length,count);
  });
+ await check('rejected oversized drafts survive reload and switching, then send only after shortening and fresh consent',async()=>{
+  const count=posts.length,text='Long draft to shorten. '.repeat(600);
+  await page.locator('#prompt').fill(text);await page.locator('#consent').check();
+  const rejected=page.waitForResponse(r=>r.url().endsWith('/preview') && r.status()===400);
+  await page.locator('#prompt').press('Enter');await rejected;
+  await page.waitForFunction(()=>!document.getElementById('prompt').disabled && /Message exceeds/.test(document.getElementById('notice').textContent));
+  assert.equal((await page.locator('#prompt').inputValue())===text,true,'A refused message must remain editable.');
+  assert.equal(posts.length,count,'Admission must reject before dispatch.');
+  const current=cli(['conversations','list']).items[0];
+  assert.deepEqual(cli(['conversations','show','--conversation',current.id]).runs,[]);
+  await page.reload();await page.waitForFunction(()=>!document.getElementById('prompt').disabled);
+  assert.equal((await page.locator('#prompt').inputValue())===text,true,'Reload must not erase the rejected draft.');
+  assert.equal(await page.locator('#consent').isChecked(),false);
+  await page.locator('#new-chat').click();await page.locator('#prompt').fill('A separate draft');
+  await page.locator('#conversations').getByRole('button',{name:current.title,exact:true}).first().click();
+  await page.waitForFunction(()=>!document.getElementById('prompt').disabled);
+  assert.equal((await page.locator('#prompt').inputValue())===text,true,'Switching must recover the oversized draft.');
+  assert.equal(await page.locator('#consent').isChecked(),false);assert.equal(posts.length,count);
+  await page.locator('#prompt').fill('A shorter reviewed question');
+  await page.locator('#prompt').press('Enter');
+  assert.equal(await page.locator('#consent').evaluate(e=>e===document.activeElement),true);
+  assert.equal(posts.length,count,'Shortening a rejected draft must not imply consent.');
+  await page.locator('#consent').check();await page.locator('#prompt').press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#messages > .assistant') && !document.getElementById('prompt').disabled);
+  assert.equal(posts.length,count+1);assert.equal(posts[count].body.message.prompt,'A shorter reviewed question');
+  const saved=cli(['conversations','show','--conversation',current.id]);
+  assert.equal(saved.runs.length,1);assert.equal(saved.messages.length,2);
+ });
  await check('IME confirmation, keyCode 229, held Enter and modified Enter do not send',async()=>{
   const count=posts.length;
   await page.locator('#prompt').fill('中文输入法');await page.locator('#consent').check();
@@ -803,6 +940,31 @@ async function composerAcceptance(page, cli, fixtureRoot) {
   await page.locator('#prompt').press('Enter');await sent;
   await page.waitForFunction(()=>document.querySelector('#messages > .assistant') && !document.getElementById('prompt').disabled);
   assert.equal(posts.length,count+1);
+ });
+ await check('partial uploads disclose saved material and failed readback cannot silently select it',async()=>{
+  const count=posts.length;
+  await page.locator('#upload').setInputFiles([
+   {name:'visible-first.txt',mimeType:'text/plain',buffer:Buffer.from('Visible material')},
+   {name:'too-large.txt',mimeType:'text/plain',buffer:Buffer.alloc(12*1024+1,65)}
+  ]);
+  const source=page.locator('.source').filter({hasText:'visible-first.txt'});await source.waitFor();
+  assert.equal(await source.locator('input').isChecked(),true);
+  assert.match(await page.locator('#document-notice').innerText(),/12 KiB/);
+  await source.locator('input').uncheck();await materialsPanel(page,false);
+  await page.locator('#prompt').fill('Continue without the removed material');await page.locator('#consent').check();await page.locator('#prompt').press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#messages > .assistant') && !document.getElementById('prompt').disabled);
+  assert.deepEqual(posts[count].body.message.source_ids,[]);
+  await reset();
+  await page.route('**/api/conversations/*',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Injected upload readback failure'})}),{times:1});
+  await page.locator('#upload').setInputFiles({name:'saved-unselected.txt',mimeType:'text/plain',buffer:Buffer.from('Saved, not verified in the page')});
+  await page.waitForFunction(()=>!document.getElementById('prompt').disabled && /saved.*refresh failed/i.test(document.getElementById('notice').textContent));
+  assert.equal(await page.locator('.source').count(),0);
+  await page.locator('#prompt').fill('Continue without unverified material');await page.locator('#consent').check();await page.locator('#prompt').press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#messages > .assistant') && !document.getElementById('prompt').disabled);
+  assert.equal(posts.length,count+2);assert.deepEqual(posts[count+1].body.message.source_ids,[]);
+  await materialsPanel(page,true);
+  assert.equal(await page.locator('.source').filter({hasText:'saved-unselected.txt'}).locator('input').isChecked(),false);
+  await materialsPanel(page,false);
  });
  await check('phone editor remains bounded with visible shortcuts and a reachable send action',async()=>{
   for(const width of [320,390,1440]){
@@ -993,9 +1155,11 @@ async function browserAcceptance() {
   const stalePreview=cli(staleArgs);
   assert.deepEqual(stalePreview.history,[]);
   await page.reload();await page.getByRole('button',{name:'Branch lab',exact:true}).first().click();
-  await page.getByRole('button',{name:'Edit question',exact:true}).first().click();
+  await page.getByRole('button',{name:'Edit question',exact:true}).first().focus();await page.keyboard.press('Enter');
   await page.waitForFunction(()=>!document.querySelector('#branch-context').hidden);
   assert.equal(await page.locator('#prompt').inputValue(),'Original planning question');
+  assert.equal(await page.locator('#prompt').evaluate(e=>e===document.activeElement),true,'Edit question must restore focus after unlocking Message.');
+  await page.keyboard.type(' (edited)');assert.equal(await page.locator('#prompt').inputValue(),'Original planning question (edited)');
   await page.locator('#prompt').fill('Edited planning question');await page.reload();
   await page.waitForFunction(()=>!document.querySelector('#branch-context').hidden);
   assert.equal(await page.locator('#prompt').inputValue(),'Edited planning question');
@@ -1010,9 +1174,12 @@ async function browserAcceptance() {
   await page.locator('#search').fill('Later confidential detail');await page.locator('#search-results button').first().click();
   await page.waitForFunction(()=>document.querySelector('.earlier-branches')?.open===true);
   assert.match(await page.locator('.search-hit').innerText(),/Later confidential detail/);await page.locator('#search').fill('');
-  await page.locator('#messages > .assistant').getByRole('button',{name:'Regenerate',exact:true}).click();
+  await page.locator('#messages > .assistant').getByRole('button',{name:'Regenerate',exact:true}).focus();await page.keyboard.press('Enter');
   await page.waitForFunction(()=>!document.querySelector('#branch-context').hidden);
   assert.equal(await page.locator('#prompt').inputValue(),'Edited planning question');
+  assert.equal(await page.locator('#prompt').evaluate(e=>e===document.activeElement),true,'Regenerate must restore focus after unlocking Message.');
+  await page.keyboard.type(' (regenerated)');assert.equal(await page.locator('#prompt').inputValue(),'Edited planning question (regenerated)');
+  await page.locator('#prompt').fill('Edited planning question');
   await page.locator('#send').click();await page.locator('#branch-preview').waitFor();
   await page.locator('#consent').check();await page.locator('#send').click();
   await page.waitForFunction(()=>document.querySelectorAll('#messages .message').length===8 && !document.querySelector('#prompt').disabled);

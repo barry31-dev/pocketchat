@@ -130,6 +130,17 @@ new-conversation draft. Switching or refreshing restores the matching draft but
 never consent. Closing the tab may discard drafts. Browser drafts are not CLI
 drafts, are not in workspace backups, and never count as sent history. Pending
 request recovery has a separate workspace-bound record; refresh does not resend.
+The editor stays disabled until startup has restored the matching draft. A
+saved draft exceeding the message limit remains editable after refresh or a
+conversation switch: shorten it, then review and confirm before sending.
+Browser storage failures still require copying the text before leaving.
+
+If a batch upload stops after saving some files, those files are read back and
+shown as selected, with the error visible in the materials drawer. If that
+readback fails, newly saved files stay unselected; reopen the conversation to
+inspect and select them explicitly. Uploading never grants sending consent.
+Stale request polls cannot replace another conversation or a newer receipt; a
+failed list refresh after completion does not turn the completed run unknown.
 
 Draft edits revoke consent. Upload, archive, rename and new-conversation creation
 hold a short UI action lock; delayed responses cannot replace another conversation's
@@ -155,7 +166,7 @@ content-bound and never substitutes the new model for the old request.
 ## Non-destructive chat branches
 
 Choose **Edit question** on a saved ordinary-chat question, or **Regenerate** on
-its reply. Both restore that turn as an unsent draft; send unchanged to regenerate
+its reply. Both restore and focus that turn as an unsent draft; send unchanged to regenerate
 or change the text first. **Review branch** displays the exact original history
 and message/material to send, without calling the model. Only then can you confirm
 and send. Any changed draft, model or context requires another review. No model call
