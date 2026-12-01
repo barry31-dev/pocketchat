@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — chat composer interaction
+
+- Send with Enter and insert a newline with Shift+Enter. Guard IME composition,
+  held keys, modified Enter, whitespace-only messages and duplicate dispatch.
+- Grow and restore the editor with multiline drafts, show keyboard help, and
+  focus missing consent without granting it or sending automatically.
+- Replace Send with Stop while running, identify unsaved pending questions,
+  and return keyboard focus after chat completion or explicit retry.
+- Add browser regressions for keyboard, draft/reload, phone bounds and the
+  stop/retry loop. See the [composer contract and evidence](docs/chat-composer.md).
+
 ## Unreleased — chat layout
 
 - Center the conversation in a neutral chat layout with a gray sidebar, header

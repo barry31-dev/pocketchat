@@ -32,7 +32,7 @@ async function raceAcceptance() {
   constructor(tag = 'div') {
    this.tagName = tag; this.children = []; this.value = ''; this.checked = false;
    this.disabled = false; this.hidden = false; this.dataset = {}; this.className = '';
-   this.files = []; this.attributes = {}; this.parent = null; this._text = '';
+   this.files = []; this.attributes = {}; this.parent = null; this._text = ''; this.style={};this.scrollHeight=40;
    this.classList = {toggle: (name, value) => {if(value)this.classList.add(name);else this.classList.remove(name);}, add: name => {this.className += ' ' + name;}, remove: name => {
     this.className = this.className.split(' ').filter(x => x !== name).join(' ');
    }};
@@ -43,6 +43,7 @@ async function raceAcceptance() {
   prepend(...children) {for (const c of children) if (typeof c !== 'string') c.parent = this; this.children.unshift(...children);}
   replaceChildren(...children) {this._text = ''; this.children = []; this.append(...children);}
   setAttribute(key, value) {this.attributes[key] = value;}
+  addEventListener(type, listener) {this.listeners ??= {};this.listeners[type]=listener;}
   focus() {} scrollIntoView() {} close() {this.open=false;} show() {this.open=true;} showModal() {this.open=true;}
   remove() {if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this);}
   querySelectorAll(selector) {
@@ -353,7 +354,7 @@ async function remainingAcceptance(page, cli, workspace, fixtureRoot) {
  assert.equal(await page.locator('#prompt').inputValue(), draft);
  await page.reload(); await page.locator('.message').last().waitFor();
  assert.equal(await page.locator('#prompt').inputValue(), draft);
- // Native tab order and form activation, without implicit Enter-to-send.
+ // Native tab order and focused button activation remain supported.
  await page.locator('#new-chat').focus(); await page.keyboard.press('Enter');
  await page.locator('#prompt').focus();
  await page.keyboard.press('Shift+Tab');
@@ -381,7 +382,7 @@ async function remainingAcceptance(page, cli, workspace, fixtureRoot) {
  assert.deepEqual(cli(['conversations','show','--conversation',blockedConversation.id]).runs,[]);
  await fs.writeFile(path.join(fixtureRoot, 'hold-browser.release'), 'release');
  await waitFor(() => cli(['runs', 'show', '--run', browserRun.id]).status === 'cancelled', 'Browser request did not cancel');
- await page.waitForFunction(() => !document.getElementById('send').disabled);
+ await page.waitForFunction(() => !document.getElementById('prompt').disabled);
  assert.match(await page.locator('#notice').innerText(), /Stopped by the user/);
  assert.equal(cli(['conversations', 'show', '--conversation', created.id]).messages.length, 0);
  // Other direction: real CLI submits, browser observes and stops the same receipt.
@@ -401,7 +402,7 @@ async function remainingAcceptance(page, cli, workspace, fixtureRoot) {
  assert.equal(terminal.code, 1, terminal.stderr);
  const receipt = JSON.parse(terminal.stdout).result;
  assert.equal(receipt.id, cliRun.id); assert.equal(receipt.status, 'cancelled');
- await page.waitForFunction(() => !document.getElementById('send').disabled);
+ await page.waitForFunction(() => !document.getElementById('prompt').disabled);
  assert.match(await page.locator('#notice').innerText(), /Stopped by the user/);
  assert.equal(cli(['conversations','show','--conversation',created.id]).messages.length, 0);
  // A retry is explicit and requires new consent; it does not auto-dispatch.
@@ -434,7 +435,7 @@ async function reverseExportAcceptance(page, cli) {
  await page.waitForFunction(()=>document.querySelectorAll('.source').length===2 && !document.getElementById('prompt').disabled);
  await materialsPanel(page,false);await page.locator('#report-toggle').click();await page.locator('#prompt').fill('Make another report.');
  await page.locator('#consent').check();await page.locator('#send').click();
- await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===1 && !document.getElementById('send').disabled);
+ await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===1 && !document.getElementById('prompt').disabled);
  const c=cli(['conversations','list']).items[0];
  const old=cli(['conversations','show','--conversation',c.id]).artifacts[0];
  const args=['report','revise','--conversation',c.id,'--version',old.id,'--prompt','Shorten it.','--request-id','reverse-export-revision'];
@@ -620,7 +621,7 @@ async function layoutReviewAcceptance(page) {
  await check('short phone branch review keeps consent and Send reachable',async()=>{
   await page.setViewportSize({width:320,height:568});
   await page.locator('.message.user .branch-action').last().click();
-  await page.waitForFunction(()=>!document.getElementById('send').disabled);
+  await page.waitForFunction(()=>!document.getElementById('prompt').disabled);
   await page.locator('#send').click();await page.locator('#branch-preview').waitFor();
   const composer=await page.locator('.compose-area').boundingBox();
   await page.mouse.move(composer.x+2,Math.min(composer.y+30,500));await page.mouse.wheel(0,700);
@@ -709,7 +710,153 @@ async function layoutAcceptance(page, cli) {
  return {checks, viewport_widths:[320,390,650,768,900,1440], browser_version:page.context().browser().version()};
 }
 
+async function composerAcceptance(page, cli, fixtureRoot) {
+ page.setDefaultTimeout(4000);
+ const checks=[], failures=[], posts=[];
+ page.on('request',request=>{const pathname=new URL(request.url()).pathname;if(request.method()==='POST' && /\/(confirmed|runs)$/.test(pathname))posts.push({cid:pathname.split('/')[3],body:request.postDataJSON()});});
+ const reset=async()=>{
+  await page.setViewportSize({width:1440,height:1000});
+  await page.locator('#new-chat').click();
+  await page.waitForFunction(()=>!document.getElementById('prompt').disabled);
+  await page.locator('#prompt').fill('');
+ };
+ const check=async(name,action)=>{
+  try{await reset();await action();checks.push(name);}
+  catch(error){failures.push({name,error:error.message});}
+ };
+ await check('blank messages cannot be sent by button or Enter',async()=>{
+  assert.equal(await page.locator('#send').isDisabled(),true);
+  const count=posts.length;
+  await page.locator('#prompt').fill('   \n  ');
+  assert.equal(await page.locator('#send').isDisabled(),true);
+  await page.locator('#consent').check();await page.locator('#prompt').press('Enter');
+  assert.equal(posts.length,count);
+ });
+ await check('Enter without consent preserves text and focuses confirmation',async()=>{
+  const count=posts.length;
+  await page.locator('#prompt').fill('Keep this exact question.');
+  await page.locator('#prompt').press('Enter');
+  assert.equal(await page.locator('#prompt').inputValue(),'Keep this exact question.');
+  assert.equal(await page.locator('#consent').evaluate(e=>e===document.activeElement),true);
+  assert.match(await page.locator('#notice').innerText(),/Confirm sending/);
+  assert.equal(posts.length,count);
+  await page.locator('#consent').check();
+  assert.equal(posts.length,count,'Consent alone must never send.');
+ });
+ await check('Enter sends once through the existing receipt path and restores focus',async()=>{
+  const count=posts.length;
+  await page.locator('#prompt').fill('An ordinary keyboard question');
+  await page.locator('#consent').check();
+  const sent=page.waitForRequest(r=>r.method()==='POST' && r.url().endsWith('/confirmed'),{timeout:2500});
+  await page.locator('#prompt').press('Enter');await sent;
+  await page.locator('#messages > .message.assistant').waitFor();
+  await page.waitForFunction(()=>!document.getElementById('prompt').disabled);
+  assert.equal(posts.length,count+1);
+  assert.equal(posts[count].body.message.prompt,'An ordinary keyboard question');
+  assert.equal(await page.locator('#messages > .message.user').first().innerText().then(t=>t.includes('An ordinary keyboard question')),true);
+  assert.equal(await page.locator('#prompt').inputValue(),'');
+  assert.equal(await page.locator('#send').isDisabled(),true);
+  assert.equal(await page.locator('#prompt').evaluate(e=>e===document.activeElement),true);
+  assert.equal(await page.locator('#consent').isChecked(),false);
+ });
+ await check('definite preview and submission rejections retain the draft and return focus',async()=>{
+  for(const suffix of ['preview','confirmed']){
+   await page.route('**/api/conversations/*/'+suffix,route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Injected '+suffix+' rejection',request_not_accepted:true})}),{times:1});
+   await page.locator('#prompt').fill('Retain this rejected draft');await page.locator('#consent').check();
+   await page.locator('#prompt').press('Enter');
+   await page.waitForFunction(suffix=>document.getElementById('notice').textContent.includes('Injected '+suffix+' rejection') && !document.getElementById('prompt').disabled,suffix);
+   assert.equal(await page.locator('#prompt').inputValue(),'Retain this rejected draft');
+   assert.equal(await page.locator('#prompt').evaluate(e=>e===document.activeElement),true,'Definitively rejected sends must return focus to the retained draft.');
+   assert.equal(await page.locator('#pending-message').count(),0);
+  }
+ });
+ await check('Shift+Enter and pasted multiline drafts survive reload and resize',async()=>{
+  const count=posts.length;
+  await page.locator('#prompt').fill('First line');
+  await page.locator('#prompt').press('Shift+Enter');await page.locator('#prompt').pressSequentially('Second line');
+  assert.equal(await page.locator('#prompt').inputValue(),'First line\nSecond line');
+  const text='Pasted line\n'.repeat(14)+'Last line';
+  await page.locator('#prompt').fill(text);
+  const tall=await page.locator('#prompt').evaluate(e=>e.getBoundingClientRect().height);
+  assert.ok(tall>100 && tall<=240,'Multiline editor should grow and stay bounded.');
+  await page.reload();await page.waitForFunction(()=>!document.getElementById('prompt').disabled);
+  assert.equal(await page.locator('#prompt').inputValue(),text);
+  assert.ok(await page.locator('#prompt').evaluate(e=>e.getBoundingClientRect().height)>100,'Restored draft should resize.');
+  await page.locator('#prompt').fill('Short');
+  assert.ok(await page.locator('#prompt').evaluate(e=>e.getBoundingClientRect().height)<tall,'Short draft should shrink.');
+  assert.equal(posts.length,count);
+ });
+ await check('IME confirmation, keyCode 229, held Enter and modified Enter do not send',async()=>{
+  const count=posts.length;
+  await page.locator('#prompt').fill('中文输入法');await page.locator('#consent').check();
+  await page.locator('#prompt').dispatchEvent('compositionstart');
+  await page.locator('#prompt').evaluate(e=>{e.value='中文输入法确认';e.dispatchEvent(new InputEvent('input',{bubbles:true,data:'确认',inputType:'insertCompositionText',isComposing:true}));});
+  for(const isComposing of [true,false])assert.equal(await page.locator('#prompt').evaluate((e,isComposing)=>e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true,isComposing})),isComposing),true,'IME confirmation must remain uncancelled.');
+  await page.locator('#prompt').dispatchEvent('compositionend',{data:'确认'});
+  assert.equal(await page.locator('#prompt').inputValue(),'中文输入法确认');
+  await page.locator('#consent').check();
+  assert.equal(await page.locator('#prompt').evaluate(e=>e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',keyCode:229,bubbles:true,cancelable:true}))),true,'Legacy IME confirmation must remain uncancelled.');
+  await page.locator('#prompt').dispatchEvent('keydown',{key:'Enter',repeat:true,bubbles:true,cancelable:true});
+  for(const modifier of ['ctrlKey','metaKey','altKey'])await page.locator('#prompt').dispatchEvent('keydown',{key:'Enter',[modifier]:true,bubbles:true,cancelable:true});
+  assert.equal(posts.length,count);assert.equal(await page.locator('#consent').isChecked(),true);
+  const sent=page.waitForRequest(r=>r.method()==='POST' && r.url().endsWith('/confirmed'),{timeout:2500});
+  await page.locator('#prompt').press('Enter');await sent;
+  await page.waitForFunction(()=>document.querySelector('#messages > .assistant') && !document.getElementById('prompt').disabled);
+  assert.equal(posts.length,count+1);
+ });
+ await check('phone editor remains bounded with visible shortcuts and a reachable send action',async()=>{
+  for(const width of [320,390,1440]){
+   await page.setViewportSize({width,height:568});
+   await page.locator('#prompt').fill('A long wrapped question on a small screen. '.repeat(80));
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   const send=await page.locator('#send').boundingBox();
+   assert.ok(send.y>=0 && send.y+send.height<=568,'Send must stay inside the viewport.');
+   assert.match(await page.locator('#composer-hint').innerText(),/Enter.*send.*Shift.*Enter.*newline/i);
+   assert.match(await page.locator('#prompt').getAttribute('aria-describedby'),/composer-hint/);
+   await page.screenshot({path:path.join(output,'composer-'+width+'.png')});
+  }
+ });
+ // Keep this last: a failed assertion must still release the held fixture provider.
+ await check('running turn, duplicate protection, Stop and explicit retry form one complete loop',async()=>{
+  const count=posts.length;
+  await page.locator('#prompt').fill('hold-browser');await page.locator('#consent').check();
+  const sent=page.waitForRequest(r=>r.method()==='POST' && r.url().endsWith('/confirmed'),{timeout:2500});
+  try{
+   await page.locator('#prompt').press('Enter');await sent;await page.locator('#stop').waitFor();
+   assert.equal(await page.locator('#send').isVisible(),false,'Stop occupies the send action while running.');
+   assert.equal(await page.locator('#messages').getAttribute('aria-busy'),'true');
+   assert.match(await page.locator('#pending-message').innerText(),/hold-browser/);
+   assert.equal(await page.locator('#pending-message').getAttribute('data-pending'),'true');
+   await page.locator('#prompt').dispatchEvent('keydown',{key:'Enter',repeat:true,bubbles:true,cancelable:true});
+   await page.locator('#composer').evaluate(e=>e.requestSubmit());
+   assert.equal(posts.length,count+1);
+   await page.screenshot({path:path.join(output,'composer-running.png')});
+   const stopAccepted=page.waitForResponse(r=>r.url().endsWith('/stop') && r.status()===200);
+   await page.getByRole('button',{name:'Stop',exact:true}).click();await stopAccepted;
+   await fs.writeFile(path.join(fixtureRoot,'hold-browser.release'),'release');
+   await page.getByRole('button',{name:'Review & retry',exact:true}).waitFor();
+   assert.equal(await page.locator('#messages').getAttribute('aria-busy'),'false');
+   assert.equal(await page.locator('#pending-message').count(),0,'Cancelled text must not look saved.');
+   const cancelled=cli(['conversations','show','--conversation',posts[count].cid]);
+   assert.equal(cancelled.runs[0].status,'cancelled');assert.equal(cancelled.messages.length,0);
+   await page.getByRole('button',{name:'Review & retry',exact:true}).click();
+   assert.equal(await page.locator('#prompt').inputValue(),'hold-browser');
+   assert.equal(await page.locator('#consent').isChecked(),false);
+   assert.equal(await page.locator('#prompt').evaluate(e=>e===document.activeElement),true);
+   assert.equal(posts.length,count+1,'Retry restores a draft without automatically sending.');
+   await page.locator('#consent').check();await page.locator('#prompt').press('Enter');
+   await page.waitForFunction(()=>document.querySelector('#messages > .assistant') && !document.getElementById('prompt').disabled);
+   assert.equal(posts.length,count+2);assert.equal(await page.locator('#pending-message').count(),0);
+   assert.equal(await page.locator('#messages > .message.user').count(),1);
+  }finally{await fs.writeFile(path.join(fixtureRoot,'hold-browser.release'),'release');}
+ });
+ const result={checks,failures,browser_version:page.context().browser().version()};
+ await fs.writeFile(path.join(output,'composer-result.json'),JSON.stringify(result,null,2));
+ assert.deepEqual(failures,[]);return result;
+}
+
 async function browserAcceptance() {
+ const composerOnly=process.env.OFFICE_COMPOSER_ONLY==='1';
  const layoutOnly=process.env.OFFICE_LAYOUT_ONLY==='1';
  const reviewOnly=process.env.OFFICE_LAYOUT_REVIEW_ONLY==='1';
  const usabilityOnly=process.env.OFFICE_USABILITY_ONLY==='1';
@@ -718,7 +865,7 @@ async function browserAcceptance() {
  const {chromium} = require('playwright');
  if (!output) throw new Error('Set OFFICE_OUTPUT to an existing private evidence directory.');
  const fixtureRoot = path.join(output, 'fixture');
- const server = spawn(python, ['examples/office-demo.py', '--output', fixtureRoot, ...(remainingOnly || usabilityOnly || layoutOnly || reviewOnly ? ['--acceptance'] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
+ const server = spawn(python, ['examples/office-demo.py', '--output', fixtureRoot, ...(remainingOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly ? ['--acceptance'] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
  let browser;
  try {
   const launch = await new Promise((resolve, reject) => {
@@ -741,14 +888,15 @@ async function browserAcceptance() {
    assert.equal(cli([...args, '--confirm', preview.confirmation]).id, done.id);
    return done;
   };
-  if (remainingOnly || reverseOnly || usabilityOnly || layoutOnly || reviewOnly) {
+  if (remainingOnly || reverseOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly) {
    browser = await chromium.launch({headless:true,channel:'chrome'});
    const page = await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
    await page.goto(launch.origin+'/#'+launch.token);
    await page.waitForFunction(() => document.getElementById('model').textContent === 'offline-fixture');
    let result,filename;
-   if(reviewOnly){result=await layoutReviewAcceptance(page);filename='layout-review-result.json';}
+   if(composerOnly){result=await composerAcceptance(page,cli,fixtureRoot);filename='composer-result.json';}
+   else if(reviewOnly){result=await layoutReviewAcceptance(page);filename='layout-review-result.json';}
    else if(layoutOnly){result=await layoutAcceptance(page,cli);filename='layout-result.json';}
    else if(usabilityOnly){result=await usabilityAcceptance(page,cli);filename='usability-result.json';}
    else if(reverseOnly){result=await reverseExportAcceptance(page,cli);filename='p1-reverse-export-result.json';}
@@ -855,7 +1003,7 @@ async function browserAcceptance() {
   await page.locator('#send').click();await page.locator('#branch-preview').waitFor();
   assert.match(await page.locator('#branch-history').textContent(),/No earlier history/);
   await page.locator('#consent').check();await page.locator('#send').click();
-  await page.waitForFunction(()=>document.querySelector('.earlier-branches') && !document.querySelector('#send').disabled);
+  await page.waitForFunction(()=>document.querySelector('.earlier-branches') && !document.querySelector('#prompt').disabled);
   const afterEdit=cli(['conversations','show','--conversation',branching.id]);
   assert.deepEqual(afterEdit.messages.slice(0,4),savedMessages);assert.equal(afterEdit.active_run_ids.length,1);
   let refused=false;try {cli([...staleArgs,'--confirm',stalePreview.confirmation]);} catch {refused=true;}assert.equal(refused,true);
@@ -867,7 +1015,7 @@ async function browserAcceptance() {
   assert.equal(await page.locator('#prompt').inputValue(),'Edited planning question');
   await page.locator('#send').click();await page.locator('#branch-preview').waitFor();
   await page.locator('#consent').check();await page.locator('#send').click();
-  await page.waitForFunction(()=>document.querySelectorAll('#messages .message').length===8 && !document.querySelector('#send').disabled);
+  await page.waitForFunction(()=>document.querySelectorAll('#messages .message').length===8 && !document.querySelector('#prompt').disabled);
   const afterRegenerate=cli(['conversations','show','--conversation',branching.id]);
   assert.deepEqual(afterRegenerate.messages.slice(0,6),afterEdit.messages);assert.equal(afterRegenerate.active_run_ids.length,1);
   const nextPreview=cli(['chat','--conversation',branching.id,'--prompt','Continue new branch','--request-id','branch-next']);

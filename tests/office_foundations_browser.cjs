@@ -34,7 +34,7 @@ async function main() {
   const errors = [];page.on('pageerror', e => errors.push(e.message));
   await page.goto(launch.origin+'/#'+launch.token);
   await page.locator('#prompt').waitFor({state:'visible'});
-  await page.waitForFunction(()=>!document.getElementById('send').disabled);
+  await page.waitForFunction(()=>!document.getElementById('prompt').disabled);
   await page.locator('#new-chat').click();
   assert.equal(await page.locator('#project-instructions').count(), 1, 'OF01: missing browser project-instruction control');
   await materialsPanel(page,true);
@@ -83,7 +83,7 @@ async function main() {
   const finalPayload=JSON.parse(await page.locator('#context-payload').textContent());
   const reviewed=await page.evaluate(()=>contextReview);
   await page.locator('#close-context-preview').click();await page.locator('#consent').check();await page.locator('#send').click();
-  await page.waitForFunction(()=>document.querySelectorAll('.message.assistant').length===1 && !document.getElementById('send').disabled);
+  await page.waitForFunction(()=>document.querySelectorAll('.message.assistant').length===1 && !document.getElementById('prompt').disabled);
   c=cli(['conversations','show','--conversation',c.id]);assert.equal(c.runs.length,1);
   assert.equal(c.runs[0].status,'completed');
   // OF04: lost receipt recovers the original admitted request after project changes.
@@ -91,7 +91,7 @@ async function main() {
   cli(['project','instructions','--project-id',project.project_id,'--revision',String(project.instruction_revision),'--text','Future project guidance only.']);
   await page.evaluate(saved=>sessionStorage.setItem(receiptKey,JSON.stringify(saved)),{cid:reviewed.cid,body:reviewed.body,confirmation:reviewed.confirmation});
   await page.reload();await page.getByRole('button',{name:'Recover request',exact:true}).click();
-  await page.waitForFunction(()=>!document.getElementById('send').disabled && document.getElementById('notice').textContent==='');
+  await page.waitForFunction(()=>!document.getElementById('prompt').disabled && document.getElementById('notice').textContent==='');
   c=cli(['conversations','show','--conversation',c.id]);assert.equal(c.runs.length,1);
   const changed=spawnSync(python,['-m','pocketchat','office','--data-dir',workspace,'--json','chat','--conversation',c.id,'--prompt','Changed recovered body','--request-id',reviewed.body.request_id,'--confirm',reviewed.confirmation],{cwd:root,encoding:'utf8',timeout:15000});
   assert.equal(changed.status,2,'Changed original request cannot recover or resend.');
@@ -149,7 +149,7 @@ async function main() {
   assert.equal(cli(['memory','list']).records.length,0);
   // OF05: long originals survive accepted browser summary; omission is visible in the plan.
   await materialsPanel(page,false);await page.getByRole('button',{name:'Long conversation fixture',exact:true}).click();
-  await page.waitForFunction(()=>document.getElementById('rename').textContent==='Long conversation fixture' && !document.getElementById('send').disabled);
+  await page.waitForFunction(()=>document.getElementById('rename').textContent==='Long conversation fixture' && !document.getElementById('prompt').disabled);
   await materialsPanel(page,true);await page.locator('#load-summary').click();
   await page.waitForFunction(()=>document.querySelectorAll('#summary-originals input').length===400);
   await page.locator('#summary-originals input').first().check();

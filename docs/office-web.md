@@ -179,8 +179,14 @@ number: restore a verified pre-upgrade backup to a new directory instead.
 ### Keyboard and long conversations
 
 Tab / Shift+Tab move through native controls; Space toggles consent, and Enter
-activates the focused Send, Stop or retry button. Enter inside Message inserts a
-newline, not a request. The Add files label shows a focus ring while its native
+activates the focused Send, Stop or retry button. In Message, **Enter sends**
+through the same request path as Send; **Shift+Enter inserts a newline**. IME
+confirmation (including Chinese composition), modified Enter and held-key
+repeats do not send. Blank messages cannot be submitted. Missing consent focuses
+the confirmation with an explanation; checking it alone never sends. Draft
+edits still revoke consent. The editor grows with multiline text, restores its
+size after reload and scrolls internally at its maximum height. Shortcuts remain
+visible below it. The Add files label shows a focus ring while its native
 file input is focused. Search matches can be opened with Enter and move focus to
 the saved message. Unsent text remains tab-local when switching or reloading.
 
@@ -188,6 +194,13 @@ A CLI request is visible when the browser opens/reopens its conversation. Either
 client can stop that same run; `stopping` is not completion. Wait for the final
 receipt before retrying, and explicitly review and confirm a retry. Stopped output
 is not appended as a completed message or report.
+
+While running, Stop replaces Send and a pending question is marked as not yet
+saved. The final receipt replaces this temporary view with durable messages;
+cancelled questions are not shown as saved. Chat completion returns focus to
+Message if focus has not moved to another task; explicit retry restores and
+focuses a draft with fresh consent required. See the
+[composer repair contract and evidence](chat-composer.md).
 
 The owned local fixture supports a separate remaining-P1 check, without rerunning
 the report/branch journey: set `OFFICE_REMAINING_ONLY=1`, `OFFICE_OUTPUT` to a new

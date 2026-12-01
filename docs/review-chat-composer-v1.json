@@ -1,0 +1,140 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "paths": [
+    "CHANGELOG.md",
+    "docs/chat-composer.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/review-chat-composer-v1.json",
+    "pocketchat/office_static/app.js",
+    "pocketchat/office_static/index.html",
+    "pocketchat/office_static/style.css",
+    "tests/office_foundations_browser.cjs",
+    "tests/office_p1_browser.cjs"
+  ],
+  "changed_paths": [
+    "CHANGELOG.md",
+    "docs/chat-composer.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/review-chat-composer-v1.json",
+    "pocketchat/office_static/app.js",
+    "pocketchat/office_static/index.html",
+    "pocketchat/office_static/style.css",
+    "tests/office_foundations_browser.cjs",
+    "tests/office_p1_browser.cjs"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 2,
+  "round_decision": "review",
+  "round_scope": "full diff followed by bounded new-diff finding closures",
+  "candidate_base": "9ee6a1216689e15f1fb7f86fb90cc1c6d4b4511d",
+  "commit_or_candidate_sha": "self",
+  "contract": "docs/chat-composer.md",
+  "scope": "Keyboard and state completion for the existing chat composer; no provider, API or storage changes.",
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "User requested ChatGPT-style interaction/UI; AGENTS delegates routine slice decisions and independent technical review."
+  },
+  "review_status": "approved-for-local-commit-after-corrections",
+  "reviewer": "Fresh-context delegated technical reviewer; final delta has no additional actionable findings.",
+  "findings": [
+    {
+      "id": "COMPOSER-REJECTED-FOCUS",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "definite-rejection-loses-message-focus",
+      "reason": "Browser regression failed before the fix, then passed for preview and confirmed request-not-accepted responses; unknown outcomes retain the receipt lock."
+    },
+    {
+      "id": "COMPOSER-STOP-ORDER",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "stop-test-releases-provider-before-stop-ack",
+      "reason": "Await successful stop acknowledgement before releasing the fixture; read back cancelled status and zero durable messages before explicit retry."
+    },
+    {
+      "id": "COMPOSER-IME-OBSERVATION",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "ime-test-cannot-detect-cancelled-confirmation",
+      "reason": "Assert uncancelled composition and legacy 229 events and committed text. Stronger test caught unsupported composition event properties; native addEventListener registration fixed actual guard behavior."
+    }
+  ],
+  "reviewed_evidence": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS arm64, Python 3.12.16, Node 22.23.4, Chrome 158.0.8127.88; owned loopback fixtures",
+      "result": "Valid seven-journey red; initial green; review rejection/IME red; final eight-journey green and final 18 state/consent regressions. No page errors."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Initial implementation checkpoint before the bounded focus/listener correction",
+      "result": "Full P1, foundations, base browser, six-width layout and layout-review journeys passed. Seven focused HTTP/package/authentication tests passed. Final focus/listener delta is covered by the eight-case journey and 18 state tests."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Synthetic Chromium composition probe",
+      "result": "Fresh textarea lacks native oncompositionstart handler property; assigning it did not observe compositionstart. Standard composition event listeners now handle the fallback guard."
+    }
+  ],
+  "security_and_rollback_review": "Enter uses the existing form and exact confirmation/receipt dispatch. Consent resets on edits, is not restored or inferred, and missing consent focuses confirmation. Busy/unknown outcomes stay locked. Pending turns are not saved messages. Revert the UI/test/docs commit; no migration. Only synthetic fixture providers were called.",
+  "unverified_scope": [
+    "Pixel-level inspection: screenshot display unavailable",
+    "Native OS IME execution and Safari/other OS",
+    "Real-provider quality for this repair",
+    "Full Python suite, packaging, remote CI, main integration and publication"
+  ],
+  "reviewed_documents": [
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "0652e8a32e845a791b783ff7a62a2221f4a21c2130b409dec6d2672a1e24ef4c"
+    },
+    {
+      "path": "docs/chat-composer.md",
+      "sha256": "f6dc56188a6d247e103635d96443fb2a971eb28653751429d94378a569fed564"
+    },
+    {
+      "path": "docs/office-web.md",
+      "sha256": "ef59b4e7f7f5e808a9e7e1e4a230a9120895a456a8d91b25d8fc9239f39a8750"
+    },
+    {
+      "path": "docs/office-web.zh-CN.md",
+      "sha256": "3eeb68c1ac3d2c111b3c987a49f6fb9f5d4fdbc0e04924af7439596aa69d8c4b"
+    },
+    {
+      "path": "pocketchat/office_static/app.js",
+      "sha256": "1501ed2b04898597a9353639ecfe8be50457ecefaa499f0220a0da0ba27513f2"
+    },
+    {
+      "path": "pocketchat/office_static/index.html",
+      "sha256": "6f8515e905791495a27dab26f3329d91be0c9e5c5357a1e0e55af408236f6640"
+    },
+    {
+      "path": "pocketchat/office_static/style.css",
+      "sha256": "608447117b3ad72896c2c4e765b12680dae8df04aa3063a537b1fb501f7ae436"
+    },
+    {
+      "path": "tests/office_foundations_browser.cjs",
+      "sha256": "97db80ca367ae7d5179d9ee477ca88aab9c80190251c1bb3cef4c53a25fe5bd0"
+    },
+    {
+      "path": "tests/office_p1_browser.cjs",
+      "sha256": "85fd5cd6dbcd7a8b6e88a9158707f004c2a43d4af0c328732dffd37f54342758"
+    }
+  ],
+  "independent_review": {
+    "source_type": "current code/tests/schema (C)",
+    "status": "verified",
+    "scope": "Full UI/test diff followed by bounded rejection-focus, cancellation-order and IME-listener/test correction delta",
+    "result": "Static review completed with no additional actionable findings. Browser and probe evidence was executed by the implementation agent, not independently rerun. Native OS IME and pixel inspection remain unverified."
+  }
+}
