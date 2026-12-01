@@ -33,7 +33,7 @@ async function raceAcceptance() {
    this.tagName = tag; this.children = []; this.value = ''; this.checked = false;
    this.disabled = false; this.hidden = false; this.dataset = {}; this.className = '';
    this.files = []; this.attributes = {}; this.parent = null; this._text = '';
-   this.classList = {add: name => {this.className += ' ' + name;}, remove: name => {
+   this.classList = {toggle: (name, value) => {if(value)this.classList.add(name);else this.classList.remove(name);}, add: name => {this.className += ' ' + name;}, remove: name => {
     this.className = this.className.split(' ').filter(x => x !== name).join(' ');
    }};
   }
@@ -43,7 +43,7 @@ async function raceAcceptance() {
   prepend(...children) {for (const c of children) if (typeof c !== 'string') c.parent = this; this.children.unshift(...children);}
   replaceChildren(...children) {this._text = ''; this.children = []; this.append(...children);}
   setAttribute(key, value) {this.attributes[key] = value;}
-  focus() {} scrollIntoView() {} close() {} showModal() {}
+  focus() {} scrollIntoView() {} close() {this.open=false;} show() {this.open=true;} showModal() {this.open=true;}
   remove() {if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this);}
   querySelectorAll(selector) {
    const matches = [];
@@ -64,7 +64,7 @@ async function raceAcceptance() {
   const context = vm.createContext({console, TextDecoder, URL, crypto: webcrypto,
    document: {getElementById: id => absent.has(id) ? null : el(id), createElement: tag => new Element(tag),
     querySelectorAll: selector => selector === '[data-prompt]' && !absent.has('weekly') ? [shortcut] : []},
-   window: {addEventListener() {}, prompt: () => null, confirm: () => {confirmations++; return confirmResult;}},
+   window: {matchMedia: () => ({matches:false,addEventListener(){}}), addEventListener() {}, prompt: () => null, confirm: () => {confirmations++; return confirmResult;}},
    navigator: {clipboard: {writeText: async () => {}}},
    sessionStorage: {getItem: key => storage.get(key) || null,
     setItem: (key, value) => storage.set(key, String(value)), removeItem: key => storage.delete(key)},
@@ -418,20 +418,28 @@ async function remainingAcceptance(page, cli, workspace, fixtureRoot) {
   browser_request_cli_stop:true, cli_request_browser_stop:true, cancelled_output_not_saved:true, isolated_draft_retained:true};
 }
 
+async function materialsPanel(page, visible) {
+ const open=await page.locator('#materials-panel').evaluate(e=>e.open);
+ if(open!==visible)await page.locator(visible?'#materials-toggle':'#close-materials').click();
+}
+async function searchEntry(page) {
+ if(!await page.locator('#search').isVisible())await page.locator('#search-toggle').click();
+}
+
 async function reverseExportAcceptance(page, cli) {
  const {createHash}=require('node:crypto');
  const materials=[['browser-notes.txt','Completed 12 customer follow-ups.'],['browser-next.md','Prepare the handover.']];
- await page.locator('#new-chat').click();
+ await materialsPanel(page,false);await page.locator('#new-chat').click();
  await page.locator('#upload').setInputFiles(materials.map(([name,text])=>({name,mimeType:'text/plain',buffer:Buffer.from(text)})));
  await page.waitForFunction(()=>document.querySelectorAll('.source').length===2 && !document.getElementById('prompt').disabled);
- await page.locator('#report-toggle').click();await page.locator('#prompt').fill('Make another report.');
+ await materialsPanel(page,false);await page.locator('#report-toggle').click();await page.locator('#prompt').fill('Make another report.');
  await page.locator('#consent').check();await page.locator('#send').click();
  await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===1 && !document.getElementById('send').disabled);
  const c=cli(['conversations','list']).items[0];
  const old=cli(['conversations','show','--conversation',c.id]).artifacts[0];
  const args=['report','revise','--conversation',c.id,'--version',old.id,'--prompt','Shorten it.','--request-id','reverse-export-revision'];
  const preview=cli(args),done=cli([...args,'--confirm',preview.confirmation]);assert.equal(done.status,'completed');
- await page.reload();await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===2);
+ await page.reload();await materialsPanel(page,true);await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===2);
  const versions=cli(['conversations','show','--conversation',c.id]).artifacts;
  assert.equal(versions[1].id,old.id);assert.equal(versions[0].predecessor,old.id);
  const expectedSources=materials.map(([name,text],i)=>({name,citation:'S'+(i+1),sha256:createHash('sha256').update(text).digest('hex')}));
@@ -563,10 +571,11 @@ async function usabilityAcceptance(page, cli) {
   const search = page.getByRole('searchbox', {name:'Search your workspace'});
   for (const width of [320,390,650,651,1440]) {
    await page.setViewportSize({width,height:844});
-   assert.equal(await search.isVisible(), true, `Search must be visible at ${width}px`);
+   await searchEntry(page);assert.equal(await search.isVisible(), true, `Search entry must work at ${width}px`);
+   if(width<=767)await page.keyboard.press('Escape');
    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `No horizontal overflow at ${width}px`);
   }
-  await page.setViewportSize({width:390,height:844});
+  await page.setViewportSize({width:390,height:844});await searchEntry(page);
   await page.locator('#new-chat').focus();await page.keyboard.press('Tab');
   assert.equal(await search.evaluate(e => document.activeElement === e), true);
   await search.fill('Saved question 123');
@@ -575,12 +584,13 @@ async function usabilityAcceptance(page, cli) {
   await hit.focus();await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.activeElement?.classList.contains('search-hit'));
   assert.match(await page.locator('.search-hit').innerText(), /Saved question 123/);
-  await search.fill('no-matching-synthetic-message');
+  await searchEntry(page);await search.fill('no-matching-synthetic-message');
   await page.getByText('0 message matches', {exact:true}).waitFor();
   await search.fill(readback().title);await page.waitForFunction(() => document.querySelectorAll('#conversations button').length === 1);
   assert.equal(await page.locator('#conversations button').innerText(), readback().title);
   await search.fill('');await page.waitForFunction(() => document.getElementById('search-results').childElementCount === 0);
   assert.equal(await page.locator('#conversations button').count(), 1);
+  await page.keyboard.press('Escape');
   // The same page dialog must also fit on a phone and leave the chat draft alone.
   await page.locator('#rename').click();await page.locator('#rename-dialog').waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -593,11 +603,122 @@ async function usabilityAcceptance(page, cli) {
  return result;
 }
 
+async function layoutReviewAcceptance(page) {
+ const failures=[],checks=[];
+ async function check(name,fn){try{await fn();checks.push(name);}catch(e){failures.push({name,error:e.message});}}
+ await check('fresh phone workspace exposes a named documents button',async()=>{
+  const context=await page.context().browser().newContext({storageState:await page.context().storageState()});
+  const fresh=await context.newPage();
+  try{
+   await fresh.setViewportSize({width:390,height:844});
+   await fresh.route('**/api/conversations',route=>route.fulfill({status:200,contentType:'application/json',body:'{"items":[]}'}));
+   await fresh.goto(new URL(page.url()).origin);
+   await fresh.waitForFunction(()=>document.getElementById('model').textContent==='offline-fixture');
+   assert.equal(await fresh.getByRole('button',{name:'Materials & drafts',exact:true}).count(),1);
+  }finally{await context.close();}
+ });
+ await check('short phone branch review keeps consent and Send reachable',async()=>{
+  await page.setViewportSize({width:320,height:568});
+  await page.locator('.message.user .branch-action').last().click();
+  await page.waitForFunction(()=>!document.getElementById('send').disabled);
+  await page.locator('#send').click();await page.locator('#branch-preview').waitFor();
+  const composer=await page.locator('.compose-area').boundingBox();
+  await page.mouse.move(composer.x+2,Math.min(composer.y+30,500));await page.mouse.wheel(0,700);
+  try {await page.waitForFunction(()=>document.getElementById('send').getBoundingClientRect().bottom<=innerHeight,null,{timeout:1500});}
+  catch(e){throw new Error('Short-screen bounds: '+JSON.stringify(await page.evaluate(()=>Object.fromEntries(['main','.topbar','.conversation-heading','.compose-area','#composer','#send'].map(s=>{const e=document.querySelector(s),r=e.getBoundingClientRect();return [s,{top:r.top,bottom:r.bottom,client:e.clientHeight,scroll:e.scrollHeight,offset:e.scrollTop}];})))));}
+  assert.equal(await page.locator('#send').evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0 && r.bottom<=innerHeight;}),true);
+
+  assert.equal(await page.locator('#consent').evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0 && r.bottom<=innerHeight;}),true);
+  await page.locator('#leave-branch').click();
+ });
+ await check('document errors remain visible inside the open drawer',async()=>{
+  await page.setViewportSize({width:390,height:844});
+  if(await page.locator('#branch-context').isVisible())await page.locator('#leave-branch').click();
+  await page.locator('#sidebar-toggle').click();await page.locator('#new-chat').click();
+  await page.locator('#upload').setInputFiles(Array.from({length:8},(_,i)=>({name:'synthetic-source-'+i+'-long-name-for-phone.txt',mimeType:'text/plain',buffer:Buffer.from('Synthetic source '+i)})));
+  await page.waitForFunction(()=>document.querySelectorAll('.source').length===8);await materialsPanel(page,false);
+  await page.locator('#report-toggle').click();await page.locator('#prompt').fill('Create a synthetic report.');
+  await page.locator('#consent').check();await page.locator('#send').click();
+  await page.locator('.artifact').waitFor();
+  for(const [suffix,label] of [['docx','Word'],['view','Preview']]){
+   await page.route('**/artifacts/*/'+suffix,route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Injected '+label+' failure'})}),{times:1});
+   await page.getByRole('button',{name:label,exact:true}).click();
+   await page.getByRole('dialog',{name:'Materials & drafts',exact:true}).getByRole('alert').filter({hasText:'Injected '+label+' failure'}).waitFor({timeout:2000});
+   const alert=page.getByRole('dialog',{name:'Materials & drafts',exact:true}).getByRole('alert');
+   assert.equal(await alert.evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0 && r.bottom<=innerHeight;}),true,'Document error must intersect the phone viewport after a scrolled action.');
+  }
+ });
+ const result={checks,failures};await fs.writeFile(path.join(output,'layout-review-result.json'),JSON.stringify(result,null,2));
+ assert.deepEqual(failures,[]);return result;
+}
+
+async function layoutAcceptance(page, cli) {
+ const checks = [];
+ const original = cli(['conversations', 'list']).items[0];
+ await page.waitForFunction(title => document.getElementById('rename').textContent === title && !document.getElementById('prompt').disabled, original.title);
+ assert.equal(await page.locator('.materials').isVisible(), false, 'Materials should open from a visible control, leaving the conversation centered.');
+ await page.locator('#prompt').fill('Retain this layout draft.');
+ await page.locator('#materials-toggle').click();
+ await page.getByRole('dialog', {name:'Materials & drafts', exact:true}).waitFor();
+ await page.locator('#close-materials').focus();await page.keyboard.press('Shift+Tab');
+ assert.equal(await page.evaluate(() => document.getElementById('materials-panel').contains(document.activeElement)), true, 'The modal traps keyboard focus.');
+ await page.keyboard.press('Escape');
+ assert.equal(await page.locator('#materials-toggle').evaluate(e => document.activeElement === e), true);
+ assert.equal(await page.locator('#prompt').inputValue(), 'Retain this layout draft.');
+ checks.push('document drawer entry, focus trap, Escape and retained draft');
+ for (const width of [320,390,650,768,900,1440]) {
+  await page.setViewportSize({width,height:844});
+  assert.equal(await page.locator('#model-choice').isVisible(), true);
+  assert.equal(await page.locator('#materials-toggle').isVisible(), true);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `No horizontal overflow at ${width}px`);
+  if (width <= 767) {
+   assert.equal(await page.locator('#search').isVisible(), false);
+   await page.locator('#search-toggle').click();
+   assert.equal(await page.locator('#search').evaluate(e => document.activeElement === e), true);
+   await page.keyboard.press('Escape');
+   assert.equal(await page.locator('#search-toggle').evaluate(e => document.activeElement === e), true);
+  } else assert.equal(await page.locator('#search').isVisible(), true);
+ }
+ checks.push('visible model, documents and search entry at six widths');
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('#search-toggle').click();
+ await page.locator('#search').fill('Saved question 123');
+ await page.locator('#search-results button').click();
+ await page.waitForFunction(() => document.activeElement?.classList.contains('search-hit'));
+ assert.equal(await page.locator('#sidebar-panel').isVisible(), false);
+ assert.match(await page.locator('.search-hit').innerText(), /Saved question 123/);
+ checks.push('phone search closes navigation and focuses the exact message');
+ await page.locator('#sidebar-toggle').click();
+ await page.setViewportSize({width:900,height:844});
+ await page.locator('#prompt').click();
+ assert.equal(await page.evaluate(() => document.querySelectorAll(':modal').length), 0);
+ await page.setViewportSize({width:390,height:844});
+ assert.equal(await page.locator('#sidebar-panel').isVisible(), false);
+ await page.locator('#sidebar-toggle').click();
+ await page.locator('#search').fill('');
+ await materialsPanel(page,false);await page.locator('#new-chat').click();
+ assert.equal(await page.locator('#sidebar-panel').isVisible(), false);
+ assert.equal(await page.locator('.welcome').isVisible(), true);
+ assert.equal(await page.locator('#prompt').evaluate(e => document.activeElement === e), true);
+ await page.locator('#weekly').click();
+ assert.equal(await page.locator('#report-toggle').getAttribute('aria-pressed'), 'true');
+ checks.push('breakpoint clears modal state; new chat retains useful welcome shortcuts');
+ await page.screenshot({path:path.join(output,'chat-layout-mobile.png')});
+ await page.setViewportSize({width:1440,height:1000});
+ await page.screenshot({path:path.join(output,'chat-layout-desktop.png')});
+ return {checks, viewport_widths:[320,390,650,768,900,1440], browser_version:page.context().browser().version()};
+}
+
 async function browserAcceptance() {
+ const layoutOnly=process.env.OFFICE_LAYOUT_ONLY==='1';
+ const reviewOnly=process.env.OFFICE_LAYOUT_REVIEW_ONLY==='1';
+ const usabilityOnly=process.env.OFFICE_USABILITY_ONLY==='1';
+ const remainingOnly=process.env.OFFICE_REMAINING_ONLY==='1';
+ const reverseOnly=process.env.OFFICE_REVERSE_EXPORT_ONLY==='1';
  const {chromium} = require('playwright');
  if (!output) throw new Error('Set OFFICE_OUTPUT to an existing private evidence directory.');
  const fixtureRoot = path.join(output, 'fixture');
- const server = spawn(python, ['examples/office-demo.py', '--output', fixtureRoot, ...(process.env.OFFICE_REMAINING_ONLY === '1' || process.env.OFFICE_USABILITY_ONLY === '1' ? ['--acceptance'] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
+ const server = spawn(python, ['examples/office-demo.py', '--output', fixtureRoot, ...(remainingOnly || usabilityOnly || layoutOnly || reviewOnly ? ['--acceptance'] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
  let browser;
  try {
   const launch = await new Promise((resolve, reject) => {
@@ -620,16 +741,20 @@ async function browserAcceptance() {
    assert.equal(cli([...args, '--confirm', preview.confirmation]).id, done.id);
    return done;
   };
-  if (process.env.OFFICE_REMAINING_ONLY === '1' || process.env.OFFICE_REVERSE_EXPORT_ONLY === '1' || process.env.OFFICE_USABILITY_ONLY === '1') {
+  if (remainingOnly || reverseOnly || usabilityOnly || layoutOnly || reviewOnly) {
    browser = await chromium.launch({headless:true,channel:'chrome'});
    const page = await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
    await page.goto(launch.origin+'/#'+launch.token);
    await page.waitForFunction(() => document.getElementById('model').textContent === 'offline-fixture');
-   const reverseOnly=process.env.OFFICE_REVERSE_EXPORT_ONLY === '1';
-   const result=process.env.OFFICE_USABILITY_ONLY === '1' ? await usabilityAcceptance(page,cli) : reverseOnly ? await reverseExportAcceptance(page,cli) : await remainingAcceptance(page,cli,workspace,fixtureRoot);
+   let result,filename;
+   if(reviewOnly){result=await layoutReviewAcceptance(page);filename='layout-review-result.json';}
+   else if(layoutOnly){result=await layoutAcceptance(page,cli);filename='layout-result.json';}
+   else if(usabilityOnly){result=await usabilityAcceptance(page,cli);filename='usability-result.json';}
+   else if(reverseOnly){result=await reverseExportAcceptance(page,cli);filename='p1-reverse-export-result.json';}
+   else{result=await remainingAcceptance(page,cli,workspace,fixtureRoot);filename='p1-remaining-result.json';}
    assert.deepEqual(errors,[]);result.page_errors=errors;
-   await fs.writeFile(path.join(output,process.env.OFFICE_USABILITY_ONLY === '1'?'usability-result.json':reverseOnly?'p1-reverse-export-result.json':'p1-remaining-result.json'),JSON.stringify(result,null,2));
+   await fs.writeFile(path.join(output,filename),JSON.stringify(result,null,2));
    console.log(JSON.stringify(result));return;
   }
   const c = cli(['conversations', 'create', '--title', 'CLI to browser']);
@@ -645,8 +770,8 @@ async function browserAcceptance() {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.goto(launch.origin + '/#' + launch.token);
   await page.getByRole('button', {name: 'CLI to browser', exact: true}).first().waitFor();
-  await page.locator('.artifact').waitFor();
-  assert.equal(await page.locator('.source').count(), 2);
+  await materialsPanel(page,true);await page.locator('.artifact').waitFor();
+  await materialsPanel(page,false);assert.equal(await page.locator('.source').count(), 2);
   // Existing-profile choices are shared, explicit, and never run a probe model.
   const choices = cli(['models']);
   assert.equal(choices.items.length, 2);
@@ -661,13 +786,13 @@ async function browserAcceptance() {
   await page.waitForFunction(() => document.querySelector('#notice').textContent.includes('Model changed in another client'));
   assert.equal(await page.locator('#consent').isChecked(), false);
   assert.equal(await page.locator('#prompt').inputValue(), 'Not sent after remote model change');
-  await page.reload(); await page.locator('.artifact').waitFor();
-  assert.equal(await page.locator('#model-choice').inputValue(), 'fixture');
+  await page.reload();await materialsPanel(page,true);await page.locator('.artifact').waitFor();
+  await materialsPanel(page,false);assert.equal(await page.locator('#model-choice').inputValue(), 'fixture');
 
   // Unsent browser drafts survive a switch and refresh without inheriting consent.
   await page.locator('#prompt').fill('Unsent draft for CLI conversation');
   await page.locator('#consent').check();
-  await page.locator('#new-chat').click();
+  await materialsPanel(page,false);await page.locator('#new-chat').click();
   assert.equal(await page.locator('#prompt').inputValue(), '');
   await page.locator('#prompt').fill('Separate new conversation draft');
   await page.getByRole('button', {name: 'CLI to browser', exact: true}).first().click();
@@ -675,8 +800,8 @@ async function browserAcceptance() {
   assert.equal(await page.locator('#prompt').inputValue(), 'Unsent draft for CLI conversation');
   assert.equal(await page.locator('#consent').isChecked(), false);
   await page.reload();
-  await page.locator('.artifact').waitFor();
-  assert.equal(await page.locator('#prompt').inputValue(), 'Unsent draft for CLI conversation');
+  await materialsPanel(page,true);await page.locator('.artifact').waitFor();
+  await materialsPanel(page,false);assert.equal(await page.locator('#prompt').inputValue(), 'Unsent draft for CLI conversation');
   assert.equal(await page.locator('#consent').isChecked(), false);
   await page.locator('#search').fill('budget');
   const hit = page.locator('#search-results button').first(); await hit.waitFor(); await hit.click();
@@ -693,7 +818,7 @@ async function browserAcceptance() {
   assert.equal(await page.locator('#prompt').inputValue(), 'Unsent draft for CLI conversation');
   assert.equal(cli(['search', '--query', 'budget']).items[0].conversation_id, c.id);
 
-  await page.getByRole('button', {name: 'Revise', exact: true}).click();
+  await materialsPanel(page,true);await page.getByRole('button', {name: 'Revise', exact: true}).click();
   await page.locator('#prompt').fill('Shorten it.'); await page.locator('#consent').check(); await page.locator('#send').click();
   await page.waitForFunction(() => document.querySelectorAll('.artifact').length === 2);
   const newer = cli(['conversations', 'show', '--conversation', c.id]).artifacts[0].id;
@@ -702,10 +827,10 @@ async function browserAcceptance() {
   }
   assert.notEqual(await fs.readFile(path.join(output, 'old.md'), 'utf8'), await fs.readFile(path.join(output, 'new.md'), 'utf8'));
   // Reverse direction: browser-created conversation/report, then CLI revision.
-  await page.locator('#new-chat').click();
+  await materialsPanel(page,false);await page.locator('#new-chat').click();
   await page.locator('#upload').setInputFiles({name: 'browser-notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Completed 12 customer follow-ups.')});
   await page.locator('.source').waitFor();
-  await page.locator('#report-toggle').click(); await page.locator('#prompt').fill('Make another report.');
+  await materialsPanel(page,false);await page.locator('#report-toggle').click(); await page.locator('#prompt').fill('Make another report.');
   await page.locator('#consent').check(); await page.locator('#send').click(); await page.locator('.artifact').waitFor();
   const reverse = cli(['conversations', 'list']).items.find(item => item.id !== c.id);
   const firstReverse = cli(['conversations', 'show', '--conversation', reverse.id]).artifacts[0].id;

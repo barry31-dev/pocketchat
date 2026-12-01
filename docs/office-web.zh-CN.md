@@ -12,7 +12,7 @@ pocketchat web --config ./pocketchat.json --data-dir ~/.pocketchat/office
 ```
 
 打开终端打印的私有链接。链接片段含本次服务令牌，不要转发；服务重启后旧令牌失效。
-普通聊天直接输入；需要报告时点击 Create report。Add material 只接受 TXT/Markdown/CSV，
+普通聊天直接输入；需要报告时点击 Create report。Add files 只接受 TXT/Markdown/CSV，
 每份最多 12 KiB，一次最多八份、合计 48 KiB；当前模型上下文上限可能要求更少资料。
 上传只复制到本地；发送前确认框明确披露会话、当前选择和相关历史将传给所显示模型端点。
 
@@ -79,7 +79,7 @@ preview 与 send 之间的变化。旧回执恢复不替换模型，不再次调
 
 Tab / Shift+Tab 在原生控件之间移动，空格切换发送确认，Enter 激活当前聚焦的
 发送、停止或重试按钮。消息输入框中的 Enter 只换行，不发送。原生文件输入聚焦时，
-「Add material」标签显示焦点框。搜索结果可用 Enter 打开并把焦点移到原消息；
+「Add files」标签显示焦点框。搜索结果可用 Enter 打开并把焦点移到原消息；
 切换会话或刷新仍保留本标签页的未发送草稿。
 
 网页打开／重新打开会话后可看到 CLI 发起的请求。任一端均可停止同一个运行；
@@ -128,7 +128,7 @@ message/run、Unicode 范围及 UTF-8 摘要。摘要／记忆不是已核验事
 在表单内提示，保存失败保留输入供重试。保存期间禁止重复提交和关闭；归档会话须先恢复。
 已保存标题刷新后保留，未保存的改名输入刷新后丢弃；聊天草稿和历史不受改名影响。
 
-手机和桌面均可直接使用“Search your workspace”：筛选会话标题、搜索消息正文，
+桌面侧栏提供“Search your workspace”；手机点击顶部“Search conversations”搜索按钮打开并聚焦同一搜索框：筛选会话标题、搜索消息正文，
 选择结果后聚焦对应历史消息。清空搜索恢复列表；“Archived conversations”选择归档范围。
 
 专项回归沿用 `tests/office_p1_browser.cjs`，设置 `OFFICE_USABILITY_ONLY=1`、
@@ -141,3 +141,12 @@ macOS 使用 `/private/tmp/...` 等真实路径，避免 `/tmp` 符号链接被�
 下一步按[受限文档阅读契约](office-document-reading.md)推进；已完成自建样本测量与边界设计，
 尚未实现 Web/CLI PDF/DOCX 导入。现有 TXT/Markdown/CSV 来源输入保持不变；
 生产资源限制、备份迁移及 A07–A09 完整两端路径须在实施切片另行验证。
+
+## 聊天布局与资料面板
+
+页面采用浅灰会话侧栏、顶部模型选择、居中阅读区和底部圆角输入框。
+“Materials & drafts”打开资料选择、项目上下文和报告版本；上传资料或完成报告后自动打开。
+点击“Revise”返回输入框，关闭按钮、Escape 或面板外空白可关闭面板。
+手机导航选择会话或搜索命中后自动关闭，并聚焦所选内容。新聊天恢复欢迎页快捷入口。
+面板开关不持久化；已保存内容和页签草稿仍遵循原有恢复规则。
+实现方案、参考边界及验收记录见 [布局契约](chat-layout.md)。

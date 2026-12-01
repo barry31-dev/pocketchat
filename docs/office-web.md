@@ -180,7 +180,7 @@ number: restore a verified pre-upgrade backup to a new directory instead.
 
 Tab / Shift+Tab move through native controls; Space toggles consent, and Enter
 activates the focused Send, Stop or retry button. Enter inside Message inserts a
-newline, not a request. The Add material label shows a focus ring while its native
+newline, not a request. The Add files label shows a focus ring while its native
 file input is focused. Search matches can be opened with Enter and move focus to
 the saved message. Unsent text remains tab-local when switching or reloading.
 
@@ -254,7 +254,8 @@ disables repeated submissions and dismissal until the request finishes. An
 archived conversation must be restored first. Saved titles survive refresh;
 unsaved rename edits do not. Renaming leaves messages and chat drafts intact.
 
-**Search your workspace** remains visible on phones as well as desktop. It
+**Search your workspace** stays in the desktop sidebar. On phones, the visible
+**Search conversations** button opens navigation and focuses the same search field. It
 filters conversation titles and finds message text; selecting a message match
 opens and focuses that exact saved message. Clear the field to restore the list.
 **Archived conversations** selects the existing archived search scope.
@@ -271,3 +272,16 @@ The [bounded document-reading contract](office-document-reading.md) records the
 next approved P2 preparation, synthetic measurements and exact acceptance scope.
 It does not enable PDF/DOCX import; current TXT/Markdown/CSV admission remains
 unchanged until the versioned shared-service implementation is accepted.
+
+## Chat layout and document drawer
+
+The neutral chat layout keeps the model picker in the header and the writing
+area at the bottom of a centered reading column. **Materials & drafts** opens
+the source selection, project context and immutable report versions. Uploading
+files and completing a report open this drawer; **Revise** returns to the
+composer. Close the drawer with its close button, Escape or the backdrop.
+Phone navigation uses the same dismissal controls; selecting a conversation
+or search match closes it and focuses the chosen content. New chat restores
+the welcome shortcuts. Panel visibility is temporary; saved content and tab
+drafts use the existing storage rules. See [layout contract](chat-layout.md)
+for the implementation, reference limits and recorded verification.

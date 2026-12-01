@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — chat layout
+
+- Center the conversation in a neutral chat layout with a gray sidebar, header
+  model picker and rounded composer. Restore welcome shortcuts for new chats.
+- Move materials, project context and report versions into a keyboard-accessible
+  document drawer. Upload/report completion opens it; revision returns to chat.
+- Provide explicit phone navigation and search buttons, focus restoration and
+  responsive modal cleanup while retaining the page-native rename dialog.
+- Adapt browser acceptance journeys to visible drawer controls; document the
+  [slice and evidence](docs/chat-layout.md).
+
 ## Unreleased — browser rename and mobile search
 
 - Replace the conversation-title native prompt with a page dialog, including

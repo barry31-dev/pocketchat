@@ -9,6 +9,10 @@ const {chromium} = require('playwright');
 const root = path.resolve(__dirname, '..');
 const python = process.env.OFFICE_PYTHON || 'python3';
 const output = process.env.OFFICE_OUTPUT;
+async function materialsPanel(page, visible) {
+ const open=await page.locator('#materials-panel').evaluate(e=>e.open);
+ if(open!==visible)await page.locator(visible?'#materials-toggle':'#close-materials').click();
+}
 async function main() {
  assert.ok(output, 'Set OFFICE_OUTPUT to a private evidence directory.');
  const fixture = path.join(output, 'fixture');
@@ -33,7 +37,8 @@ async function main() {
   await page.waitForFunction(()=>!document.getElementById('send').disabled);
   await page.locator('#new-chat').click();
   assert.equal(await page.locator('#project-instructions').count(), 1, 'OF01: missing browser project-instruction control');
-  await page.locator('#project-settings').evaluate(e=>{e.open=true;});
+  await materialsPanel(page,true);
+  if(!await page.locator('#project-settings').evaluate(e=>e.open))await page.locator('#project-settings > summary').click();
   await page.locator('#project-instructions').fill('Use concise project notes.');
   await page.locator('#save-instructions').click();
   await page.waitForFunction(()=>document.getElementById('foundation-status').textContent.includes('saved'));
@@ -53,7 +58,7 @@ async function main() {
   await page.locator('[data-memory-id="'+id+'"] button').filter({hasText:'Accept'}).click();
   await page.waitForFunction(()=>document.querySelector('[data-memory-id]').textContent.includes('accepted'));
   view=cli(['memory','list']);assert.equal(view.records[0].admission_status,'accepted');
-  await page.locator('#prompt').fill('Help with weekly project notes.');
+  await materialsPanel(page,false);await page.locator('#prompt').fill('Help with weekly project notes.');
   await page.locator('#preview-request').click();
   await page.locator('#context-preview').waitFor({state:'visible'});
   const preview = JSON.parse(await page.locator('#context-payload').textContent());
@@ -90,9 +95,10 @@ async function main() {
   c=cli(['conversations','show','--conversation',c.id]);assert.equal(c.runs.length,1);
   const changed=spawnSync(python,['-m','pocketchat','office','--data-dir',workspace,'--json','chat','--conversation',c.id,'--prompt','Changed recovered body','--request-id',reviewed.body.request_id,'--confirm',reviewed.confirmation],{cwd:root,encoding:'utf8',timeout:15000});
   assert.equal(changed.status,2,'Changed original request cannot recover or resend.');
-  await page.locator('#project-settings').evaluate(e=>{e.open=true;});
+  await materialsPanel(page,true);
+  if(!await page.locator('#project-settings').evaluate(e=>e.open))await page.locator('#project-settings > summary').click();
   // Explicit summary keeps the original messages; memory forget acknowledges historical copies.
-  await page.locator('#load-summary').click();
+  await materialsPanel(page,true);await page.locator('#load-summary').click();
   await page.waitForFunction(()=>document.querySelectorAll('#summary-originals input').length===2);
   await page.locator('#summary-originals input').first().check();
   await page.locator('#summary-content').fill('Keep concise notes; next step is a weekly draft.');
@@ -126,7 +132,7 @@ async function main() {
   await page.waitForFunction(()=>Array.from(document.querySelectorAll('[data-memory-id]')).some(e=>e.textContent.includes('retired')));
   assert.equal(cli(['memory','list']).records.find(r=>r.memory_id===id).admission_status,'retired');
   // OF08: pending preview cannot survive recall being disabled in the CLI.
-  await page.locator('#prompt').fill('Help with weekly handovers.');await page.locator('#preview-request').click();
+  await materialsPanel(page,false);await page.locator('#prompt').fill('Help with weekly handovers.');await page.locator('#preview-request').click();
   await page.locator('#context-preview').waitFor({state:'visible'});await page.locator('#close-context-preview').click();
   project=cli(['project','show']);cli(['project','memory','--project-id',project.project_id,'--revision',String(project.memory_revision),'--enabled','false']);
   await page.locator('#consent').check();await page.locator('#send').click();
@@ -135,22 +141,22 @@ async function main() {
   await page.locator('#preview-request').click();await page.locator('#context-preview').waitFor({state:'visible'});
   assert.equal((await page.locator('#context-payload').textContent()).includes('Prefer concise weekly handovers.'),false);
   await page.locator('#close-context-preview').click();
-  await page.locator('[data-memory-id="'+pending.memory_id+'"] button').filter({hasText:'Forget'}).click();
+  await materialsPanel(page,true);await page.locator('[data-memory-id="'+pending.memory_id+'"] button').filter({hasText:'Forget'}).click();
   await page.waitForFunction(()=>document.querySelectorAll('[data-memory-id]').length===1);
   // Forgetting both historical predecessor and current successor does not reactivate either.
   await page.locator('[data-memory-id="'+id+'"] button').filter({hasText:'Forget'}).click();
   await page.waitForFunction(()=>document.querySelectorAll('[data-memory-id]').length===0);
   assert.equal(cli(['memory','list']).records.length,0);
   // OF05: long originals survive accepted browser summary; omission is visible in the plan.
-  await page.getByRole('button',{name:'Long conversation fixture',exact:true}).click();
+  await materialsPanel(page,false);await page.getByRole('button',{name:'Long conversation fixture',exact:true}).click();
   await page.waitForFunction(()=>document.getElementById('rename').textContent==='Long conversation fixture' && !document.getElementById('send').disabled);
-  await page.locator('#load-summary').click();
+  await materialsPanel(page,true);await page.locator('#load-summary').click();
   await page.waitForFunction(()=>document.querySelectorAll('#summary-originals input').length===400);
   await page.locator('#summary-originals input').first().check();
   await page.locator('#summary-content').fill('Keep the original decision; next step is the local weekly draft.');
   await page.locator('#summary-accept').check();await page.locator('#save-summary').click();
   await page.waitForFunction(()=>document.getElementById('foundation-status').textContent.includes('Summary saved'));
-  await page.locator('#prompt').fill('Continue the unfinished weekly draft.');await page.locator('#preview-request').click();
+  await materialsPanel(page,false);await page.locator('#prompt').fill('Continue the unfinished weekly draft.');await page.locator('#preview-request').click();
   await page.locator('#context-preview').waitFor({state:'visible'});
   const longManifest=JSON.parse(await page.locator('#context-manifest').textContent());
   assert.ok(longManifest.omitted_history_run_ids.length>0,'Bounded history must disclose omitted original turns.');
@@ -170,14 +176,14 @@ async function main() {
   // OF06: over-budget pinned request is refused before any run or receipt exists.
   const readReceipts=()=>JSON.parse(execFileSync(python,['-c',"import json,sqlite3,sys;db=sqlite3.connect('file:'+sys.argv[1]+'?mode=ro',uri=True);print(json.dumps(db.execute('SELECT id,request_id,status FROM runs WHERE cid=? ORDER BY id',(sys.argv[2],)).fetchall()))",path.join(workspace,'office.sqlite'),longId],{encoding:'utf8',timeout:15000}));
   const receiptsBeforeLimit=readReceipts();
-  await page.locator('#prompt').fill('x'.repeat(60001));await page.locator('#preview-request').click();
+  await materialsPanel(page,false);await page.locator('#prompt').fill('x'.repeat(60001));await page.locator('#preview-request').click();
   await page.waitForFunction(()=>/limit|exceed|large/i.test(document.getElementById('notice').textContent));
   assert.deepEqual(readReceipts(),receiptsBeforeLimit,'OF06: over-limit preview must create no run or request receipt, including failed ones');
   assert.equal(cli(['summary','show','--conversation',longId]).original_messages.length,400);
-  await page.locator('#prompt').fill('Continue the weekly draft.');
+  await materialsPanel(page,false);await page.locator('#prompt').fill('Continue the weekly draft.');
   // P2: successful write and failed readback must remain visibly distinct.
   await page.route('**/api/memory',route=>route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'Injected memory digest mismatch'})}));
-  await page.locator('#project-instructions').fill('Saved despite readback failure.');
+  await materialsPanel(page,true);await page.locator('#project-instructions').fill('Saved despite readback failure.');
   await page.locator('#save-instructions').click();
   await page.waitForFunction(()=>document.getElementById('foundation-status').textContent.includes('saved'));
   assert.match(await page.locator('#foundation-status').textContent(),/saved.*(failed|mismatch)/i,'Saving must not hide a readback refusal');
@@ -189,7 +195,7 @@ async function main() {
   await page.screenshot({path:path.join(output,'foundations-desktop.png'),fullPage:true});
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.locator('#project-instructions').count(),1);
-  assert.ok(await page.evaluate(()=>document.getElementById('rename').getBoundingClientRect().bottom<=document.getElementById('model-choice').getBoundingClientRect().top),'Mobile title and model controls must not overlap');
+  assert.ok(await page.evaluate(()=>document.getElementById('model-choice').getBoundingClientRect().bottom<=document.getElementById('rename').getBoundingClientRect().top),'Mobile title and model controls must not overlap');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'Controls must not cause mobile horizontal overflow');
   await page.screenshot({path:path.join(output,'foundations-mobile.png'),fullPage:true});
   // OF09/10: GET does not migrate schema four; only the explicit browser upgrade does.

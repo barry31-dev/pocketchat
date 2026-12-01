@@ -10,7 +10,7 @@ const assert = require('node:assert/strict');
   await page.goto(process.env.OFFICE_URL);
   await page.getByText('offline-fixture',{exact:true}).waitFor();
   let lostOnce = false;
-  await page.route('**/api/conversations/*/runs', async route => {
+  await page.route('**/api/conversations/*/confirmed', async route => {
     if (!lostOnce) { lostOnce=true; await route.fetch(); await route.abort('failed'); }
     else await route.continue();
   });
@@ -20,13 +20,13 @@ const assert = require('node:assert/strict');
   await page.locator('.message.assistant').filter({hasText:'Hello!'}).waitFor();
   await page.locator('#upload').setInputFiles({name:'work-notes.txt',mimeType:'text/plain',buffer:Buffer.from('Completed 12 customer follow-ups. Prepare the handover.')});
   await page.locator('.source').filter({hasText:'work-notes.txt'}).waitFor();
-  await page.locator('#report-toggle').click();await page.locator('#prompt').fill('Make a weekly report.');await page.locator('#consent').check();await page.locator('#send').click();
+  await page.locator('#close-materials').click();await page.locator('#report-toggle').click();await page.locator('#prompt').fill('Make a weekly report.');await page.locator('#consent').check();await page.locator('#send').click();
   await page.locator('.artifact').waitFor();
   await page.getByRole('button',{name:'Revise',exact:true}).click();await page.locator('#prompt').fill('Shorten it.');await page.locator('#consent').check();await page.locator('#send').click();
   await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===2);
   const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Word',exact:true}).first().click();const download=await downloadPromise;
   await download.saveAs(process.env.OFFICE_OUTPUT+'/report.docx');
-  await page.reload();await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===2);
+  await page.reload();await page.locator('#materials-toggle').click();await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===2);
   assert.equal(await page.locator('.message').count(),6);
   await page.screenshot({path:process.env.OFFICE_OUTPUT+'/desktop.png'});
   await page.setViewportSize({width:900,height:844});
