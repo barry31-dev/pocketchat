@@ -36,7 +36,17 @@
 .foundations :focus-visible, #context-preview :focus-visible { outline: 3px solid #91ae9b; outline-offset: 2px; }
 
 @media (max-width: 650px) {
+  .search-label { display: block; margin: 0 0 12px; }
+  .search-label input { min-height: 44px; padding: 10px 0; }
   .topbar { flex-wrap: wrap; }
   .topbar > div { flex: 0 0 100%; }
   #model-choice { flex: 1; max-width: 100%; min-width: 0; }
 }
+
+.title-button { max-width: 100%; overflow-wrap: anywhere; }
+#rename-dialog { width: 420px; max-height: 85dvh; overflow: auto; }
+#rename-dialog h2 { margin-top: 0; }
+#rename-title { min-width: 0; }
+#rename-error { color: var(--danger); overflow-wrap: anywhere; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.dialog-actions button { min-height: 44px; }

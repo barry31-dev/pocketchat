@@ -121,6 +121,21 @@ message/run、Unicode 范围及 UTF-8 摘要。摘要／记忆不是已核验事
 `OFFICE_PYTHON`、Playwright 与 Chrome。合成 fixture 核准确 HTTP、零调用拒绝、跨端项目隔离、
 显式替换、摘要、备份恢复及 schema4 显式升级；不证明真实模型、Windows 浏览器、完整无障碍或发布。
 
+## 会话标题与手机搜索
+
+点击当前会话标题打开“Rename conversation”，编辑后用“Save”或 Enter 保存；
+“Cancel”或 Escape 放弃修改。页面内表单无需浏览器原生 prompt；空白或超限标题
+在表单内提示，保存失败保留输入供重试。保存期间禁止重复提交和关闭；归档会话须先恢复。
+已保存标题刷新后保留，未保存的改名输入刷新后丢弃；聊天草稿和历史不受改名影响。
+
+手机和桌面均可直接使用“Search your workspace”：筛选会话标题、搜索消息正文，
+选择结果后聚焦对应历史消息。清空搜索恢复列表；“Archived conversations”选择归档范围。
+
+专项回归沿用 `tests/office_p1_browser.cjs`，设置 `OFFICE_USABILITY_ONLY=1`、
+全新私有 `OFFICE_OUTPUT` 和可用的 `OFFICE_PYTHON`，安装 Playwright 与 Chrome。
+macOS 使用 `/private/tmp/...` 等真实路径，避免 `/tmp` 符号链接被工作区安全规则拒绝。
+方案与实际验证范围见[修复记录](office-browser-fixes.md)。
+
 ## P2 文档阅读准备
 
 下一步按[受限文档阅读契约](office-document-reading.md)推进；已完成自建样本测量与边界设计，

@@ -5,6 +5,7 @@ let conversations = [], lastSubmission = null, displayedModelRevision = null;
 let receiptKey = '', draftPrefix = '', viewKey = '', draftReady = false, opening = false, searchSequence = 0;
 let projectState = null, memoryState = null, summaryState = null, contextReview = null;
 let searchTimer = null, mutation = false, legacyPending = false, branchFrom = null, branchReview = null;
+let renameTarget = null, renameSaving = false;
 function editingBlocked() { return Boolean(activeRun || lastSubmission || opening || mutation || legacyPending); }
 const node = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
 function notice(message = '') { $('notice').textContent = message; }
@@ -66,7 +67,7 @@ function restoreDraft() {
   try { sessionStorage.setItem(viewKey, current?.id || 'new'); } catch { /* Draft save reports unavailable storage. */ }
 }
 function changedDraft() { contextReview=null; $('consent').checked = false; branchReview=null; $('branch-preview').hidden=true; saveDraft(); busy(false); }
-async function searchMessages() {
+async function searchMessages({throwOnError = false} = {}) {
   const sequence = ++searchSequence, query = $('search').value.trim();
   $('search-results').replaceChildren(); renderList();
   if (!query) return;
@@ -87,7 +88,7 @@ async function searchMessages() {
       } catch(e) { notice(e.message); } };
       $('search-results').append(button);
     }
-  } catch(e) { if (sequence === searchSequence) notice(e.message); }
+  } catch(e) { if (sequence === searchSequence) { if(throwOnError)throw e; notice(e.message); } }
 }
 function setReport(value, old = null) { if(value)setBranch(null); report = value; revision = old; $('report-toggle').setAttribute('aria-pressed', String(value)); $('revision-label').textContent = old ? 'Revising version ' + ((current?.artifacts.length || 0) - (current?.artifacts.findIndex(a=>a.id===old) ?? 0)) : ''; $('prompt').placeholder = value ? 'What should this report cover?' : 'Ask anything, or tell me what you need…'; }
 function setBranch(rid) {
@@ -377,7 +378,41 @@ $('archive').onclick=async()=>{if(!current||editingBlocked())return;mutation=tru
 $('show-archived').onchange=async()=>{try{await refreshList();await searchMessages();}catch(e){notice(e.message);}};
 $('upgrade').onclick=async()=>{if(editingBlocked())return;mutation=true;busy(true);try{const result=await api('/api/upgrade',{});$('upgrade').hidden=true;if($('project-settings'))await refreshProject();notice(result.upgraded?'Workspace upgraded. A verified backup was saved in the private workspace.':'Workspace is already current.');}catch(e){notice(e.message);}finally{mutation=false;busy(false);}};
 $('prompt').oninput=changedDraft;
-$('rename').onclick=async()=>{if(!current||editingBlocked()||current.archived)return;const title=window.prompt('Conversation title',current.title);if(title===null)return;mutation=true;busy(true);try{renderConversation(await api('/api/conversations/'+current.id+'/rename',{title}));await refreshList();}catch(e){notice(e.message);}finally{mutation=false;busy(false);}};
+$('rename').onclick=()=>{
+  if(!current||editingBlocked()||current.archived)return;
+  renameTarget=current.id;$('rename-title').value=current.title;$('rename-error').textContent='';
+  $('rename-dialog').showModal();$('rename-title').focus();$('rename-title').select();
+};
+$('rename-cancel').onclick=()=>{if(!renameSaving)$('rename-dialog').close();};
+$('rename-dialog').oncancel=event=>{if(renameSaving)event.preventDefault();};
+$('rename-dialog').onclose=()=>{
+  renameTarget=null;$('rename-title').value='';$('rename-error').textContent='';$('rename').focus();
+};
+$('rename-title').oninput=()=>{$('rename-error').textContent='';};
+$('rename-form').onsubmit=async event=>{
+  event.preventDefault();
+  if(renameSaving||editingBlocked())return;
+  const cid=renameTarget,title=$('rename-title').value;
+  const error=message=>{$('rename-error').textContent=message;$('rename-title').focus();};
+  if(!cid||current?.id!==cid||current.archived){error('Reopen the conversation before renaming it.');return;}
+  if(!title.trim()){error('Title must not be empty.');return;}
+  if(new TextEncoder().encode(title).length>240){error('Title must be at most 240 UTF-8 bytes.');return;}
+  renameSaving=true;mutation=true;busy(true);
+  for(const id of ['rename-title','rename-save','rename-cancel'])$(id).disabled=true;
+  $('rename-save').textContent='Saving…';$('rename-error').textContent='';
+  try{
+    renderConversation(await api('/api/conversations/'+cid+'/rename',{title}));
+    $('rename-dialog').close();notice('Conversation title saved.');
+    try{await refreshList();await searchMessages({throwOnError:true});}
+    catch(e){notice('Conversation title saved. List or search refresh failed: '+e.message);}
+  }catch(e){error(e.message);}
+  finally{
+    renameSaving=false;mutation=false;busy(false);
+    for(const id of ['rename-title','rename-save','rename-cancel'])$(id).disabled=false;
+    $('rename-save').textContent='Save';
+    ($('rename-dialog').open?$('rename-title'):$('rename')).focus();
+  }
+};
 $('search').oninput=()=>{++searchSequence;clearTimeout(searchTimer);searchTimer=setTimeout(searchMessages,160);};$('report-toggle').onclick=()=>{if(editingBlocked()||current?.archived)return;setReport(!report);changedDraft();};
 $('weekly').onclick=()=>{if(editingBlocked()||current?.archived)return;setReport(true);$('prompt').value='Create a concise weekly report from the selected material. Include progress, risks and next steps, with source references.';changedDraft();$('prompt').focus();};
 for(const b of document.querySelectorAll('[data-prompt]'))b.onclick=()=>{if(editingBlocked()||current?.archived)return;$('prompt').value=b.dataset.prompt;changedDraft();$('prompt').focus();};

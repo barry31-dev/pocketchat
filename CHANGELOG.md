@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — browser rename and mobile search
+
+- Replace the conversation-title native prompt with a page dialog, including
+  keyboard save/cancel, inline errors, duplicate-write protection and saved-title
+  readback. Preserve unsent chat drafts and existing rename API validation.
+- Keep workspace search visible on phones, with the same title filtering,
+  message matches and exact-message navigation as the desktop view.
+- Add focused browser regressions for embedded-prompt refusal, rename recovery,
+  and responsive search. Scope and evidence: [repair contract](docs/office-browser-fixes.md).
+
 ## Unreleased — CLI O1 setup and first conversation
 
 - Resume manual development for CLI O1 only; M2 and scheduled automation remain

@@ -244,6 +244,27 @@ explicit replacement, summaries, historical backup/restore and explicit schema-4
 upgrade. Its local fixtures do not prove model obedience, Windows browser behavior,
 complete accessibility, Word pagination or formal release readiness.
 
+## Conversation titles and phone search
+
+Click the current conversation title to open **Rename conversation**. Edit the
+title and use **Save** or Enter; **Cancel** or Escape discards the edit. The
+page dialog works without a browser-native prompt. Blank or oversized titles
+show an inline error; a failed save keeps the entered title for retry. Saving
+disables repeated submissions and dismissal until the request finishes. An
+archived conversation must be restored first. Saved titles survive refresh;
+unsaved rename edits do not. Renaming leaves messages and chat drafts intact.
+
+**Search your workspace** remains visible on phones as well as desktop. It
+filters conversation titles and finds message text; selecting a message match
+opens and focuses that exact saved message. Clear the field to restore the list.
+**Archived conversations** selects the existing archived search scope.
+
+The focused regression mode is `OFFICE_USABILITY_ONLY=1` with
+`tests/office_p1_browser.cjs`, Playwright/Chrome, and a fresh private
+`OFFICE_OUTPUT` directory. Use a canonical path (`/private/tmp/...`, not the
+macOS `/tmp` symlink), and `OFFICE_PYTHON` for the fixture interpreter. See the
+[repair plan and evidence](office-browser-fixes.md) for actual verification.
+
 ## P2 document reading preparation
 
 The [bounded document-reading contract](office-document-reading.md) records the

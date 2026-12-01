@@ -1,0 +1,152 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "paths": [
+    "CHANGELOG.md",
+    "docs/office-browser-fixes.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/review-office-browser-fixes-v1.json",
+    "pocketchat/office_static/app.js",
+    "pocketchat/office_static/index.html",
+    "pocketchat/office_static/style.css",
+    "tests/office_p1_browser.cjs"
+  ],
+  "changed_paths": [
+    "CHANGELOG.md",
+    "docs/office-browser-fixes.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/review-office-browser-fixes-v1.json",
+    "pocketchat/office_static/app.js",
+    "pocketchat/office_static/index.html",
+    "pocketchat/office_static/style.css",
+    "tests/office_p1_browser.cjs"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 2,
+  "round_decision": "review",
+  "round_scope": "full diff then new test/documentation delta only",
+  "candidate_base": "7a1b9efabd56b974944790abb94aeb1fd0055bbd",
+  "commit_or_candidate_sha": "self",
+  "scope": "Existing browser conversation rename and responsive workspace search; no API, schema or provider changes.",
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "Maintainer requested plan then execution; AGENTS standing routine development and independent technical-review delegation."
+  },
+  "review_status": "approved-for-local-commit-after-corrections",
+  "reviewer": "Fresh-context delegated reviewer; full diff and bounded delta closure. Both test findings closed; requested completion-wording correction applied without product changes.",
+  "findings": [
+    {
+      "id": "BROWSER-TEST-READY",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "reload-enabled-rename-before-bootstrap",
+      "reason": "Wait for the saved conversation title and enabled editing after reload instead of enabled state alone; revised browser suite passed."
+    },
+    {
+      "id": "BROWSER-TEST-GATE",
+      "severity": "minor",
+      "status": "fixed",
+      "fingerprint": "held-rename-route-unbounded-arrival",
+      "reason": "Bound request arrival to five seconds and clean timer while releasing the held route in finally."
+    },
+    {
+      "id": "BROWSER-DOC-STATUS",
+      "severity": "minor",
+      "status": "fixed",
+      "fingerprint": "completion-checks-overstated-pixel-review-and-commit",
+      "reason": "Changed checklist to captured screenshots/layout bounds and preparation for commit. Pixel inspection explicitly unverified; actual commit/integration recorded separately in local evidence."
+    }
+  ],
+  "reviewed_evidence": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27.0 arm64, Python 3.12.16, Node v22.23.4, Chrome 158.0.8127.88; synthetic loopback fixture only",
+      "command": "OFFICE_USABILITY_ONLY=1 node tests/office_p1_browser.cjs",
+      "result": "Two expected pre-fix failures; post-fix journeys passed; review delta also passed with active-search refresh/error coverage and no page errors. Widths 320,390,650,651,1440. Zero model calls."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS Node v22.23.4 real app handlers in VM",
+      "command": "OFFICE_RACE_ONLY=1 node tests/office_p1_browser.cjs",
+      "result": "18 passed, exit 0."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS Python 3.12.16",
+      "command": "python3 -m unittest discover -s tests -p 'test_office_web.py' -v; python3 -m unittest discover -s tests -p 'test_office_store.py' -v",
+      "result": "7 web and 18 store tests passed, each exit 0."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Actual embedded browser on owned local fixture, 390px responsive viewport",
+      "result": "Rename saved and retained on reload; search visible, one precise hit, exact message focused; blank title refused, Escape restores title focus; no console errors or horizontal overflow. Fixture stopped, temporary tab closed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Changed app and runner",
+      "command": "node --check pocketchat/office_static/app.js; node --check tests/office_p1_browser.cjs; git diff --check",
+      "result": "Exit 0."
+    }
+  ],
+  "contract": "docs/office-browser-fixes.md",
+  "security_and_rollback_review": "Existing authenticated CSRF API, text-only rendering and server title validation retained. Target ID captured before save; mutation guard prevents cross-conversation writes. No model calls or new durable state. Revert the UI/test/docs patch to roll back; saved titles stay valid.",
+  "unverified_scope": [
+    "Real models and model quality",
+    "Streaming",
+    "Service/process restart or crash recovery",
+    "Safari and other OS execution",
+    "Pixel-level screenshot inspection: screenshots captured but image tool did not render",
+    "Full suite, packaging, CI, main integration and publication"
+  ],
+  "reviewed_documents": [
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "27bb411e39ffbfc0040e6be1192f19034f05a603ca11b071aa1b60d2c965f383"
+    },
+    {
+      "path": "docs/office-browser-fixes.md",
+      "sha256": "43c31f0374d781f22244363fad65b60591e49ce4b7bb440436db4165c0008b49"
+    },
+    {
+      "path": "docs/office-web.md",
+      "sha256": "49399e3a03d6b42c75773e2d4b95a85d90b4170edf31927fd23d015efdbef051"
+    },
+    {
+      "path": "docs/office-web.zh-CN.md",
+      "sha256": "577359aaf980f03356c927a5096516f4452bb9798f93a5aee8dc85f0286450bd"
+    },
+    {
+      "path": "pocketchat/office_static/app.js",
+      "sha256": "02a792fd6a8a32f55ea06490ec042041bc30616c0e241b25996031900b4e2f52"
+    },
+    {
+      "path": "pocketchat/office_static/index.html",
+      "sha256": "11c0f8ca2c6b8d12e29218283caee66af27aead5092e051f26e9efdd0b943c01"
+    },
+    {
+      "path": "pocketchat/office_static/style.css",
+      "sha256": "7333ce8510b2b9268a3ae39c9856bb5dea4bbaeecc77fc81ebc1da90083158e4"
+    },
+    {
+      "path": "tests/office_p1_browser.cjs",
+      "sha256": "9a180b13d5e5fc6b78b65fa87b81b7779d26b5aeb30f94c8f08626a415bad652"
+    }
+  ],
+  "independent_review": {
+    "source_type": "local run (V)",
+    "status": "verified",
+    "scope": "Full working diff against candidate_base, then new tests/documentation only",
+    "result": "No blocking product/security defect. Test readiness race and missing gate timeout fixed; new projection/error tests reviewed; final documentation conditions corrected. Reviewer read logs and checked diff/hashes, did not rerun browser suites or independently observe embedded UI."
+  }
+}

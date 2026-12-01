@@ -466,11 +466,138 @@ async function reverseExportAcceptance(page, cli) {
  return {two_browser_materials:true,cli_revision_preserves_predecessor:true,old_new_browser_md_docx:true,exact_markdown_and_source_manifests:true,docx_readback:true,keyboard_preview_escape:true,exports:exports.map(({filename,...row})=>({...row,file:path.basename(filename)}))};
 }
 
+async function usabilityAcceptance(page, cli) {
+ const original = cli(['conversations', 'list']).items[0];
+ const saved = cli(['conversations', 'show', '--conversation', original.id]);
+ const failures = [], checks = [];
+ const readback = () => cli(['conversations', 'show', '--conversation', original.id]);
+ const settle = () => page.waitForFunction(title => document.getElementById('rename').textContent === title && !document.getElementById('rename').disabled, readback().title);
+ await page.addInitScript(() => {window.prompt = () => {throw new Error('prompt() is not supported');};});
+ await page.reload();
+ await page.locator('#conversations').getByRole('button', {name:original.title, exact:true}).click();
+ await settle();
+ const check = async (name, action) => {
+  try {await action();checks.push(name);}
+  catch(error) {failures.push({name, error:error.message});}
+ };
+ await check('page rename with native prompt unavailable', async () => {
+  let writes = 0;
+  page.on('request', request => {if(request.url().endsWith('/rename'))writes++;});
+  await page.locator('#prompt').fill('Keep this unsent draft.');
+  await page.locator('#rename').focus();await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', {name:'Rename conversation', exact:true});
+  await dialog.waitFor({timeout:2000});
+  const input = page.getByRole('textbox', {name:'Conversation title', exact:true});
+  assert.equal(await input.inputValue(), original.title);
+  assert.equal(await input.evaluate(e => document.activeElement === e && e.selectionStart === 0 && e.selectionEnd === e.value.length), true);
+  await input.fill('Discard this title');await page.keyboard.press('Escape');
+  assert.equal(await dialog.isVisible(), false);assert.equal(writes, 0);
+  assert.equal(await page.locator('#rename').evaluate(e => document.activeElement === e), true);
+  await page.locator('#rename').click();await input.fill('Discard this too');
+  await page.getByRole('button', {name:'Cancel', exact:true}).click();assert.equal(writes, 0);
+  await page.locator('#rename').click();assert.equal(await input.inputValue(), original.title);
+  await input.fill('   ');await page.locator('#rename-save').click();
+  assert.match(await page.locator('#rename-error').innerText(), /empty/i);assert.equal(writes, 0);
+  await input.fill('界'.repeat(81));await input.press('Enter');
+  assert.match(await page.locator('#rename-error').innerText(), /240.*UTF-8/i);assert.equal(writes, 0);
+  await page.route('**/api/conversations/*/rename', route => route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({error:'Injected rename refusal'})}), {times:1});
+  await input.fill('Renamed browser conversation');await input.press('Enter');
+  await page.getByText('Injected rename refusal', {exact:true}).waitFor();
+  assert.equal(await input.inputValue(), 'Renamed browser conversation');
+  assert.equal(readback().title, original.title);
+  assert.equal(await page.locator('#rename-save').isEnabled(), true);
+  // Hold one real write to prove duplicate submissions and dismissal are blocked.
+  let release, entered;
+  const gate = new Promise(resolve => {release = resolve;});
+  const arrived = new Promise(resolve => {entered = resolve;});
+  await page.route('**/api/conversations/*/rename', async route => {entered();await gate;await route.continue();}, {times:1});
+  try {
+   await page.locator('#rename-save').click();
+   let timer;
+   try {await Promise.race([arrived, new Promise((_, reject) => {timer = setTimeout(() => reject(new Error('Rename request did not reach the held route.')), 5000);})]);}
+   finally {clearTimeout(timer);}
+   assert.equal(await page.locator('#rename-save').isDisabled(), true);
+   assert.equal(await page.locator('#rename-cancel').isDisabled(), true);
+   await page.locator('#rename-form').evaluate(form => form.requestSubmit());
+   await page.keyboard.press('Escape');assert.equal(await dialog.isVisible(), true);
+   assert.equal(writes, 2);
+  } finally {release();}
+  await dialog.waitFor({state:'hidden'});await settle();
+  assert.equal(readback().title, 'Renamed browser conversation');
+  assert.equal(await page.locator('#rename').innerText(), 'Renamed browser conversation');
+  assert.equal(await page.locator('#conversations').getByRole('button', {name:'Renamed browser conversation', exact:true}).count(), 1);
+  assert.equal(await page.locator('#rename').evaluate(e => document.activeElement === e), true);
+  assert.equal(await page.locator('#prompt').inputValue(), 'Keep this unsent draft.');
+  await page.reload();await settle();
+  assert.equal(await page.locator('#rename').innerText(), 'Renamed browser conversation');
+  assert.equal(await page.locator('#prompt').inputValue(), 'Keep this unsent draft.');
+  // Successful POST and failed list readback must not turn into a failed-save claim.
+  await page.locator('#rename').click();await input.fill('界'.repeat(80));
+  await page.route('**/api/conversations', route => route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Injected list readback failure'})}), {times:1});
+  await page.locator('#rename-save').click();await dialog.waitFor({state:'hidden'});await settle();
+  assert.equal(readback().title, '界'.repeat(80));
+  assert.match(await page.locator('#notice').innerText(), /saved.*refresh.*failed/i);
+  await page.reload();await settle();
+  await page.locator('#rename').click();await page.screenshot({path:path.join(output,'rename-desktop.png')});
+  await input.fill('Unsaved after reload');await page.reload();await settle();
+  assert.equal(await dialog.isVisible(), false);assert.equal(readback().title, '界'.repeat(80));
+  await page.locator('#archive').click();await page.waitForFunction(() => document.getElementById('archive').textContent === 'Restore' && !document.getElementById('archive').disabled);
+  assert.equal(await page.locator('#rename').isDisabled(), true);
+  await page.locator('#archive').click();await settle();
+  assert.deepEqual(readback().messages, saved.messages);assert.deepEqual(readback().runs, saved.runs);
+  // Existing message matches must show the saved title, not an obsolete projection.
+  await page.locator('#search').fill('Saved question 123');
+  await page.locator('#search-results button').waitFor();
+  await page.locator('#rename').click();await input.fill('Updated search title');
+  await page.locator('#rename-save').click();await dialog.waitFor({state:'hidden'});await settle();
+  assert.equal(await page.locator('#search-results button strong').innerText(), 'Updated search title');
+  await page.route('**/api/search', route => route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Injected search readback failure'})}), {times:1});
+  await page.locator('#rename').click();await input.fill('Saved despite search failure');
+  await page.locator('#rename-save').click();await dialog.waitFor({state:'hidden'});await settle();
+  assert.equal(readback().title, 'Saved despite search failure');
+  assert.match(await page.locator('#notice').innerText(), /saved.*search refresh failed.*Injected search readback failure/i);
+  await page.locator('#search').fill('');
+ });
+ await check('mobile search entry and complete message navigation', async () => {
+  await page.reload();await settle();
+  const search = page.getByRole('searchbox', {name:'Search your workspace'});
+  for (const width of [320,390,650,651,1440]) {
+   await page.setViewportSize({width,height:844});
+   assert.equal(await search.isVisible(), true, `Search must be visible at ${width}px`);
+   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `No horizontal overflow at ${width}px`);
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('#new-chat').focus();await page.keyboard.press('Tab');
+  assert.equal(await search.evaluate(e => document.activeElement === e), true);
+  await search.fill('Saved question 123');
+  const hit = page.locator('#search-results button');await hit.waitFor();assert.equal(await hit.count(), 1);
+  await page.screenshot({path:path.join(output,'search-mobile.png'),fullPage:true});
+  await hit.focus();await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.classList.contains('search-hit'));
+  assert.match(await page.locator('.search-hit').innerText(), /Saved question 123/);
+  await search.fill('no-matching-synthetic-message');
+  await page.getByText('0 message matches', {exact:true}).waitFor();
+  await search.fill(readback().title);await page.waitForFunction(() => document.querySelectorAll('#conversations button').length === 1);
+  assert.equal(await page.locator('#conversations button').innerText(), readback().title);
+  await search.fill('');await page.waitForFunction(() => document.getElementById('search-results').childElementCount === 0);
+  assert.equal(await page.locator('#conversations button').count(), 1);
+  // The same page dialog must also fit on a phone and leave the chat draft alone.
+  await page.locator('#rename').click();await page.locator('#rename-dialog').waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await page.screenshot({path:path.join(output,'rename-mobile.png')});
+  await page.keyboard.press('Escape');
+ });
+ const result = {checks, failures, browser_version:page.context().browser().version(), viewport_widths:[320,390,650,651,1440]};
+ await fs.writeFile(path.join(output,'usability-result.json'), JSON.stringify(result,null,2));
+ assert.deepEqual(failures, []);
+ return result;
+}
+
 async function browserAcceptance() {
  const {chromium} = require('playwright');
  if (!output) throw new Error('Set OFFICE_OUTPUT to an existing private evidence directory.');
  const fixtureRoot = path.join(output, 'fixture');
- const server = spawn(python, ['examples/office-demo.py', '--output', fixtureRoot, ...(process.env.OFFICE_REMAINING_ONLY === '1' ? ['--acceptance'] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
+ const server = spawn(python, ['examples/office-demo.py', '--output', fixtureRoot, ...(process.env.OFFICE_REMAINING_ONLY === '1' || process.env.OFFICE_USABILITY_ONLY === '1' ? ['--acceptance'] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
  let browser;
  try {
   const launch = await new Promise((resolve, reject) => {
@@ -493,16 +620,16 @@ async function browserAcceptance() {
    assert.equal(cli([...args, '--confirm', preview.confirmation]).id, done.id);
    return done;
   };
-  if (process.env.OFFICE_REMAINING_ONLY === '1' || process.env.OFFICE_REVERSE_EXPORT_ONLY === '1') {
+  if (process.env.OFFICE_REMAINING_ONLY === '1' || process.env.OFFICE_REVERSE_EXPORT_ONLY === '1' || process.env.OFFICE_USABILITY_ONLY === '1') {
    browser = await chromium.launch({headless:true,channel:'chrome'});
    const page = await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
    await page.goto(launch.origin+'/#'+launch.token);
    await page.waitForFunction(() => document.getElementById('model').textContent === 'offline-fixture');
    const reverseOnly=process.env.OFFICE_REVERSE_EXPORT_ONLY === '1';
-   const result=reverseOnly ? await reverseExportAcceptance(page,cli) : await remainingAcceptance(page,cli,workspace,fixtureRoot);
+   const result=process.env.OFFICE_USABILITY_ONLY === '1' ? await usabilityAcceptance(page,cli) : reverseOnly ? await reverseExportAcceptance(page,cli) : await remainingAcceptance(page,cli,workspace,fixtureRoot);
    assert.deepEqual(errors,[]);result.page_errors=errors;
-   await fs.writeFile(path.join(output,reverseOnly?'p1-reverse-export-result.json':'p1-remaining-result.json'),JSON.stringify(result,null,2));
+   await fs.writeFile(path.join(output,process.env.OFFICE_USABILITY_ONLY === '1'?'usability-result.json':reverseOnly?'p1-reverse-export-result.json':'p1-remaining-result.json'),JSON.stringify(result,null,2));
    console.log(JSON.stringify(result));return;
   }
   const c = cli(['conversations', 'create', '--title', 'CLI to browser']);
