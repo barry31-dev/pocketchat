@@ -15,6 +15,7 @@ import re
 import secrets
 import stat
 import sys
+import tempfile
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -531,10 +532,66 @@ def _require_document(body, path):
 
 def read_config_document(path: Path) -> Dict[str, Any]:
     """Read raw schema-2 fields; missing and legacy files remain refusals."""
+    if sys.platform == "win32":
+        return _windows_legacy_document(path)
     raw, _ = read_config_snapshot(path)
     if raw is None:
         _require_document(None, path)
     return raw
+
+
+def _windows_legacy_document(path):
+    """Keep the historical Windows profile reader, outside O1 transactions."""
+    try:
+        body = path.read_bytes()
+    except FileNotFoundError:
+        body = None
+    except OSError:
+        raise ConfigWriteError(
+            "config unavailable", "config cannot be read",
+            "repair the path or its permissions") from None
+    return _require_document(body, path)
+
+
+def _windows_legacy_profile(path, operation, name, payload=None):
+    """Preserve Windows CLI behavior; never called by protected O1 APIs.
+
+    This is the baseline validated temporary-file replacement, without POSIX
+    no-follow, directory pinning, cooperating locks or revision guarantees.
+    Missing capabilities on other platforms do not select this legacy path.
+    """
+    raw = _windows_legacy_document(path)
+    if operation == "set":
+        raw["profiles"][name] = _profile_payload(payload)
+    else:
+        if name not in raw["profiles"]:
+            available = ", ".join(sorted(raw["profiles"]))
+            raise ConfigWriteError(
+                "unknown profile",
+                "unknown profile: %s (available: %s)" % (name, available),
+                "run pocketchat profile list to see available profiles")
+        if operation == "use":
+            raw["default_profile"] = name
+        else:
+            if raw.get("default_profile") == name:
+                raise ConfigWriteError(
+                    "default profile", "cannot remove the default profile: %s" % name,
+                    "select another profile with pocketchat profile use first")
+            del raw["profiles"][name]
+    body, _ = _candidate(raw, path)
+    mode = stat.S_IMODE(path.stat().st_mode)
+    fd, temporary = tempfile.mkstemp(prefix=".%s." % path.name, dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(body)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temporary, mode)
+        os.replace(temporary, str(path))
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+    return load_config(path)
 
 
 @dataclass
@@ -720,9 +777,21 @@ def write_config_document(path: Path, payload: Dict[str, Any], *,
 def init_config(path: Path, force: bool = False) -> Dict[str, Any]:
     """Create the existing template exclusively; force explicitly replaces it.
 
-    Force permits resetting invalid or legacy contents, not bypassing locks,
-    unsafe-target checks, stale-write checks, mode preservation or readback.
+    On protected hosts, force does not bypass locks, unsafe-target checks,
+    stale-write checks, mode preservation or readback. Windows retains only
+    the historical CLI initialization guarantees, outside O1 transactions.
     """
+    if sys.platform == "win32":
+        # Historical CLI initialization only. Setup never calls this entry.
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with path.open("w" if force else "x", encoding="utf-8") as handle:
+                handle.write(CONFIG_TEMPLATE)
+        except FileExistsError:
+            raise ConfigWriteError(
+                "config exists", "config already exists (use --force to overwrite)",
+                "use --force only to explicitly replace the selected config") from None
+        return load_config(path)
     path = _safe_path(path)
     payload = json.loads(CONFIG_TEMPLATE)
     _candidate(payload, path)
@@ -759,6 +828,8 @@ def upsert_profile(path: Path, name: str,
                    payload: Dict[str, Any]) -> Dict[str, Any]:
     """Create or replace one profile without changing the default."""
     name = _validated_profile_name(name)
+    if sys.platform == "win32":
+        return _windows_legacy_profile(path, "set", name, payload)
     path = _safe_path(path)
     with _locked_target(path) as target:
         body, token = _read_target(path, target.parent)
@@ -770,6 +841,8 @@ def upsert_profile(path: Path, name: str,
 def set_default_profile(path: Path, name: str) -> Dict[str, Any]:
     """Select an existing profile as the configuration default."""
     name = _validated_profile_name(name)
+    if sys.platform == "win32":
+        return _windows_legacy_profile(path, "use", name)
     path = _safe_path(path)
     with _locked_target(path) as target:
         body, token = _read_target(path, target.parent)
@@ -787,6 +860,8 @@ def set_default_profile(path: Path, name: str) -> Dict[str, Any]:
 def remove_profile(path: Path, name: str) -> Dict[str, Any]:
     """Remove one non-default profile."""
     name = _validated_profile_name(name)
+    if sys.platform == "win32":
+        return _windows_legacy_profile(path, "remove", name)
     path = _safe_path(path)
     with _locked_target(path) as target:
         body, token = _read_target(path, target.parent)

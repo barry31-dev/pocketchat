@@ -164,7 +164,7 @@ record; use the manager's `edit` when preserving advanced fields.
 
 ### Configuration write safety and recovery
 
-Setup and the existing init/profile writers share a per-target exclusive lock,
+On supported POSIX hosts, setup and the existing init/profile writers share a per-target exclusive lock,
 stale-snapshot checks, complete-candidate validation and atomic publication
 with readback. New files are created exclusively; existing file modes are
 preserved. Unsafe/link/non-regular targets are refused. These checks coordinate
@@ -172,11 +172,16 @@ cooperating writers and refuse detected external edits; they do not lock
 arbitrary external editors out of the file. `init --force` does not bypass
 these protections.
 
-On Windows and hosts without the required no-follow, directory-descriptor and
-directory-relative atomic operations, **the safe config writer refuses
-unsupported writes**. Reading a valid existing config and chatting with it
-remain available; full-screen curses may fall back to line mode. This is a
-capability boundary, not evidence of Windows or other-platform validation.
+On Windows and other hosts without the required no-follow, directory-descriptor
+and directory-relative atomic operations, **protected setup/manager snapshot
+and transaction operations refuse unsupported safety capabilities**. They do
+not silently select a weaker writer. Historical Windows init and
+profile set/use/remove retain their existing validation, JSON/exit behavior
+and file-write implementation; profile replacement uses a validated temporary
+file. That explicit compatibility path does not provide POSIX directory
+pinning, no-follow, cooperating-lock or revision guarantees. Reading a valid
+existing config and chatting remain available; unavailable curses falls back
+to line mode. Host support and exact-candidate verification remain separate.
 
 | Result | Next action |
 |---|---|

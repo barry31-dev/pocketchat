@@ -473,3 +473,90 @@ config.upsert_profile(target, 'worker', {
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WindowsLegacyCompatibilityTests(unittest.TestCase):
+    """Historical Windows CLI writes do not imply protected O1 transactions."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name)
+        self.path = self.base / "config.json"
+        self.path.write_text(json.dumps(document()), encoding="utf-8")
+
+    def test_historical_windows_init_create_force_and_exists(self):
+        created = self.base / "created.json"
+        with mock.patch.object(cfg.sys, "platform", "win32"), \
+                mock.patch.object(cfg, "_SAFE_DIR_FD", False):
+            cfg.init_config(created)
+            self.assertIsInstance(cfg.load_config(created), dict)
+            before = created.read_bytes()
+            with self.assertRaises(cfg.ConfigWriteError) as caught:
+                cfg.init_config(created)
+            self.assertEqual(caught.exception.code, "config exists")
+            self.assertEqual(created.read_bytes(), before)
+            created.write_text("{invalid", encoding="utf-8")
+            cfg.init_config(created, force=True)
+            self.assertIsInstance(cfg.load_config(created), dict)
+        self.assertEqual(sorted(p.name for p in self.base.iterdir()),
+                         ["config.json", "created.json"])
+
+    def test_historical_windows_profile_operations_preserve_raw_fields(self):
+        payload = {"base_url": "https://new.invalid/v1", "model": "new",
+                   "requires_api_key": False}
+        with mock.patch.object(cfg.sys, "platform", "win32"), \
+                mock.patch.object(cfg, "_SAFE_DIR_FD", False):
+            cfg.upsert_profile(self.path, "added", payload)
+            cfg.set_default_profile(self.path, "added")
+            cfg.remove_profile(self.path, "other")
+        saved = json.loads(self.path.read_text(encoding="utf-8"))
+        expected = document()
+        expected["profiles"]["added"] = payload
+        del expected["profiles"]["other"]
+        expected["default_profile"] = "added"
+        self.assertEqual(saved, expected)
+        self.assertEqual([p.name for p in self.base.iterdir()], ["config.json"])
+
+    def test_historical_windows_refusals_preserve_bytes(self):
+        before = self.path.read_bytes()
+        with mock.patch.object(cfg.sys, "platform", "win32"), \
+                mock.patch.object(cfg, "_SAFE_DIR_FD", False):
+            with self.assertRaises(cfg.ConfigWriteError) as caught:
+                cfg.remove_profile(self.path, "local")
+            self.assertEqual(caught.exception.code, "default profile")
+            with self.assertRaises(cfg.ConfigWriteError) as caught:
+                cfg.upsert_profile(self.path, "bad", {"unrecognized": True})
+            self.assertEqual(caught.exception.code, "invalid profile")
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual([p.name for p in self.base.iterdir()], ["config.json"])
+
+    def test_protected_apis_still_refuse_without_safe_capabilities(self):
+        before = self.path.read_bytes()
+        with mock.patch.object(cfg.sys, "platform", "win32"), \
+                mock.patch.object(cfg, "_SAFE_DIR_FD", False):
+            for operation in (lambda: cfg.read_config_snapshot(self.path),
+                              lambda: cfg.write_config_document(self.path, document()),
+                              lambda: cfg.write_config_document(self.path, document(), expected=None)):
+                with self.subTest(operation=operation):
+                    with self.assertRaises(cfg.ConfigWriteError) as caught:
+                        operation()
+                    self.assertEqual(caught.exception.code, "unsupported safe write")
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual([p.name for p in self.base.iterdir()], ["config.json"])
+
+    def test_missing_non_windows_capabilities_never_select_legacy(self):
+        before = self.path.read_bytes()
+        with mock.patch.object(cfg.sys, "platform", "linux"), \
+                mock.patch.object(cfg, "_SAFE_DIR_FD", False):
+            operations = (lambda: cfg.init_config(self.base / "new.json"),
+                          lambda: cfg.upsert_profile(self.path, "added", {}),
+                          lambda: cfg.set_default_profile(self.path, "other"),
+                          lambda: cfg.remove_profile(self.path, "other"))
+            for operation in operations:
+                with self.subTest(operation=operation):
+                    with self.assertRaises(cfg.ConfigWriteError) as caught:
+                        operation()
+                    self.assertEqual(caught.exception.code, "unsupported safe write")
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual([p.name for p in self.base.iterdir()], ["config.json"])

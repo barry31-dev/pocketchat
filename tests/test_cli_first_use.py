@@ -1,6 +1,7 @@
 """Shared agent configuration, readiness and recovery boundaries."""
 import io
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,6 +11,19 @@ from pocketchat.agent import AgentState
 from pocketchat.config import load_config
 from pocketchat.tui import AgentTUI, TUIUnavailable
 from tests import _helpers as hp
+from pocketchat import config as cfg
+
+try:
+    import curses as _available_curses
+except ImportError:
+    _available_curses = None
+
+
+TRANSACTIONS_AVAILABLE = (os.name == "posix" and cfg._SAFE_DIR_FD
+                          and getattr(os, "O_NOFOLLOW", 0)
+                          and getattr(os, "O_DIRECTORY", 0))
+requires_transactions = unittest.skipUnless(
+    TRANSACTIONS_AVAILABLE, "requires protected config transaction capabilities")
 
 
 class FirstUseTests(unittest.TestCase):
@@ -70,6 +84,7 @@ class FirstUseTests(unittest.TestCase):
         self.assertEqual(tui._session.config['model'], 'manual')
         self.assertEqual(self.path.read_bytes(), before)
 
+    @requires_transactions
     def test_manager_save_does_not_apply_until_explicit(self):
         tui = self.controller()
         method = getattr(tui, 'manage_configuration', None)
@@ -106,6 +121,7 @@ class FirstUseTests(unittest.TestCase):
         self.assertFalse((self.root / 'sessions').exists())
         self.assertFalse((self.root / 'traces').exists())
 
+    @requires_transactions
     def test_missing_config_trusted_line_entry_runs_setup_then_returns(self):
         with mock.patch('pocketchat.cli._trusted_terminal', return_value=True, create=True):
             result = hp.run_cli(['--config', str(self.path)], self.root,
@@ -130,6 +146,7 @@ class FirstUseTests(unittest.TestCase):
         result = hp.run_cli(['--config', str(self.path)], self.root, stdin='/config\n/exit\n')
         self.assertIn('trusted interactive', result.stdout)
 
+    @unittest.skipUnless(_available_curses is not None, "requires curses renderer")
     def test_curses_manager_suspends_and_restores_terminal(self):
         from pocketchat import curses_ui
         tui = self.controller()
@@ -155,6 +172,7 @@ class FirstUseTests(unittest.TestCase):
         self.assertIn(str(self.root / 'sessions'), result.stdout)
         self.assertIn(str(self.root / 'traces'), result.stdout)
 
+    @unittest.skipUnless(_available_curses is not None, "requires curses renderer")
     def test_manual_picker_prefills_unambiguous_command(self):
         from pocketchat.curses_ui import InputState, apply_key
         tui = self.controller()
@@ -164,3 +182,17 @@ class FirstUseTests(unittest.TestCase):
         apply_key(tui, state, '\n')
         self.assertEqual(state.text, '/model --id ')
         self.assertEqual(tui.state.model, 'a')
+
+    def test_unsupported_manager_keeps_loaded_runtime_and_configuration(self):
+        tui = self.controller()
+        before = self.path.read_bytes()
+        loaded = tui.config
+        output = io.StringIO()
+        with mock.patch.object(cfg, '_SAFE_DIR_FD', False), \
+                mock.patch('socket.create_connection', side_effect=AssertionError('network')):
+            tui.manage_configuration(reader=io.StringIO('edit\na\n'), output=output)
+        self.assertIs(tui.config, loaded)
+        self.assertEqual(tui.state.model, 'a')
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertIn('unsupported safe write', output.getvalue())
+        self.assertEqual([p.name for p in self.root.iterdir()], ['pocketchat.json'])

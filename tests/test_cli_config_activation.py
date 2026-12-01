@@ -1,6 +1,7 @@
 """Activation is bound to the configuration revision the user reviewed."""
 import io
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +12,14 @@ from pocketchat.cli_setup import SetupResult
 from pocketchat.config import load_config, read_config_snapshot
 from pocketchat.tui import AgentTUI
 from tests import _helpers as hp
+from pocketchat import config as cfg
+
+
+TRANSACTIONS_AVAILABLE = (os.name == "posix" and cfg._SAFE_DIR_FD
+                          and getattr(os, "O_NOFOLLOW", 0)
+                          and getattr(os, "O_DIRECTORY", 0))
+requires_transactions = unittest.skipUnless(
+    TRANSACTIONS_AVAILABLE, "requires protected config transaction capabilities")
 
 
 class ActivationTests(unittest.TestCase):
@@ -41,6 +50,7 @@ class ActivationTests(unittest.TestCase):
                 return source.readline()
         return ChangedAtPrompt()
 
+    @requires_transactions
     def test_saved_revision_changed_during_apply_confirmation_keeps_runtime(self):
         output = io.StringIO()
         reader = self.reader('edit\na\n\n\nnew\ny\ny\n', output,
@@ -51,6 +61,7 @@ class ActivationTests(unittest.TestCase):
         self.assertIn('config conflict', output.getvalue())
         self.assertEqual(self.path.read_text(), '{invalid')
 
+    @requires_transactions
     def test_use_cannot_activate_an_unreviewed_replacement_endpoint(self):
         output = io.StringIO()
         replacement = json.loads(json.dumps(self.raw))
@@ -60,6 +71,7 @@ class ActivationTests(unittest.TestCase):
         self.assertEqual(self.tui.config['profiles']['a']['base_url'], 'https://reviewed.invalid/v1')
         self.assertIn('config conflict', output.getvalue())
 
+    @requires_transactions
     def test_setup_to_agent_handoff_refuses_changed_revision(self):
         _, token = read_config_snapshot(self.path)
         result = SetupResult(saved=True, start_chat=True, applied_config=self.loaded, profile='a')
