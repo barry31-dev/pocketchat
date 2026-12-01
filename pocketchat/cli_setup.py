@@ -194,6 +194,19 @@ def _name(value):
     return value
 
 
+def _service(value, has_existing):
+    if value == '3':
+        if has_existing:
+            raise _Back()
+        raise ValueError(
+            'No configuration exists at this target. To choose an existing PocketChat '
+            'file, /cancel and run pocketchat setup --config FILE. '
+            'Choose API or Local to create settings here.')
+    if value not in ('1', '2'):
+        raise ValueError('Choose 1 API, 2 Local server or router, or 3 Existing configuration.')
+    return value
+
+
 def _draft(t, raw, editing=None, seed=None):
     original = raw['profiles'].get(editing, {}) if raw else {}
     if seed is not None:
@@ -208,8 +221,7 @@ def _draft(t, raw, editing=None, seed=None):
     fields = []
     if editing is None:
         fields.append(('Service: 1 API / 2 Local server or router / 3 Existing configuration', '1' if seed else None,
-                       lambda v: v if v in ('1', '2') else (_ for _ in ()).throw(
-                           ValueError('No existing profile selected. Choose API or Local; /back returns to configuration management.'))))
+                       lambda v: _service(v, raw is not None)))
     fields += [('Base URL (HTTP is unencrypted; preserve the service API prefix)', endpoint_default, _endpoint),
                ('Credential environment variable name, or none if the service requires no credential',
                 (original.get('api_key_env') if requires_api_key(original) else 'none') if editing or seed else None, _credential),
@@ -301,6 +313,7 @@ def run_setup(path: Path, provenance: str, *, current_profile=None, live=False,
                 if action in ('add', 'edit'):
                     editing = name if action == 'edit' else None
                     seed = None
+                    default_choice = 'n'
                     while True:
                         name, record = _draft(t, raw, editing, seed)
                         candidate = copy.deepcopy(raw) if raw else {'schema_version': '2', 'profiles': {}}
@@ -309,8 +322,11 @@ def run_setup(path: Path, provenance: str, *, current_profile=None, live=False,
                             if raw is None:
                                 candidate['default_profile'] = name
                                 t.say('The first profile must also be the startup default.')
-                            elif action == 'add' and t.yes('Set as startup default?'):
-                                candidate['default_profile'] = name
+                            elif action == 'add':
+                                make_default = t.yes('Set as startup default?', default_choice)
+                                default_choice = 'y' if make_default else 'n'
+                                if make_default:
+                                    candidate['default_profile'] = name
                             t.say('Review: profile=%s model=%s endpoint=%s credential=%s (%s)' % (
                                 display(name), display(record['model']), safe_endpoint(record['base_url']),
                                 display(record.get('api_key_env') or '-'), credential_status(record)))
@@ -318,11 +334,12 @@ def run_setup(path: Path, provenance: str, *, current_profile=None, live=False,
                                 display(candidate['default_profile']), record.get('retry_max_attempts', 1),
                                 record.get('fallback_max_attempts', 1)))
                             confirmed = t.yes('Save these settings?')
-                            break
+                            if confirmed:
+                                break
+                            t.say('Not saved. Your draft is retained; edit it or /cancel to discard it.')
                         except _Back:
-                            seed = (name, record)
-                    if not confirmed:
-                        continue
+                            pass
+                        seed = (name, record)
                 elif action == 'default':
                     candidate['default_profile'] = name
                     if not t.yes('Save startup default? Current conversation stays unchanged.'):

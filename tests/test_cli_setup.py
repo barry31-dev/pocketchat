@@ -176,3 +176,89 @@ class SetupTests(unittest.TestCase):
         choose_model(tui, reader=io.StringIO('2\nmanual\n'), output=io.StringIO())
         self.assertEqual(tui.state.model, 'manual')
         self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_existing_choice_returns_to_pinned_manager_without_writes_or_network(self):
+        self.flow('2\nhttp://localhost:1234/v1\nnone\nm\na\ny\nn\n')
+        before = self.path.read_bytes()
+        with mock.patch('socket.create_connection', side_effect=AssertionError('network')):
+            result, output = self.flow('add\n3\nuse\na\n', current_profile='a', live=True)
+        self.assertIsNotNone(result.applied_config, output)
+        self.assertEqual(result.profile, 'a')
+        self.assertFalse(result.saved)
+        self.assertFalse(result.cancelled)
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual([p.name for p in self.root.iterdir()], ['pocketchat.json'])
+
+    def test_existing_choice_with_missing_target_explains_explicit_config_route(self):
+        result, output = self.flow('3\n/cancel\n')
+        self.assertTrue(result.cancelled)
+        self.assertIn('No configuration exists at this target', output)
+        self.assertIn('pocketchat setup --config FILE', output)
+        self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_declined_first_save_keeps_draft_until_explicit_save(self):
+        with mock.patch('socket.create_connection', side_effect=AssertionError('network')):
+            result, output = self.flow(
+                '2\nhttp://localhost:1234/api/v1\nnone\noriginal-model\noriginal\n'
+                'n\ncorrected\ny\nn\n')
+        self.assertTrue(result.saved, output)
+        raw = json.loads(self.path.read_text())
+        self.assertEqual(raw['default_profile'], 'corrected')
+        self.assertEqual(raw['profiles'], {'corrected': {
+            'base_url': 'http://localhost:1234/api/v1', 'requires_api_key': False,
+            'model': 'original-model'}})
+        self.assertFalse(result.start_chat)
+        self.assertEqual(output.count('Service:'), 1)
+
+    def test_declined_add_save_keeps_default_choice_and_other_profiles(self):
+        self.flow('2\nhttp://localhost:1234/v1\nnone\nm\na\ny\nn\n')
+        before = json.loads(self.path.read_text())
+        history = self.root / 'history.jsonl'
+        history.write_text('retained')
+        result, output = self.flow(
+            'add\n2\nhttp://localhost:1234/api/v1\nnone\nnew-model\nb\n'
+            'y\nn\ncorrected\n\ny\nn\n', current_profile='a', live=True)
+        self.assertTrue(result.saved, output)
+        saved = json.loads(self.path.read_text())
+        self.assertEqual(saved['default_profile'], 'corrected')
+        self.assertEqual(saved['profiles']['a'], before['profiles']['a'])
+        self.assertEqual(saved['profiles']['corrected']['model'], 'new-model')
+        self.assertIsNone(result.applied_config)
+        self.assertEqual(history.read_text(), 'retained')
+
+    def test_declined_edit_save_keeps_draft_and_untouched_advanced_fields(self):
+        raw = {'schema_version': '2', 'default_profile': 'a', 'profiles': {
+            'a': {'base_url': 'http://localhost:1234/v1', 'model': 'old',
+                  'requires_api_key': False, 'max_turn_tokens': 1000}}}
+        self.path.write_text(json.dumps(raw))
+        result, output = self.flow(
+            'edit\na\nhttp://localhost:1234/api/v1\n\nfirst-edit\nn\ncorrected\ny\nn\n',
+            current_profile='a', live=True)
+        self.assertTrue(result.saved, output)
+        raw['profiles']['a'].update(base_url='http://localhost:1234/api/v1', model='corrected')
+        self.assertEqual(json.loads(self.path.read_text()), raw)
+        self.assertIsNone(result.applied_config)
+
+    def test_cancel_after_declined_save_preserves_original_or_absent_file(self):
+        for existing in (False, True):
+            with self.subTest(existing=existing):
+                if existing:
+                    self.flow('2\nhttp://localhost:1234/v1\nnone\nm\na\ny\nn\n')
+                before = self.path.read_bytes() if existing else None
+                answers = ('add\n' if existing else '') + (
+                    '2\nhttp://localhost:1234/api/v1\nnone\nnew-model\nb\n'
+                    + ('n\n' if existing else '') + 'n\n/cancel\n')
+                result, output = self.flow(answers, current_profile='a' if existing else None, live=existing)
+                self.assertTrue(result.cancelled, output)
+                self.assertFalse(result.saved)
+                self.assertIsNone(result.applied_config)
+                self.assertEqual(self.path.read_bytes() if self.path.exists() else None, before)
+
+    def test_back_at_first_new_profile_field_returns_to_manager(self):
+        self.flow('2\nhttp://localhost:1234/v1\nnone\nm\na\ny\nn\n')
+        before = self.path.read_bytes()
+        result, output = self.flow('add\n/back\nreturn\n', current_profile='a', live=True)
+        self.assertFalse(result.saved, output)
+        self.assertFalse(result.cancelled)
+        self.assertIsNone(result.applied_config)
+        self.assertEqual(self.path.read_bytes(), before)

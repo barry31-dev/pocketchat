@@ -112,6 +112,9 @@ pocketchat setup [--config FILE]
    scanning another application's settings. A valid schema-1 file can still be
    used for chat; editing requires creating a separate schema-2 target through
    setup. Keep the original file untouched; no implicit migration.
+   Choosing service 3 while adding a profile returns to that file's manager.
+   If the selected target is absent, setup explains how to cancel and reopen
+   with `pocketchat setup --config FILE` for an existing PocketChat file.
 5. API and local/router choices share one profile representation. Ask for an
    explicit endpoint, preserve its API prefix, explain HTTP versus HTTPS, and
    reject embedded URL credentials/query/fragment in the new editor. No probing
@@ -122,6 +125,9 @@ pocketchat setup [--config FILE]
    explicit save/send. A pre-save cancel or EOF leaves no persistent effects
    and returns class 2. After save, state what was saved even if chat is skipped
    or cannot start; a completed save returns 0 when the user returns to terminal.
+   Declining Save returns to the last draft field with its values retained,
+   including the startup-default choice; `/cancel` discards it. See the
+   [navigation maintenance contract](cli-setup-navigation.md) and its evidence.
 
 The first new file has exactly one real user-named profile, which must be its
 default for schema validity; explain this in the review instead of offering an

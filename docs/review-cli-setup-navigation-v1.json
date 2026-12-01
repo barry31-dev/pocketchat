@@ -1,0 +1,105 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "paths": [
+    "CHANGELOG.md",
+    "docs/cli-first-use.md",
+    "docs/cli-setup-navigation.md",
+    "docs/review-cli-setup-navigation-v1.json",
+    "pocketchat/cli_setup.py",
+    "tests/test_cli_setup.py",
+    "tests/test_cli_setup_pty.py"
+  ],
+  "changed_paths": [
+    "CHANGELOG.md",
+    "docs/cli-first-use.md",
+    "docs/cli-setup-navigation.md",
+    "docs/review-cli-setup-navigation-v1.json",
+    "pocketchat/cli_setup.py",
+    "tests/test_cli_setup.py",
+    "tests/test_cli_setup_pty.py"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 1,
+  "round_decision": "review",
+  "round_scope": "full",
+  "candidate_base": "ca1b0110f0756bf10596b64ea61e9df40ccd2359",
+  "commit_or_candidate_sha": "self",
+  "scope": "Existing CLI O1 maintenance: usable existing-configuration service choice and in-memory draft/default-choice recovery after declined Save or Back. No new configuration authority or persistence format.",
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "Maintainer request to continue development plus AGENTS.md routine maintenance and technical-review delegation."
+  },
+  "slice_contract": "docs/cli-setup-navigation.md",
+  "review_status": "approved-no-actionable-findings-with-limits",
+  "findings": [],
+  "verification": [
+    {
+      "source_type": "current code/tests/schema (C)",
+      "status": "verified",
+      "scope": "Base source and the product-owned reference synthesis",
+      "result": "Service validator accepted only 1/2 despite advertising 3; declined Save exited the draft loop. Both research lines inform pinned configuration and temporary/durable state separation, not proof of terminal behavior."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27 arm64 / CPython 3.9.6 / pre-implementation targeted setup regressions",
+      "command": "python3 -m unittest six new tests in tests.test_cli_setup -v",
+      "exit_code": 1,
+      "result": "6 tests: 5 expected behavior failures; cancellation preservation already passed. New first/add/edit draft and existing-choice assertions failed before the production patch."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Actual POSIX PTY / macOS 27 arm64 / CPython 3.9.6 / pre-implementation",
+      "command": "python3 -m unittest tests.test_cli_setup_pty.TerminalJourneyTests.test_existing_settings_and_declined_save_preserve_draft_through_restart -v",
+      "exit_code": 1,
+      "result": "Observed named-choice failure: service 3 stayed at the service prompt instead of returning to the manager. 1 test in 8.567 seconds."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27 arm64 / CPython 3.9.6 / final setup and actual curses/fallback PTY flows",
+      "command": "python3 -m unittest tests.test_cli_setup tests.test_cli_setup_pty -v",
+      "exit_code": 0,
+      "result": "26 tests in 4.691 seconds, OK. Explicit-save and zero-provider-request restart journey passed; cancel preserves original/absent targets."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27 arm64 / CPython 3.9.6 / affected config, activation, agent and model contracts",
+      "command": "python3 -m unittest tests.test_cli_first_use tests.test_cli_config_activation tests.test_config_transactions tests.test_profiles tests.test_profile_admin tests.test_agent tests.test_model_selection -v",
+      "exit_code": 0,
+      "result": "201 tests in 16.710 seconds, OK."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27 arm64 / CPython 3.9.6 / final CLI setup maintenance candidate",
+      "command": "python3 -m unittest tests.test_cli_setup tests.test_cli_setup_pty tests.test_cli_first_use tests.test_cli_config_activation tests.test_config_transactions tests.test_profiles tests.test_profile_admin tests.test_agent tests.test_model_selection -q",
+      "exit_code": 0,
+      "result": "228 tests in 21.521 seconds, OK; includes the new Back-at-first-field boundary check and actual terminal draft/restart journey."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Changed product/test Python paths and final diff whitespace",
+      "command": "uv tool run --default-index https://pypi.org/simple --from ruff==0.17.3 ruff check --select E9,F pocketchat tests; git diff --check",
+      "exit_code": 0,
+      "result": "Ruff 0.17.3 all checks passed; diff whitespace clean."
+    }
+  ],
+  "unverified_scope": "Full product suite, browser journeys, packaging, other OS/interpreters, human usability, real-provider authentication/quality and target-app execution: not run for this bounded navigation patch. Existing baseline evidence is not a new patch-wide pass. Remote CI and integration remain pending. P2 parsing remains disabled and not done.",
+  "review_history": [
+    {
+      "phase": "full-candidate-review",
+      "status": "approved-with-limits",
+      "coverage": "All seven scoped paths against ca1b0110f0756bf10596b64ea61e9df40ccd2359; pinned config authority, draft/default-choice retention, cancellation, revision binding, save/apply separation and tests reviewed. No concrete high/medium finding. Reviewer ran no runtime checks. Exact stale-edit and EOF-after-decline cases were not independently reproduced. Cross-platform, real-provider, usability, packaging and remote CI remain unverified."
+    }
+  ],
+  "reviewer": "Fresh-context independent technical reviewer; static review of the seven-path candidate."
+}

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — CLI setup navigation
+
+- Make the existing-configuration service choice return to the selected file's
+  profile manager; explain the explicit config route when the target is absent.
+- Retain unsaved fields and the startup-default choice when Save is declined or
+  review goes Back. Keep explicit save/apply and cancel-without-writing behavior.
+- Add setup and real-terminal restart regressions; see the
+  [navigation contract and evidence](docs/cli-setup-navigation.md).
+
 ## Unreleased — browser recovery and source disclosure
 
 - Preserve oversized unsent drafts across refresh and conversation switches;
