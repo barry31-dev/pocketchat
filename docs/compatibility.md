@@ -164,3 +164,19 @@ restoring transport credentials. Older writers must refuse schema 5. Project and
 memory CLI operations are additive; legacy memory commands are unchanged. This
 checkpoint uses a frozen prepared office context but does not claim complete foundation
 acceptance. Secure filesystem operations still refuse unsupported runtimes.
+
+### Unreleased configuration transaction host boundary
+
+Ordinary Windows init and profile commands retain their historical validation,
+JSON/exit envelopes and file-write behavior. The POSIX O1 transaction work must
+not turn those stable commands into unsupported-platform refusals. Windows
+profile replacement retains validated temporary-file replacement; this is an
+explicit historical compatibility path, with none of the new POSIX no-follow,
+directory pinning, cooperating-lock or revision guarantees.
+
+Protected setup/manager snapshots and transaction writes still refuse hosts
+without their required safety capabilities. They never fall back to the Windows
+legacy entry points. Existing config reads, manual model selection, ordinary
+chat and the line renderer remain available. A protected Windows transaction
+backend is not implemented. Actual execution evidence is recorded separately in
+[the correction review](review-windows-config-compat-v1.json).

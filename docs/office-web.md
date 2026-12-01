@@ -130,6 +130,17 @@ new-conversation draft. Switching or refreshing restores the matching draft but
 never consent. Closing the tab may discard drafts. Browser drafts are not CLI
 drafts, are not in workspace backups, and never count as sent history. Pending
 request recovery has a separate workspace-bound record; refresh does not resend.
+The editor stays disabled until startup has restored the matching draft. A
+saved draft exceeding the message limit remains editable after refresh or a
+conversation switch: shorten it, then review and confirm before sending.
+Browser storage failures still require copying the text before leaving.
+
+If a batch upload stops after saving some files, those files are read back and
+shown as selected, with the error visible in the materials drawer. If that
+readback fails, newly saved files stay unselected; reopen the conversation to
+inspect and select them explicitly. Uploading never grants sending consent.
+Stale request polls cannot replace another conversation or a newer receipt; a
+failed list refresh after completion does not turn the completed run unknown.
 
 Draft edits revoke consent. Upload, archive, rename and new-conversation creation
 hold a short UI action lock; delayed responses cannot replace another conversation's
@@ -155,7 +166,7 @@ content-bound and never substitutes the new model for the old request.
 ## Non-destructive chat branches
 
 Choose **Edit question** on a saved ordinary-chat question, or **Regenerate** on
-its reply. Both restore that turn as an unsent draft; send unchanged to regenerate
+its reply. Both restore and focus that turn as an unsent draft; send unchanged to regenerate
 or change the text first. **Review branch** displays the exact original history
 and message/material to send, without calling the model. Only then can you confirm
 and send. Any changed draft, model or context requires another review. No model call
@@ -179,8 +190,14 @@ number: restore a verified pre-upgrade backup to a new directory instead.
 ### Keyboard and long conversations
 
 Tab / Shift+Tab move through native controls; Space toggles consent, and Enter
-activates the focused Send, Stop or retry button. Enter inside Message inserts a
-newline, not a request. The Add material label shows a focus ring while its native
+activates the focused Send, Stop or retry button. In Message, **Enter sends**
+through the same request path as Send; **Shift+Enter inserts a newline**. IME
+confirmation (including Chinese composition), modified Enter and held-key
+repeats do not send. Blank messages cannot be submitted. Missing consent focuses
+the confirmation with an explanation; checking it alone never sends. Draft
+edits still revoke consent. The editor grows with multiline text, restores its
+size after reload and scrolls internally at its maximum height. Shortcuts remain
+visible below it. The Add files label shows a focus ring while its native
 file input is focused. Search matches can be opened with Enter and move focus to
 the saved message. Unsent text remains tab-local when switching or reloading.
 
@@ -188,6 +205,13 @@ A CLI request is visible when the browser opens/reopens its conversation. Either
 client can stop that same run; `stopping` is not completion. Wait for the final
 receipt before retrying, and explicitly review and confirm a retry. Stopped output
 is not appended as a completed message or report.
+
+While running, Stop replaces Send and a pending question is marked as not yet
+saved. The final receipt replaces this temporary view with durable messages;
+cancelled questions are not shown as saved. Chat completion returns focus to
+Message if focus has not moved to another task; explicit retry restores and
+focuses a draft with fresh consent required. See the
+[composer repair contract and evidence](chat-composer.md).
 
 The owned local fixture supports a separate remaining-P1 check, without rerunning
 the report/branch journey: set `OFFICE_REMAINING_ONLY=1`, `OFFICE_OUTPUT` to a new
@@ -244,9 +268,44 @@ explicit replacement, summaries, historical backup/restore and explicit schema-4
 upgrade. Its local fixtures do not prove model obedience, Windows browser behavior,
 complete accessibility, Word pagination or formal release readiness.
 
+## Conversation titles and phone search
+
+Click the current conversation title to open **Rename conversation**. Edit the
+title and use **Save** or Enter; **Cancel** or Escape discards the edit. The
+page dialog works without a browser-native prompt. Blank or oversized titles
+show an inline error; a failed save keeps the entered title for retry. Saving
+disables repeated submissions and dismissal until the request finishes. An
+archived conversation must be restored first. Saved titles survive refresh;
+unsaved rename edits do not. Renaming leaves messages and chat drafts intact.
+
+**Search your workspace** stays in the desktop sidebar. On phones, the visible
+**Search conversations** button opens navigation and focuses the same search field. It
+filters conversation titles and finds message text; selecting a message match
+opens and focuses that exact saved message. Clear the field to restore the list.
+**Archived conversations** selects the existing archived search scope.
+
+The focused regression mode is `OFFICE_USABILITY_ONLY=1` with
+`tests/office_p1_browser.cjs`, Playwright/Chrome, and a fresh private
+`OFFICE_OUTPUT` directory. Use a canonical path (`/private/tmp/...`, not the
+macOS `/tmp` symlink), and `OFFICE_PYTHON` for the fixture interpreter. See the
+[repair plan and evidence](office-browser-fixes.md) for actual verification.
+
 ## P2 document reading preparation
 
 The [bounded document-reading contract](office-document-reading.md) records the
 next approved P2 preparation, synthetic measurements and exact acceptance scope.
 It does not enable PDF/DOCX import; current TXT/Markdown/CSV admission remains
 unchanged until the versioned shared-service implementation is accepted.
+
+## Chat layout and document drawer
+
+The neutral chat layout keeps the model picker in the header and the writing
+area at the bottom of a centered reading column. **Materials & drafts** opens
+the source selection, project context and immutable report versions. Uploading
+files and completing a report open this drawer; **Revise** returns to the
+composer. Close the drawer with its close button, Escape or the backdrop.
+Phone navigation uses the same dismissal controls; selecting a conversation
+or search match closes it and focuses the chosen content. New chat restores
+the welcome shortcuts. Panel visibility is temporary; saved content and tab
+drafts use the existing storage rules. See [layout contract](chat-layout.md)
+for the implementation, reference limits and recorded verification.

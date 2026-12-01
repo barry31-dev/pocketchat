@@ -16,6 +16,154 @@ stdout 只有一个 JSON 对象：执行命令报告 `ok`、`schema_version`、`
 准备/拒绝 exit 2；已经开始但失败的 provider run 保持既有 exit 1。不带 `--json`
 时，原有人类输出不变。
 
+Setup 是仅供交互使用的增量入口，不新增 JSON envelope，也不往 `run`、`chat`、
+`profile` 或 `doctor` 的 JSON 输出插入引导提示；既有字段与退出码类别保持不变。
+
+## Setup
+
+```text
+pocketchat setup [--config FILE]
+```
+
+未发布 CLI O1 可配置 OpenAI-compatible API 或本地服务／路由，无需手改 JSON。它与
+全屏 agent、行式后备界面的 `/config` 共用管理器。普通 CLI 聊天不需要办公工作区、
+浏览器服务或可选 office 依赖。详见[详细设计与 C01–C12 契约](cli-first-use.md)及
+[实施交接](handovers/2026-12-01-cli-first-use-implementation.md)。其中记录本地 fixture 检查
+及剩余缺口；不据此认证真实 provider、人工可用性、其他平台或发布验收已完成。
+
+### 入口、目标与首次保存
+
+显式 setup 要求 stdin 与 stdout 都是真实可信交互 TTY，且不带 `--quiet`。直接运行
+`pocketchat` 或 `pocketchat agent` 时，仅在相同条件且所选配置不存在时，才询问
+`No configuration found. Run setup now? [Y/n]`。管道、非交互或 quiet 模式的 setup／
+缺配置启动 exit 2，并提示显式 setup 命令。有有效配置的脚本 agent 保留行式行为。
+已有无效或不可读配置明确拒绝，不会静默覆盖；显式 `--config` 不存在也不会改用另一文件。
+
+Setup 与 agent 先选显式 `--config`，再选工作目录的 `pocketchat.json`，再选已有的
+`~/.pocketchat/newnewrouter.json` agent 后备配置。都不存在时，新目标为当前目录的
+`pocketchat.json`。管理器显示准确目标与来源。`/config` 固定使用当前 agent 已选择的
+文件；要换文件，退出后用 `--config FILE` 重开。其他命令未显式指定时仍只查当前目录。
+“已有配置”指所选 PocketChat 文件里的 profile，不会导入其他应用设置。
+
+```bash
+pocketchat setup --config ./pocketchat.json
+```
+
+新建 profile 时选择 API 或本地服务／路由，依次填写：
+
+- **Base URL：**明确的 HTTP(S) 地址，保留服务的 API 前缀，如 `/v1`。HTTP 未加密。
+  编辑器拒绝内嵌凭据、query 和 fragment；不会发现服务或探测端口。
+- **Credential：**只填环境变量**名字**，如 `POCKETCHAT_API_KEY`；服务确实无需凭据
+  时显式输入 `none`。从不询问密钥值。`none` 保存 `requires_api_key: false`，
+  不表示免费或已认证成功。
+- **Model ID：**手动填写准确 ID。不会自动读取模型目录、选择模型或测试连接。
+  本地路由自行管理上游模型配置与凭据。
+- **Profile name：**自己命名。首个真实 profile 同时是启动默认项；后续新增项只有
+  显式选择后才会改变启动默认项。
+
+核对目标、profile、模型、端点、凭据是否存在及启动默认项，再确认 Save。`/back` 返回
+上一个字段；编辑时空行／Keep 保留当前字段。保存前 `/cancel`、EOF 或中断会丢弃内存
+草稿并 exit 2，不创建配置、session、trace 或办公数据库。完成保存／回读后，即使拒绝
+聊天、随后取消或缺少凭据，配置也已保存；成功保存后返回终端 exit 0。
+
+schema `"1"` 仍可读取并聊天；管理器不编辑它，也不隐式迁移。使用
+`pocketchat setup --config FILE` 明确选择**另一个新目标**创建 schema `"2"`，
+保留旧文件。
+
+### 凭据、首条问题与重启
+
+凭据状态仅为 `present`、`missing`、`not required`，不展示部分或打码密钥。所需变量
+缺失／为空时，保存仍可完成，但聊天未就绪。在 PocketChat 外私下设置值，退出再重启；
+运行中的进程不会继承父 shell 后续环境变化。以下只是 shell 语法示例，不是平台验证
+证据；请在私下替换占位符，并换成自己选择的变量名：
+
+```sh
+export POCKETCHAT_API_KEY='<your key>'
+```
+
+```powershell
+$env:POCKETCHAT_API_KEY = '<your key>'
+```
+
+引导不编辑 shell 启动文件，不读取其他应用的密钥。按打印命令在同一工作目录，用同一
+配置、profile 与 session 重开。若想不退出而改用其他服务，可使用 `/config`。
+
+保存／回读成功且凭据就绪后，Start chat 在同一进程进入原有 agent。**自己输入并提交
+第一条问题**，例如 `Reply with one short greeting.`；不会自动发送示例。引导、列表、
+保存、选择及 `/status` 都不发起 provider 请求；提交问题才产生首次连接尝试。只有
+`completed` 终态才表示回复完成，首段文本增量不算。新 profile 保持既有单次尝试、
+不 fallback 的默认值；编辑旧 profile 时保留高级 retry/fallback 设置并显示其上限。
+
+默认命名会话是 `main`；历史在工作目录的 `sessions/main.jsonl`，trace 在 `traces/`，
+准确请求快照在 `traces/requests/`。`/session NAME` 切换命名对话。第一条完成回复后，
+提示 `/model`、`/config`、`/status`、`/session NAME`、`/exit`、数据位置与接续命令。
+本地示例中用 `/exit` 退出，再从**同一个工作目录**接续：
+
+```bash
+pocketchat --config ./pocketchat.json --session main
+```
+
+若选过非默认 profile，也带上打印命令中的 `--profile NAME`。配置路径相同不会使历史
+跨目录共享。编辑或删除 profile 不删除旧消息、会话、trace 或请求快照；删除仍可能导致
+无法再用该 provider 发送。
+
+### 共享配置管理器
+
+空闲时输入 `/config`，或运行 `pocketchat setup --config FILE`。两者均显示保存的
+profile 名、模型、去敏端点、凭据名／状态和启动默认项；`/config` 还标记当前 profile。
+
+| 操作 | 作用 |
+|---|---|
+| `list` | 再次显示已保存 profile，不写文件、不请求 provider |
+| `add` | 核对后保存新 profile；更改启动默认项需显式选择 |
+| `edit` | 修改一个 profile 的基本字段；空行／Keep 保留原值，并保留未改的高级字段、根设置和其他 profile |
+| `remove` | 确认后删除；当前、启动默认、最后一个及被 fallback 引用的 profile 均拒绝，须先解决选择／引用；历史保留 |
+| `default` | 保存后续启动使用的 `default_profile`，不切换当前已加载设置 |
+| `use` | 选择并显式加载已保存 profile 供后续轮次使用；独立 setup 则用它开始聊天；不改启动默认项 |
+| `chat` | 按保存的启动默认 profile 开始聊天；已在聊天时显式加载它供后续轮次使用；不发送问题 |
+| `return` | 离开管理器；已经完成的保存仍保留 |
+
+**保存与应用是两个动作。**编辑／回读成功后，运行中的管理器另问
+`Use saved settings for future turns?`。拒绝则保留已加载设置，以后可用 `use` 显式
+应用。保存不会改变已在飞请求。回复或 worker 尚未结束时，拒绝配置管理和模型切换；
+停止后 worker 仍活着也一样。未知 schema 字段明确拒绝，不静默丢弃。独立命令
+`profile set` 仍是整体替换记录；需要保留高级字段时使用管理器的 `edit`。
+
+### 配置写入安全与恢复
+
+在支持这些操作的 POSIX 主机上，setup 与既有 init／profile 写入共用按目标独占锁、旧快照检查、完整候选校验、原子发布
+及回读。新文件独占创建，已有文件保留权限；不安全路径、链接或非普通文件被拒绝。
+检查协调遵守约定的写入者，并拒绝检测到的外部修改，不代表任意外部编辑器也受锁约束。
+`init --force` 不绕过这些保护。
+
+Windows 及缺少所需 no-follow、目录描述符／目录相对原子操作的主机，**受保护的
+setup／管理器快照与事务操作拒绝不支持的安全能力**，不会自动换用更弱的写入器。
+历史 Windows init 和 profile set/use/remove 保留既有校验、JSON／退出行为与文件写入实现，
+profile 使用已校验临时文件替换。这条明确的兼容路径不提供 POSIX 目录固定、no-follow、
+协作锁或修订校验保证。仍可读取有效已有配置并聊天，curses 不可用时回落行式界面；
+主机能力与精确候选的实际验证分别记录。
+
+| 结果 | 下一步 |
+|---|---|
+| `config locked` | 停止竞争写入者后重读；崩溃遗留锁也拒绝，不自动清理旧锁。先只读检查目标，确认写入者已停止，再考虑人工移除其同目录锁文件 |
+| `config conflict` | 草稿未保存；重读所选目标，重新核对草稿后再显式重试 |
+| 校验／路径／不支持写入或替换前失败 | 保留已加载运行设置；纠正具体问题或改用支持安全写入的主机。替换前的拒绝不改旧字节 |
+| `save outcome unknown` | 可能已替换，但确认／回读失败。保留原已加载设置；任何重试或应用前先只读检查，不假设成功或已回滚 |
+
+可对示例目标做只读检查：
+
+```bash
+pocketchat profile list --config ./pocketchat.json
+pocketchat doctor --config ./pocketchat.json
+```
+
+先核对保存字段是否符合意图，再显式重开管理器。离线检查成功不证明 provider 健康。
+
+交互提问失败后仍可进入设置纠正。认证拒绝应核对所选变量及端点权限；环境改变后要重启。
+明确结构化 model-not-found 错误应检查 ID；普通 HTTP 404 不能单独证明是端点／API 路径
+还是模型错误。网络／DNS、超时、限流及畸形响应会给出有界指引。中断或结果不确定后，
+先检查已有 trace／会话证据再显式重试；重启不会自动重发问题。
+
 ## Agent
 
 `pocketchat agent` 是支持会话级切换的交互式聊天入口。每个普通输入是一个 run；
@@ -30,11 +178,14 @@ pocketchat agent --session notes
 
 | 命令 | 作用 |
 |---|---|
-| `/model NAME` | 为下一条消息选择已配置的 profile |
+| `/config` | 对当前固定配置文件打开共享保存设置管理器 |
+| `/model` | 选择已有 profile 或输入临时模型 ID |
+| `/model NAME` | 为后续轮次临时选择已配置 profile，不改变启动默认项 |
+| `/model --id ID` | 只临时覆盖当前 profile 的模型 ID |
 | `/session NAME` | 为下一条消息选择会话文件 |
 | `/reasoning LEVEL` | 设置 `minimal`、`low`、`medium` 或 `high` |
 | `/context N` | 设置下一条消息的字符预算 |
-| `/status` | 显示当前 profile、model、session、思考强度和预算 |
+| `/status` | 离线显示当前 profile／会话／预算，以及保存与加载、模型、端点、凭据和实际轮次事实 |
 | `/files` | 显示当前精确授权与 pending change id |
 | `/files read|write PATH...` | 展示 provider 告知与精确路径；只有显示的 `/confirm` 后才激活 |
 | `/files revoke PATH...` | 移除精确授权并使已展示确认失效 |
@@ -43,6 +194,18 @@ pocketchat agent --session notes
 | `/undo CHANGE_ID` | 要求 fresh exact write grant，再展示持久补偿 diff 与确认 |
 | `/confirm DIGEST` | 只执行当前精确展示的 grant、apply 或 undo 动作 |
 | `/exit` / `/quit` / `/bye` | 退出 agent |
+
+两种模型选择都不写配置文件。手动 ID 沿用当前端点、凭据与限制；选择 profile 会清除
+手动覆盖。普通参数始终是已配置 profile 名，不猜测模型 ID。要持久保存模型，通过
+`/config` 新增／编辑 profile，需要时再显式设为启动默认项。未保存选择随进程结束。
+选择器与 `/config` 要求可信 stdin 和 stdout；有有效配置的脚本行输入可用显式
+`/model NAME`、`/model --id ID`，无需打开选择器。
+
+`/status` 在原有会话／思考强度／预算外，显示配置路径与来源、保存的启动默认项、
+已加载 profile 的配置模型、实际模型／临时覆盖、去敏端点、凭据名／是否存在，以及
+已保存与已加载状态。`Connection` 只显示 `not tested for these settings` 或匹配设置下
+最近实际轮次结果。保存成功、密钥存在、认证成功是不同事实；保存设置改变或不可读时，
+不沿用当前成功声明。命令不发请求，不是健康检查。
 
 文件控制命令要求 stdin/stdout 都是真实 TTY。pipe 输入可以看到 line shell banner，但所有
 文件命令都会在创建 Session、trace 或 file-change store 前拒绝。模型只获得已授权的
@@ -125,8 +288,10 @@ run。不会提供 shell、执行或网络工具。
 
 `profile use NAME` 修改 `default_profile`。`profile remove NAME` 删除非默认
 profile，并拒绝删除当前默认项。三条命令都只写 schema `"2"` 配置；schema `"1"`
-文件继续只读，不会作为副作用迁移。候选会先整体校验，再原子替换并保留文件权限；
-被拒绝的修改让文件逐字节不变。
+文件继续只读，不会作为副作用迁移。候选会先整体校验，再保留文件权限原子替换并回读。
+替换前拒绝保持文件逐字节不变；替换后 `save outcome unknown` 要先只读检查，再重试或
+应用。这些写入与 setup 共用[安全写入边界和锁拒绝](#配置写入安全与恢复)；不支持的主机
+仍可读取已有配置并聊天，但拒绝安全配置写入。
 
 写入成功 exit 0；配置、schema、名字或候选不可用时 exit 2。参数解析完成后，
 `--json` 成功时报告 `ok`、`action`、`profile` 与 `default_profile`；配置与写入

@@ -1,7 +1,94 @@
 # Changelog
 
+## Unreleased — CLI setup navigation
+
+- Preserve credential-variable names when Keep is selected, including names
+  matching the `none` keyword; an explicitly entered `none` still disables
+  the credential requirement. Add interpreter-independent cancellation fixtures
+  and [integration regressions](docs/review-first-use-integration-v1.json).
+- Make the existing-configuration service choice return to the selected file's
+  profile manager; explain the explicit config route when the target is absent.
+- Retain unsaved fields and the startup-default choice when Save is declined or
+  review goes Back. Keep explicit save/apply and cancel-without-writing behavior.
+- Add setup and real-terminal restart regressions; see the
+  [navigation contract and evidence](docs/cli-setup-navigation.md).
+
+## Unreleased — browser recovery and source disclosure
+
+- Preserve oversized unsent drafts across refresh and conversation switches;
+  message admission still refuses over-limit sends and requires fresh consent.
+- Ignore stale request polls and separate a completed receipt from a failed
+  conversation-list refresh, preserving the current conversation and newer run.
+- Reconcile partial uploads before selecting saved material; failed readback
+  leaves new material unselected and explains which step failed.
+- Lock the editor during startup draft recovery and return keyboard focus after
+  Edit question or Regenerate. Expand state and browser failure regressions;
+  see the [regression record](docs/regression-2026-12-01.md).
+
+## Unreleased — chat composer interaction
+
+- Send with Enter and insert a newline with Shift+Enter. Guard IME composition,
+  held keys, modified Enter, whitespace-only messages and duplicate dispatch.
+- Grow and restore the editor with multiline drafts, show keyboard help, and
+  focus missing consent without granting it or sending automatically.
+- Replace Send with Stop while running, identify unsaved pending questions,
+  and return keyboard focus after chat completion or explicit retry.
+- Add browser regressions for keyboard, draft/reload, phone bounds and the
+  stop/retry loop. See the [composer contract and evidence](docs/chat-composer.md).
+
+## Unreleased — chat layout
+
+- Center the conversation in a neutral chat layout with a gray sidebar, header
+  model picker and rounded composer. Restore welcome shortcuts for new chats.
+- Move materials, project context and report versions into a keyboard-accessible
+  document drawer. Upload/report completion opens it; revision returns to chat.
+- Provide explicit phone navigation and search buttons, focus restoration and
+  responsive modal cleanup while retaining the page-native rename dialog.
+- Adapt browser acceptance journeys to visible drawer controls; document the
+  [slice and evidence](docs/chat-layout.md).
+
+## Unreleased — browser rename and mobile search
+
+- Replace the conversation-title native prompt with a page dialog, including
+  keyboard save/cancel, inline errors, duplicate-write protection and saved-title
+  readback. Preserve unsent chat drafts and existing rename API validation.
+- Keep workspace search visible on phones, with the same title filtering,
+  message matches and exact-message navigation as the desktop view.
+- Add focused browser regressions for embedded-prompt refusal, rename recovery,
+  and responsive search. Scope and evidence: [repair contract](docs/office-browser-fixes.md).
+
+## Unreleased — CLI O1 setup and first conversation
+
+- Resume manual development for CLI O1 only; M2 and scheduled automation remain
+  paused. The planning entries below retain their historical pause statements.
+- Add `pocketchat setup [--config FILE]` and trusted-terminal missing-config
+  onboarding with manual API/model entry, credential environment-variable names
+  or explicit `none`, and an explicitly submitted first question. No office
+  workspace, automatic model discovery or connection test is required.
+- Share `/config` profile list/add/edit/remove/default/use/chat/return management
+  across full-screen and line interfaces. Preserve untouched advanced settings
+  and recorded history; separate save from apply, temporary profile/manual model
+  choices from startup defaults, and offline status from provider health.
+- Keep existing configs readable for chat and schema 1 read-only in the editor.
+  Guard config writes with per-target locks, stale-edit checks and atomic
+  save/readback; refuse unsupported safe writes and require a read-only check
+  after `save outcome unknown`, without automatic stale-lock removal.
+- Document same-directory named-session restart and data paths in both README
+  and CLI-manual languages. See [the detailed design](docs/cli-first-use.md) and
+  [implementation handover](docs/handovers/2026-12-01-cli-first-use-implementation.md).
+  Local fixture checks and remaining gaps are recorded there; real-provider,
+  human usability, integration and publication require separate evidence.
+- Bind activation and setup-to-agent handoff to the configuration revision
+  reviewed by the user; redact provider errors before clipping their text.
+
 ## Unreleased — first-use onboarding plan
 
+- Narrow O1 to CLI setup and the first usable conversation without manual JSON
+  edits or an office-workspace prerequisite. Plan shared setup/config management,
+  preserved advanced settings, explicit temporary versus startup-default choices,
+  offline status and restart/error recovery. Defer model discovery, a dedicated
+  connection test and browser reuse; preserve the earlier web acceptance IDs.
+  Documentation only; development remains paused.
 - Put first-use setup before document-reading expansion in the roadmap. Plan an
   explicit reachable setup entry, workspace and non-secret profile configuration,
   separate saved/effective/tested states, optional connection checks, a first

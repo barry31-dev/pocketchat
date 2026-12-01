@@ -24,10 +24,9 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from . import __version__
 from .acceptance import (AcceptanceError, acceptance_history, evaluate_plan,
                          load_plan, verify_task)
-from .agent import (AgentCommandError, AgentState, apply_command,
-                    run_task, DEFAULT_REASONING)
+from .agent import AgentState, run_task, DEFAULT_REASONING
 from .branching import BranchError, create_branch_from
-from .config import (CONFIG_TEMPLATE, ConfigError, ConfigWriteError,
+from .config import (ConfigError, ConfigWriteError, init_config,
                      load_api_key, load_config, profile_config, requires_api_key,
                      remove_profile, set_default_profile, upsert_profile)
 from .doctor import diagnose, render_lines as render_doctor_lines
@@ -52,7 +51,7 @@ from .release_preflight import (ReleasePreflightError, verify_release_acceptance
 from .replay import ReplayError, replay_snapshots
 from .selection import SelectionError, record_selection
 from .repl import echo_reply, goodbye, read_lines
-from .tui import AgentTUI, FILE_COMMANDS, TUIUnavailable, run_tui
+from .tui import AgentTUI, TUIUnavailable, run_tui
 from .tools import (ToolError, ToolPermissionError, execute_read_file,
                     execute_write_file)
 from .service import (context_preview, export_record, export_session,
@@ -106,7 +105,7 @@ def _agent_config_path(value: Optional[Path]) -> Path:
     if value:
         return Path(value)
     local = Path.cwd() / DEFAULT_CONFIG
-    if local.is_file():
+    if local.exists() or local.is_symlink():
         return local
     user_config = Path.home() / ".pocketchat" / "newnewrouter.json"
     if user_config.is_file():
@@ -206,6 +205,12 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--trace", type=Path, default=None,
                              help=argparse.SUPPRESS)
 
+    setup = subparsers.add_parser("setup", help="configure a model service interactively without editing JSON")
+    setup.add_argument("--config", type=Path, default=argparse.SUPPRESS,
+                       help="configuration file (agent lookup precedence)")
+    setup.add_argument("--quiet", action="store_true", default=argparse.SUPPRESS,
+                       help="refuse interactive setup")
+
     init = subparsers.add_parser("init", help="write an annotated configuration template")
     init.add_argument("path", type=Path, nargs="?", default=None,
                       help="where to write the template (default: ./%s)" % DEFAULT_CONFIG)
@@ -248,7 +253,7 @@ def _parser() -> argparse.ArgumentParser:
                        help="context character budget (default: profile setting)")
     agent.add_argument("--quiet", action="store_true",
                        help="suppress replies and the goodbye line")
-    agent.epilog = ("Slash commands: /model <profile>, /session <name>, "
+    agent.epilog = ("Slash commands: /config, /model <profile>, /model --id <model-id>, /session <name>, "
                     "/reasoning <minimal|low|medium|high>, "
                     "/context <characters>, /status, /exit")
 
@@ -931,6 +936,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.command == "web":
         from .office_web import run_web
         return run_web(args)
+    if args.command == "setup":
+        return _cmd_setup(args)
     if args.command == "init":
         return _cmd_init(args)
     if args.command == "doctor":
@@ -1105,9 +1112,8 @@ def _cmd_init(args: argparse.Namespace) -> int:
               file=sys.stderr)
         return EXIT_USAGE
     try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(CONFIG_TEMPLATE, encoding="utf-8")
-    except OSError as exc:
+        init_config(target, force=args.force)
+    except (OSError, ConfigWriteError) as exc:
         if args.as_json:
             _print_json_error("config", str(exc))
         else:
@@ -2695,116 +2701,158 @@ def _cmd_chat(args: argparse.Namespace) -> int:
     return EXIT_OK if status == "completed" else EXIT_RUN_FAILED
 
 
-def _cmd_agent(args: argparse.Namespace) -> int:
+def _trusted_terminal() -> bool:
+    return bool(sys.stdin.isatty() and sys.stdout.isatty())
+
+
+def _config_provenance(path: Path, explicit) -> str:
+    if explicit:
+        return "explicit --config"
+    return ("working-directory pocketchat.json" if path == Path.cwd() / DEFAULT_CONFIG
+            else "agent user-config fallback")
+
+
+def _cmd_setup(args: argparse.Namespace) -> int:
+    from .cli_setup import run_setup
+    path = _agent_config_path(args.config).absolute()
+    if not _trusted_terminal() or args.quiet:
+        print("setup: requires interactive stdin and stdout, without --quiet; "
+              "run pocketchat setup --config FILE in a terminal", file=sys.stderr)
+        return EXIT_USAGE
+    result = run_setup(path, _config_provenance(path, args.config), session=args.session)
+    if result.start_chat:
+        args.config = path
+        args.profile = result.profile
+        return _cmd_agent(args, admitted_config=result.applied_config, admitted_revision=result.revision)
+    return EXIT_USAGE if result.cancelled else EXIT_OK
+
+
+def _cmd_agent(args: argparse.Namespace, *, admitted_config=None, admitted_revision=None) -> int:
     """Interactive chat with switches that affect the next message only."""
-    config_path = _agent_config_path(args.config)
+    from .cli_setup import (credential_instructions, first_chat_hint,
+                            ready_hint, request_binding, run_setup)
+    config_path = _agent_config_path(args.config).absolute()
+    provenance = _config_provenance(config_path, args.config)
+    trusted = _trusted_terminal() and not args.quiet
+    if not config_path.exists() and not config_path.is_symlink():
+        if not trusted:
+            print("agent: no configuration found; run pocketchat setup --config %s "
+                  "in an interactive terminal" % config_path, file=sys.stderr)
+            return EXIT_USAGE
+        print("No configuration found. Run setup now? [Y/n]", flush=True)
+        try:
+            answer = sys.stdin.readline().strip().lower()
+        except KeyboardInterrupt:
+            return EXIT_USAGE
+        if answer not in ("", "y", "yes"):
+            return EXIT_USAGE
+        result = run_setup(config_path, provenance, session=args.session)
+        if not result.start_chat:
+            return EXIT_USAGE if result.cancelled else EXIT_OK
+        args.profile = result.profile
+        admitted_config, admitted_revision = result.applied_config, result.revision
     try:
-        root_config = load_config(config_path)
-    except ConfigError as exc:
-        print("agent: %s" % exc, file=sys.stderr)
+        if admitted_config is not None:
+            from .config import read_config_revision
+            root_config = read_config_revision(config_path, admitted_revision)
+        else:
+            root_config = load_config(config_path)
+    except (ConfigError, ConfigWriteError, OSError, ValueError):
+        print("agent: configuration changed, is invalid or unreadable: %s. Repair it or use "
+              "pocketchat setup --config with a separate new file." % config_path,
+              file=sys.stderr)
         return EXIT_USAGE
 
     profiles = root_config.get("profiles") or {}
-    models = {
-        name: record.get("model", "")
-        for name, record in profiles.items()
-        if isinstance(record, dict)
-    }
+    models = {name: record.get("model", "") for name, record in profiles.items()}
     initial_profile = args.profile or root_config.get("default_profile")
     if initial_profile not in profiles:
         print("agent: unknown profile: %s" % initial_profile, file=sys.stderr)
         return EXIT_USAGE
     state = AgentState(
-        profile=initial_profile,
-        model=models[initial_profile],
-        session=args.session,
+        profile=initial_profile, model=models[initial_profile], session=args.session,
         reasoning=args.reasoning,
-        context_chars=(args.context_chars
-                       if args.context_chars is not None
+        context_chars=(args.context_chars if args.context_chars is not None
                        else profiles[initial_profile].get("max_context_chars", 24000)),
-        reasoning_supported=bool(
-            profiles[initial_profile].get("reasoning_effort_supported", False)),
+        reasoning_supported=bool(profiles[initial_profile].get("reasoning_effort_supported", False)),
     )
-
-    interactive = bool(getattr(sys.stdin, "isatty", lambda: False)())
-    if interactive:
+    selected = profile_config(root_config, initial_profile)
+    if trusted and requires_api_key(selected) and not load_api_key(selected):
+        print(credential_instructions(selected, config_path, state.session))
+        print("Use /config to choose another service, or /exit and restart after setting the variable.")
+    interactive = bool(sys.stdin.isatty())
+    if interactive and not args.quiet:
         try:
-            return run_tui(
-                state,
-                profiles,
-                models,
-                config=root_config,
-                workspace=Path.cwd(),
-                verbose=args.verbose,
-            )
+            return run_tui(state, profiles, models, config=root_config,
+                           workspace=Path.cwd(), verbose=args.verbose,
+                           config_path=config_path, config_provenance=provenance)
         except TUIUnavailable:
-            # Windows' standard library does not ship curses. Keep the agent
-            # usable and explicit by falling back to the same line interface
-            # used for piped input, rather than crashing during import.
             pass
 
     controller = AgentTUI(state, profiles, models, config=root_config,
                           workspace=Path.cwd(), verbose=args.verbose,
-                          trusted_input=bool(interactive and sys.stdout.isatty()))
-    print("PocketChat agent. Commands: /model /session /reasoning /context /status /exit")
+                          trusted_input=trusted, config_path=config_path,
+                          config_provenance=provenance)
+    print("PocketChat agent. Commands: /model /config /session /reasoning /context /status /exit")
     print("Trusted terminal file controls: /files /diff /apply /changes /undo /confirm")
-    print(state.status_line())
+    print(controller.run_command("/status"))
+    print(ready_hint(Path.cwd()))
+    hinted = False
     try:
         for raw in read_lines(prompt="agent> "):
             line = raw.strip()
             if not line:
                 continue
-            if line.split()[0] in FILE_COMMANDS:
-                print(controller.run_command(line))
+            if line == "/model":
+                if not trusted:
+                    print("agent: use /model <profile> or /model --id <model-id>; picker requires trusted interactive input")
+                    continue
+                from .cli_setup import choose_model
+                choose_model(controller)
                 continue
-            previous_binding = (state.profile, state.session)
-            try:
-                response = apply_command(state, line, profiles, models)
-            except AgentCommandError as exc:
-                print("agent: %s" % exc)
-                continue
-            if previous_binding != (state.profile, state.session) and controller._session is not None:
-                if controller._session.file_work is not None:
-                    controller._session.file_work._invalidate()
-                controller._session._release_session_writer()
-            if response == "exit":
-                break
-            if response is not None:
+            if line.startswith("/"):
+                response = controller.run_command(line)
+                if response == "exit":
+                    break
                 print(response)
                 continue
-
             if controller.file_mode:
                 reply = controller.send(line)
                 if controller.last_error:
                     print(reply, file=sys.stderr)
-                    return EXIT_RUN_FAILED
-                if not args.quiet:
+                    if not interactive:
+                        return EXIT_RUN_FAILED
+                elif not args.quiet:
                     echo_reply(reply)
                 continue
-
-            try:
-                selected = profile_config(root_config, state.profile)
-            except ConfigError as exc:
-                print("agent: %s" % exc)
-                continue
+            selected = profile_config(controller.config, state.profile)
+            selected["model"] = state.model
             selected["max_context_chars"] = state.context_chars
             selected["reasoning_effort"] = state.reasoning
+            if trusted and requires_api_key(selected) and not load_api_key(selected):
+                print(credential_instructions(selected, config_path, state.session))
+                continue
             session_path = resolve_session_path(Path(state.session), DEFAULT_SESSIONS_DIR)
             run_id = new_run_id()
-            trace_path = Path.cwd() / "traces" / ("%s.jsonl" % run_id)
-            session = Session(
-                config=selected,
-                trace_path=trace_path,
-                run_id=run_id,
-                session_path=session_path,
-                verbose=args.verbose,
-            )
+            session = Session(config=selected,
+                              trace_path=Path.cwd() / "traces" / ("%s.jsonl" % run_id),
+                              run_id=run_id, session_path=session_path, verbose=args.verbose)
             status = session.run([line])
+            controller.connection_observation = (request_binding(controller.config, state), status)
             if not args.quiet and status == "completed" and session.turn_count:
                 echo_reply(session.last_reply())
+                if trusted and not hinted:
+                    print(first_chat_hint(config_path, state, Path.cwd()))
+                    hinted = True
             if status != "completed":
-                print("agent: run %s" % status, file=sys.stderr)
-                return EXIT_RUN_FAILED
+                from .provider import provider_error_guidance
+                error = session.last_error or {}
+                print("agent: run %s: %s. %s" % (status, error.get("type", status),
+                    provider_error_guidance(error.get("type", status))), file=sys.stderr)
+                if not interactive:
+                    return EXIT_RUN_FAILED
+    except KeyboardInterrupt:
+        return EXIT_RUN_FAILED
     finally:
         controller.close()
     if not args.quiet:

@@ -130,10 +130,87 @@ python3 -m pip install .
 pocketchat --help
 ```
 
+## First conversation (unreleased CLI O1)
+
+Configure an OpenAI-compatible API or a local server/router without editing
+JSON. Ordinary CLI chat needs no office workspace or optional office package.
+Run `pocketchat setup [--config FILE]` in an interactive terminal; for an explicit
+local target:
+
+```bash
+pocketchat setup --config ./pocketchat.json
+```
+
+1. Choose API or local server/router, enter its Base URL including the API
+   prefix (for example `/v1`), and enter the model ID manually. Setup does not
+   discover models, probe local services or test a connection.
+2. Enter the credential environment variable **name**, such as
+   `POCKETCHAT_API_KEY`, or explicitly enter `none` if this service requires no
+   credential. Never enter a key value in setup. Status is `present`, `missing`
+   or `not required`; none of these proves provider health.
+3. Name the profile, review the destination and startup default, and confirm
+   Save. The first profile must be the default. `/back` and `/cancel` are
+   available while entering a draft; cancelling before save writes nothing.
+4. Choose Start chat when ready, then type and submit your own first question,
+   for example `Reply with one short greeting.` Nothing is sent automatically.
+   Wait for a completed reply; a text delta alone is not completion.
+
+If the required variable is missing, set its value privately outside PocketChat,
+then exit and relaunch with the printed command. A running process cannot
+inherit later changes made in its parent shell. A saved profile remains saved
+even when chat cannot start or you return to the terminal.
+
+Bare `pocketchat` and `pocketchat agent` offer
+`No configuration found. Run setup now? [Y/n]` only when the chosen file is
+missing and **both stdin and stdout are trusted TTYs**, without `--quiet`.
+Setup and missing-config startup refuse piped/non-interactive/quiet use with
+exit 2; they do not consume script input as setup answers. Invalid existing
+configuration is refused, never replaced by a template. Valid-config scripted
+chat and the existing JSON commands retain their contracts. Setup uses the
+agent lookup: explicit `--config`, then local `pocketchat.json`, then the
+existing `~/.pocketchat/newnewrouter.json` fallback if available; the chosen
+target and its source are displayed.
+
+Use `/config` to reopen the same manager in full-screen or line mode. Its
+`list`, `add`, `edit`, `remove`, `default`, `use`, `chat` and `return` actions
+separate saved settings from the loaded conversation. **Save does not apply**
+settings; explicitly choose Use saved settings for future turns or `use`.
+`default` changes the startup default. Edits retain untouched advanced/root
+settings and other profiles; profile edits/removal retain sessions and traces.
+`/model PROFILE` and `/model --id MODEL_ID` are temporary choices; `/model`
+opens a profile/manual-ID picker. `/status` distinguishes saved from loaded
+settings, effective model, credential presence and the last observed turn; it
+does not perform a health check. See the [command manual](docs/cli.md#setup).
+
+The default conversation is `main`. From the **same working directory**,
+resume it with:
+
+```bash
+pocketchat --config ./pocketchat.json --session main
+```
+
+History is in `sessions/main.jsonl`; traces and request snapshots are in
+`traces/` and `traces/requests/`. `/session NAME` chooses another named
+conversation. A config path alone does not move history between directories;
+the first completed reply prints the continuation command and data locations.
+
+Schema `"1"` remains readable for chat; use setup with a **separate new file**
+for schema-2 settings. On Windows and hosts without the required no-follow and
+directory-relative atomic operations, existing configs can still be read and
+used for chat, but the safe config writer refuses unsupported writes. A lock
+refusal does not remove a stale lock automatically. If a save reports
+`save outcome unknown`, check the target read-only before retrying or applying.
+Recovery details are in the [manual](docs/cli.md#configuration-write-safety-and-recovery).
+
+See the [detailed O1 design](docs/cli-first-use.md) and
+[implementation handover](docs/handovers/2026-12-01-cli-first-use-implementation.md).
+Local fixture checks and remaining gaps are recorded there. Real-provider,
+human usability, other-platform and publication acceptance require separate evidence.
+
 ### Use a local newnewrouter catalog
 
-If newnewrouter is running on `127.0.0.1:8137`, generate one PocketChat profile
-per live model:
+As a separate optional workflow, if newnewrouter is running on
+`127.0.0.1:8137`, explicitly generate one PocketChat profile per live model:
 
 ```bash
 python3 scripts/sync_newnewrouter_models.py
@@ -149,7 +226,7 @@ sync script whenever the router's `/v1/models` catalog changes.
 
 ## Configure
 
-`pocketchat init` writes a template:
+For a manual JSON workflow, `pocketchat init` writes a template:
 
 ```bash
 pocketchat init
@@ -190,8 +267,9 @@ The config names the environment variable that holds the credential. It never
 holds the credential. **Credentials are read from the environment and are never
 written to the trace, to a session file or to stdout.**
 
-`base_url` must point at an OpenAI-compatible endpoint. Without a credential in
-the environment, `run` refuses to start rather than reaching for a default.
+`base_url` must point at an OpenAI-compatible endpoint. If the profile requires
+a credential and its variable is missing, `run` refuses to start rather than
+reaching for a default. Explicit no-key profiles use `requires_api_key: false`.
 
 A `schema_version` of `"1"` still loads, unchanged in behaviour: it names a
 single `provider`, which becomes one profile called after the config's `name`
@@ -220,10 +298,12 @@ pocketchat profile remove staging
 ```
 
 `profile set` creates or replaces a complete schema `"2"` profile and never
-takes a credential value. `profile use` changes the default, and `profile
-remove` refuses the current default. Every rejected write leaves the file
-unchanged; successful writes validate the whole candidate, preserve the file
-mode and replace it atomically. After arguments parse, `--json` provides
+takes a credential value; prefer the manager's `edit` to retain advanced fields.
+`profile use` changes the default, and `profile remove` refuses the current
+default. Pre-replacement refusals leave the file unchanged; successful writes
+validate the whole candidate, preserve the file mode, replace it atomically and
+read it back. A post-replacement `save outcome unknown` requires a read-only
+check before retry/apply. After arguments parse, `--json` provides
 stable success and configuration/write-error objects. See the [command manual](docs/cli.md) for the full options.
 
 Schema `"2"` profiles can also declare `retry_max_attempts`,
@@ -282,14 +362,14 @@ reasoning, `Ctrl+C` interrupts an in-flight reply and `Ctrl+D` exits. Type `/` t
 partial command, then executes the completed command. On platforms whose
 standard library does not provide curses (including standard Windows Python),
 the same command falls back to the line interface instead of importing a
-third-party renderer. Type `/model` with no
-profile to choose from the profile picker. While a turn runs, the interface shows a
+third-party renderer. Type `/model` with no argument to choose a profile or
+enter a temporary model ID, or `/config` to manage saved settings. While a turn runs, the interface shows a
 live `thinking...` line, elapsed seconds, reasoning deltas and assistant text
 as they arrive. After a turn, the status rule reads the trace and shows reported
 tokens (`tok`), configured-price cost estimate (`cost~`), latest TTFT, physical
 request count (`req`) and compaction facts (`cmp`). Missing usage, prices or
 TTFT show `?`; `req` is not a retry count. Piped input keeps the line-oriented
-REPL for scripts and tests.
+REPL for scripts and tests when a valid config is available.
 
 It uses `./pocketchat.json` when present, otherwise
 `~/.pocketchat/newnewrouter.json`; explicit `--config` wins. Named subcommands
@@ -300,7 +380,9 @@ pocketchat --profile hosted --reasoning high --session notes
 ```
 
 ```text
+/config
 /model hosted
+/model --id example-model
 /session another-conversation
 /reasoning high
 /context 16000

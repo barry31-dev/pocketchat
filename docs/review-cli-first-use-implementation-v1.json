@@ -1,0 +1,372 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "paths": [
+    "CHANGELOG.md",
+    "README.md",
+    "README.zh-CN.md",
+    "docs/chat-office-roadmap.zh-CN.md",
+    "docs/cli-first-use.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/handovers/2026-12-01-cli-first-use-implementation.md",
+    "docs/review-cli-first-use-implementation-v1.json",
+    "pocketchat/agent.py",
+    "pocketchat/cli.py",
+    "pocketchat/cli_setup.py",
+    "pocketchat/config.py",
+    "pocketchat/curses_ui.py",
+    "pocketchat/provider.py",
+    "pocketchat/tui.py",
+    "tests/test_agent.py",
+    "tests/test_cli_config_activation.py",
+    "tests/test_cli_first_use.py",
+    "tests/test_cli_setup.py",
+    "tests/test_cli_setup_pty.py",
+    "tests/test_config_transactions.py",
+    "tests/test_model_selection.py",
+    "tests/test_provider_guidance.py",
+    "tests/test_skeleton.py"
+  ],
+  "changed_paths": [
+    "CHANGELOG.md",
+    "README.md",
+    "README.zh-CN.md",
+    "docs/chat-office-roadmap.zh-CN.md",
+    "docs/cli-first-use.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/handovers/2026-12-01-cli-first-use-implementation.md",
+    "docs/review-cli-first-use-implementation-v1.json",
+    "pocketchat/agent.py",
+    "pocketchat/cli.py",
+    "pocketchat/cli_setup.py",
+    "pocketchat/config.py",
+    "pocketchat/curses_ui.py",
+    "pocketchat/provider.py",
+    "pocketchat/tui.py",
+    "tests/test_agent.py",
+    "tests/test_cli_config_activation.py",
+    "tests/test_cli_first_use.py",
+    "tests/test_cli_setup.py",
+    "tests/test_cli_setup_pty.py",
+    "tests/test_config_transactions.py",
+    "tests/test_model_selection.py",
+    "tests/test_provider_guidance.py",
+    "tests/test_skeleton.py"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 2,
+  "round_decision": "review",
+  "round_scope": "new-diff-only",
+  "candidate_base": "d3abeb0ba886e80de74d6a6d33550d8a8f90b12c",
+  "commit_or_candidate_sha": "self",
+  "scope": "Complete basic CLI O1 source outcome C01-C12; M2/automation paused. No discovery, connection-test command, web reuse or new product capabilities.",
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "Maintainer explicit manual development request plus AGENTS standing routine development and technical-review delegation."
+  },
+  "review_status": "approved-after-two-major-fixes",
+  "reviewer": "Fresh-context delegated technical reviewer; independent full review plus delta closure, approved for local commit.",
+  "findings": [
+    {
+      "id": "O1-ACTIVATION-001",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "activation-not-bound-to-reviewed-config-revision",
+      "reason": "Three red/green races now compare the reviewed/readback snapshot before normalization/apply, and carry the admitted revision through setup-to-agent handoff; old runtime retained on change."
+    },
+    {
+      "id": "O1-REDACTION-002",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "clipping-before-redaction-retains-secret-prefix",
+      "reason": "Observed boundary regressions for HTTP/JSON/SSE; sanitize complete error text before clipping. Matching regression suite green; independently verified fixed in the delta review."
+    }
+  ],
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS arm64 CPython 3.9.6 source candidate",
+      "command": "python3 -m unittest discover -s tests -q",
+      "exit_code": 0,
+      "result": "2009 tests in 155.758s; OK, skipped=2."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "activation/redaction fixes and affected boundaries",
+      "command": "python3 -m unittest tests.test_cli_config_activation tests.test_provider_guidance tests.test_cli_setup tests.test_cli_first_use tests.test_cli_setup_pty tests.test_config_transactions -q",
+      "exit_code": 0,
+      "result": "80 tests in 5.429s. Three activation and three provider clipping subcases were observed RED before fixes."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "16 changed Python files, basic error rules",
+      "command": "uv tool run --offline ruff check --isolated --select E4,E7,E9,F pocketchat/agent.py pocketchat/cli.py pocketchat/cli_setup.py pocketchat/config.py pocketchat/curses_ui.py pocketchat/provider.py pocketchat/tui.py tests/test_agent.py tests/test_cli_config_activation.py tests/test_cli_first_use.py tests/test_cli_setup.py tests/test_cli_setup_pty.py tests/test_config_transactions.py tests/test_model_selection.py tests/test_provider_guidance.py tests/test_skeleton.py",
+      "exit_code": 0,
+      "result": "All checks passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "full-lint failure, not a green gate; initial implementation run versus archived baseline",
+      "command": "uv tool run --offline ruff check pocketchat tests",
+      "exit_code": 1,
+      "result": "3136 diagnostics at that run. Archived d3abeb0 independently also exits1 with3079; no unrelated global-style fixes. This does not claim final full lint is green."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.13.18 package build/manifest/clean venv install",
+      "command": "uv run --no-project --python 3.13 --with build --with setuptools --with wheel --with pip --default-index https://pypi.org/simple python scripts/release_smoke.py --work-dir /tmp/pocketchat-o1-release-smoke --no-build-isolation --json",
+      "exit_code": 0,
+      "result": "ok=true, 5 schemas, 11 installed task command families; wheel and installed-tree content manifests agree."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "installed O1 outside source tree; no PYTHONPATH or real credentials",
+      "command": "python3 - (isolated subprocess harness against final smoke venv)",
+      "exit_code": 0,
+      "result": "version/help/setup help exit0, piped setup exits2, temporary model/status/exit exits0; no pre-send config/session/trace side effects."
+    },
+    {
+      "source_type": "current code/tests/schema (C)",
+      "status": "verified",
+      "scope": "both research lines reused only as bounded design inputs",
+      "result": "Reference adoption and gaps recorded in cli-first-use.md and implementation handover; no research originals or competitor execution repeated."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "25 changed paths, 24 content hashes, Markdown links/fences/fragments, source language/privacy, exact final wheel Python contents",
+      "command": "python3 - (inline scoped documentation/hash/artifact/language/privacy assertions); git diff --check",
+      "exit_code": 0,
+      "result": "135 local links and16 fragments checked; 24 content hashes agree; all changed package Python files match final smoke wheel; no added private /Users paths or Chinese product/source strings."
+    }
+  ],
+  "artifact": {
+    "name": "pocketchat-1.2.0-py3-none-any.whl",
+    "bytes": 427493,
+    "sha256": "a1c57d6d3d4a8563e68d08597d6e47e3c152f7126902a8339f921ed3fe388502",
+    "scope": "local smoke artifact only"
+  },
+  "acceptance": [
+    {
+      "id": "C01",
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS deterministic fixtures only",
+      "result": "Setup/missing-config trust gates, pre-save cancellation/EOF, quiet/pipe refusals; four actual POSIX PTY journeys.",
+      "evidence": "tests/test_cli_setup.py; tests/test_cli_first_use.py; tests/test_cli_setup_pty.py"
+    },
+    {
+      "id": "C02",
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS deterministic fixtures only",
+      "result": "API/env and local no-key setup, selected-file management, pinned precedence and schema-1 read-only refusal; prior agent fallback/explicit-target tests included in full suite.",
+      "evidence": "tests/test_cli_setup.py; tests/test_agent.py"
+    },
+    {
+      "id": "C03",
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS deterministic fixtures only",
+      "result": "Add/edit/list/remove/default/use; raw advanced/root/other fields and history retained; current/default/last/fallback deletion refused.",
+      "evidence": "tests/test_cli_setup.py; tests/test_profile_admin.py; tests/test_config_transactions.py"
+    },
+    {
+      "id": "C04",
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS deterministic fixtures only",
+      "result": "Exclusive create, cooperative locks, stale identities/bytes, unsafe paths, bounded disk/readback/interruption faults; activation revision races covered. Final check/replace is not external-editor compare-swap.",
+      "evidence": "tests/test_config_transactions.py; tests/test_cli_config_activation.py"
+    },
+    {
+      "id": "C05",
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS deterministic fixtures only",
+      "result": "Only env names saved; missing/present/no-key states; fake-secret absence, redaction-before-clipping across HTTP/JSON/SSE; restart instructions. Shell examples and human credential handling not executed.",
+      "evidence": "tests/test_cli_setup.py; tests/test_provider_guidance.py; tests/test_cli_setup_pty.py"
+    },
+    {
+      "id": "C06",
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS deterministic fixtures only",
+      "result": "Offline socket spy and actual fake-server request counts: no request before explicit question; endpoint prefix and model payload checked.",
+      "evidence": "tests/test_cli_setup.py; tests/test_cli_first_use.py; tests/test_cli_setup_pty.py"
+    },
+    {
+      "id": "C07",
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS deterministic fixtures only",
+      "result": "Actual curses and fallback share manager; profile/manual selection temporary, explicit save/apply/default, live-worker guard and prepared effective model.",
+      "evidence": "tests/test_cli_first_use.py; tests/test_cli_config_activation.py; tests/test_agent.py; tests/test_cli_setup_pty.py"
+    },
+    {
+      "id": "C08",
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS deterministic fixtures only",
+      "result": "Offline authority/current/default/effective/credential/saved-loaded status; observation bound to loaded request settings and invalidated by switches/apply.",
+      "evidence": "tests/test_cli_first_use.py; tests/test_agent.py; tests/test_cli_config_activation.py"
+    },
+    {
+      "id": "C09",
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS deterministic fixtures only",
+      "result": "Fresh real PTY process from no config through completed reply, exit and fresh-process same-history continuation; no office workspace.",
+      "evidence": "tests/test_cli_setup_pty.py"
+    },
+    {
+      "id": "C10",
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS deterministic fixtures only",
+      "result": "Typed auth/model/generic404/network/timeout/rate-limit/malformed guidance; PTY model-error correction sends only a new explicit prompt. Existing transport/cancel/session regressions included; not every fault replayed through a PTY.",
+      "evidence": "tests/test_provider_guidance.py; tests/test_cli_setup_pty.py; tests/test_agent.py; tests/test_provider_http_boundary.py"
+    },
+    {
+      "id": "C11",
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS deterministic fixtures only",
+      "result": "Keyboard/Back/Cancel/EOF, manual picker, actual curses/fallback and legacy CLI/JSON inventory. This is automated macOS fixture evidence, not human usability or other-OS acceptance.",
+      "evidence": "tests/test_cli_setup.py; tests/test_cli_first_use.py; tests/test_cli_setup_pty.py; tests/test_skeleton.py; existing JSON suites"
+    },
+    {
+      "id": "C12",
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS deterministic fixtures only",
+      "result": "Profile edits/removal/cancel preserve existing history; restart persists named conversation; English/Chinese README and CLI manuals updated.",
+      "evidence": "tests/test_cli_setup.py; tests/test_cli_setup_pty.py; README counterparts; CLI manual counterparts"
+    }
+  ],
+  "security_and_rollback_review": "No secret inputs/store, shell execution or new tool surface. Safe writes require supported POSIX primitives; lock/digest/identity/readback and explicit revision activation tested. Normal revert removes additive entry paths; retained schema2 config and original sessions/traces remain usable. External editor final-window races and crash-left lock refusals are explicit.",
+  "unverified_scope": [
+    "Real provider authentication, quality or billing",
+    "Human first-use usability",
+    "PowerShell example execution",
+    "Linux/Windows execution; safe config writes explicitly unsupported without required primitives",
+    "Every error category as an end-to-end PTY journey",
+    "CI, reviewed main integration and publication; consult release ledger"
+  ],
+  "reviewed_documents": [
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "fbd2202e86701761ebd9b8449c717ae4eb146205987d38ea77638ddef9d43823"
+    },
+    {
+      "path": "README.md",
+      "sha256": "d443123630e564b6ea2f75c472f33319e7f159e5639ebf03158c4211aeb76347"
+    },
+    {
+      "path": "README.zh-CN.md",
+      "sha256": "c23d02529f43ae32cd376f8bb7321e10b1444a3a3e36151b2303c916aad07156"
+    },
+    {
+      "path": "docs/chat-office-roadmap.zh-CN.md",
+      "sha256": "eb5e5d7e34fe800a9f57013a2b05bd45a4720b4a07c226599daa77df7d161122"
+    },
+    {
+      "path": "docs/cli-first-use.md",
+      "sha256": "7808bbac68c5a3cad908b1888b0ed089ed5f42b1a35b07fab31e43908c0cbfe6"
+    },
+    {
+      "path": "docs/cli.md",
+      "sha256": "4ed0730d8dd3c665bb64cd322c0082138d1672a63787794ef22e4904b6aac36e"
+    },
+    {
+      "path": "docs/cli.zh-CN.md",
+      "sha256": "6b34d8603b2e9aed807e214edb16adf018fd1321e1f1dbcbf98ab8079ae70c99"
+    },
+    {
+      "path": "docs/handovers/2026-12-01-cli-first-use-implementation.md",
+      "sha256": "53f4e65de298fe03a875dd6f198efd9b5eb5b289325ce45f3c9468ff3b717ddf"
+    },
+    {
+      "path": "pocketchat/agent.py",
+      "sha256": "db46baf983b7c60f287eca1b8e54804340b9bca15ecd16e72109d84f52126679"
+    },
+    {
+      "path": "pocketchat/cli.py",
+      "sha256": "fd7dfd3641b76d122003715de4c77402cd40c483d3f2c0f089485193700deaf9"
+    },
+    {
+      "path": "pocketchat/cli_setup.py",
+      "sha256": "afc75d7725c3e615b54385e81b784d7e123a5842d15a841a47b2f1c1e2d8db87"
+    },
+    {
+      "path": "pocketchat/config.py",
+      "sha256": "1114752003c96d30c71f7db617fb4a2291f3fcb8f70b5adaed666e2df13cc60f"
+    },
+    {
+      "path": "pocketchat/curses_ui.py",
+      "sha256": "d652df9fee18b091398102f3a11743c56cef28580c3505b084283f9c456e0d9c"
+    },
+    {
+      "path": "pocketchat/provider.py",
+      "sha256": "b3a23081d0ed963c53c845fb1ef0733873eba0ee2704c7770dcb5c7925d44dd5"
+    },
+    {
+      "path": "pocketchat/tui.py",
+      "sha256": "a0e5855f5c3cc203e5ab75565f06b93029442cae8b98f803fc332492e8047bca"
+    },
+    {
+      "path": "tests/test_agent.py",
+      "sha256": "70097c39e26034312392d1d4eaa65722a5407290341c899001e05c60850c947c"
+    },
+    {
+      "path": "tests/test_cli_config_activation.py",
+      "sha256": "24d6cf9e9ddac43394977c19038fe70cfd35e4d3e5bcb89b47153d89bb695897"
+    },
+    {
+      "path": "tests/test_cli_first_use.py",
+      "sha256": "dade1665f948a223c83cf2b80de99310fcdadfd5490ba7b6e17d850ae96a5eb8"
+    },
+    {
+      "path": "tests/test_cli_setup.py",
+      "sha256": "7943ec667446a5ce7b9505a88589ec0c73efd662b16d120689362509a1608790"
+    },
+    {
+      "path": "tests/test_cli_setup_pty.py",
+      "sha256": "e11e46bb6fb0129470ebb28f507f58929c7bd8406c1aea2df165e798e33fec4d"
+    },
+    {
+      "path": "tests/test_config_transactions.py",
+      "sha256": "afb132526aacd4f43b0f31abef42f71d63e989afb785a927abbe700a3742e05b"
+    },
+    {
+      "path": "tests/test_model_selection.py",
+      "sha256": "4bc0b2afe44d5a4fb6b26050f8271125d41e322e09e85c8d102211a63d268cad"
+    },
+    {
+      "path": "tests/test_provider_guidance.py",
+      "sha256": "79748d758ed9aa95e5bbc45cbb184a2eac96a5fa7d42ddace631865e0d344141"
+    },
+    {
+      "path": "tests/test_skeleton.py",
+      "sha256": "fbbff4b2a89ffd1d133d1de5610e9ccf1229fecd2170a8b74482742748f442fc"
+    }
+  ],
+  "independent_review": {
+    "source_type": "local run (V)",
+    "status": "verified",
+    "scope": "Full implementation diff, then changed lines for the two major fixes; macOS arm64 CPython3.9.6",
+    "result": "Reviewer reported 49 passing focused tests, additional activation-race and SSE-to-trace checks, and clean git diff --check. Both P1 findings closed, no remaining blocker in reviewed delta. Full2009 suite/build/install/lint are parent evidence and were not independently rerun by reviewer."
+  }
+}

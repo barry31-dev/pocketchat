@@ -206,7 +206,7 @@ class StableV1ContractTests(unittest.TestCase):
             and action.__class__.__name__ == "_SubParsersAction"
         )
         self.assertEqual(sorted(commands), sorted([
-            "init", "doctor", "run", "chat", "agent", "show", "context", "tool", "memory", "delegate", "export",
+            "init", "setup", "doctor", "run", "chat", "agent", "show", "context", "tool", "memory", "delegate", "export",
             "branch", "checkpoint", "rewind", "task", "profile", "compare", "replay",
             "workspace", "history", "evidence", "web", "office",
             "search", "diff", "select", "index",

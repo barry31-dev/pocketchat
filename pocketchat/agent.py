@@ -17,6 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterable, Optional
+import unicodedata
 
 REASONING_LEVELS = ("minimal", "low", "medium", "high")
 DEFAULT_REASONING = "medium"
@@ -36,13 +37,15 @@ class AgentState:
     reasoning: str = DEFAULT_REASONING
     context_chars: int = 24000
     reasoning_supported: bool = False
+    model_override: bool = False
 
     def status_line(self) -> str:
-        return ("profile=%s model=%s session=%s reasoning=%s "
-                "reasoning_sent=%s context_chars=%d"
-                % (self.profile or "default", self.model, self.session,
-                   self.reasoning, "yes" if self.reasoning_supported else "no",
-                   self.context_chars))
+        status = ("profile=%s model=%s session=%s reasoning=%s "
+                  "reasoning_sent=%s context_chars=%d"
+                  % (self.profile or "default", self.model, self.session,
+                     self.reasoning, "yes" if self.reasoning_supported else "no",
+                     self.context_chars))
+        return status + (" model_override=temporary" if self.model_override else "")
 
 
 def apply_command(state: AgentState, line: str,
@@ -63,8 +66,23 @@ def apply_command(state: AgentState, line: str,
     if command == "/status":
         return state.status_line()
     if command == "/model":
+        usage = "usage: /model <profile> | /model --id <model-id>"
+        if args and args[0] == "--id":
+            if len(args) != 2:
+                raise AgentCommandError(usage)
+            # Keep the raw ID tail: split() alone would hide trailing controls
+            # or whitespace instead of refusing them. No shell quoting applies.
+            model = line.lstrip().split(None, 2)[2]
+            if not model or any(
+                    char.isspace() or unicodedata.category(char) in ("Cc", "Cf")
+                    for char in model):
+                raise AgentCommandError(
+                    "model ID must be non-empty with no whitespace or control characters")
+            state.model = model
+            state.model_override = True
+            return "model: %s (temporary override; saved configuration unchanged)" % model
         if len(args) != 1:
-            raise AgentCommandError("usage: /model <profile>")
+            raise AgentCommandError(usage)
         name = args[0]
         if name not in profiles:
             raise AgentCommandError(
@@ -74,7 +92,8 @@ def apply_command(state: AgentState, line: str,
         state.model = models[name]
         state.reasoning_supported = bool(
             profiles[name].get("reasoning_effort_supported", False))
-        return "model: %s (%s)" % (name, state.model)
+        state.model_override = False
+        return "model: %s (%s) (temporary profile selection)" % (name, state.model)
     if command == "/session":
         if len(args) != 1:
             raise AgentCommandError("usage: /session <name>")

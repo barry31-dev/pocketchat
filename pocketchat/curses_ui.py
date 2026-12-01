@@ -65,7 +65,10 @@ def apply_key(tui: AgentTUI, state: InputState, key) -> str:
             tui.move_picker(1)
         elif key in (curses.KEY_ENTER, "\n"):
             reply = tui.choose_picker(tui.picker_index)
-            if reply:
+            if reply == "manual model entry":
+                state.text = "/model --id "
+                state.cursor = len(state.text)
+            elif reply:
                 tui.transcript.append(("agent", reply))
         elif key in ("\x1b", "q"):
             tui.close_picker()
@@ -262,6 +265,20 @@ def _draw(stdscr, tui: AgentTUI, state: InputState) -> None:
     stdscr.refresh()
 
 
+def terminal_configuration(stdscr, tui: AgentTUI) -> str:
+    """Temporarily return to the cooked terminal for the shared settings flow."""
+    curses.def_prog_mode()
+    curses.endwin()
+    try:
+        return tui.manage_configuration()
+    finally:
+        curses.reset_prog_mode()
+        stdscr.keypad(True)
+        stdscr.nodelay(True)
+        stdscr.clearok(True)
+        stdscr.refresh()
+
+
 def _loop(stdscr, tui: AgentTUI, max_iterations=None, sleeper=None) -> int:
     try:
         curses.curs_set(1)
@@ -275,6 +292,7 @@ def _loop(stdscr, tui: AgentTUI, max_iterations=None, sleeper=None) -> int:
     _enable_mouse_wheel()
     stdscr.nodelay(True)
     state = InputState()
+    tui.configuration_launcher = lambda: terminal_configuration(stdscr, tui)
     iterations = 0
     while True:
         iterations += 1

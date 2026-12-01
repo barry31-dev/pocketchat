@@ -1,0 +1,154 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "paths": [
+    "CHANGELOG.md",
+    "docs/chat-layout.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/review-chat-layout-v1.json",
+    "pocketchat/office_static/app.js",
+    "pocketchat/office_static/index.html",
+    "pocketchat/office_static/style.css",
+    "tests/office_browser.cjs",
+    "tests/office_foundations_browser.cjs",
+    "tests/office_p1_browser.cjs"
+  ],
+  "changed_paths": [
+    "CHANGELOG.md",
+    "docs/chat-layout.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/review-chat-layout-v1.json",
+    "pocketchat/office_static/app.js",
+    "pocketchat/office_static/index.html",
+    "pocketchat/office_static/style.css",
+    "tests/office_browser.cjs",
+    "tests/office_foundations_browser.cjs",
+    "tests/office_p1_browser.cjs"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 3,
+  "round_decision": "review",
+  "round_scope": "full diff followed by bounded new-diff finding closures",
+  "candidate_base": "c91382d2f2eba7001720b35f36b466578296c2ef",
+  "commit_or_candidate_sha": "self",
+  "scope": "Chat-first responsive UI and reachable office drawer; no API, schema or provider implementation changes.",
+  "contract": "docs/chat-layout.md",
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "User explicitly requested plan and execution; AGENTS delegates ordinary development and independent technical review."
+  },
+  "review_status": "approved-for-local-commit-after-corrections",
+  "reviewer": "Fresh-context delegated reviewer: all three UI findings closed in round three; requested metadata fingerprints added and verified.",
+  "findings": [
+    {
+      "id": "LAYOUT-SHORT-SCREEN",
+      "severity": "major",
+      "status": "fixed",
+      "reason": "Compose area can shrink and scroll; real wheel interaction reaches consent and Send on 320x568 with expanded branch review.",
+      "fingerprint": "short-phone-expanded-branch-composer-clips-send"
+    },
+    {
+      "id": "LAYOUT-EMPTY-LABEL",
+      "severity": "major",
+      "status": "fixed",
+      "reason": "Materials toggle has a permanent markup accessible name on an empty phone workspace.",
+      "fingerprint": "fresh-phone-documents-toggle-has-no-name"
+    },
+    {
+      "id": "LAYOUT-DRAWER-ERROR",
+      "severity": "major",
+      "status": "fixed",
+      "reason": "Report errors use a drawer-local alert and scroll into view; eight-source 390px case checks viewport intersection after Word/Preview failures.",
+      "fingerprint": "scrolled-document-action-error-outside-visible-drawer"
+    },
+    {
+      "id": "REVIEW-FINGERPRINTS",
+      "severity": "minor",
+      "status": "fixed",
+      "fingerprint": "review-findings-missing-stable-fingerprints",
+      "reason": "Added stable fingerprints to all findings and checked presence/uniqueness; metadata only."
+    }
+  ],
+  "reviewed_evidence": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27.0 arm64, Python 3.12.16, Node 22.23.4, Chrome 158.0.8127.88",
+      "result": "Expected layout red; layout, usability, exports, full cross-client, foundations and base browser runners passed. 18 state tests and 7 HTTP tests passed. Review regressions red then green."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Actual embedded browser, synthetic loopback fixture at 390px",
+      "result": "Drawer open/close, message search exact focus, rename and reload readback; no error logs or overflow."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Existing user-selected real loopback route requesting gpt-6.1-sol, synthetic English content only",
+      "result": "Compatibility request plus four completed office traces and one cancelled trace. Chat/report/revision/download readback, incremental preview, stop and explicit retry, idle restart with new link plus reload. Initial harness timeouts retained separately."
+    }
+  ],
+  "security_and_rollback_review": "No authentication, consent, transport, storage or schema contracts changed. Text-only rendering retained. Real synthetic tests used existing route without modifying proxy or credentials. Revert the UI/test/docs commit; no data migration.",
+  "unverified_scope": [
+    "Pixel inspection: captured images could not be displayed",
+    "Safari and other OS execution",
+    "Abrupt real-request process crash",
+    "Broad quality benchmark and rendered Word pagination",
+    "Full Python suite, packaging, remote CI, main integration and publication"
+  ],
+  "reviewed_documents": [
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "0b912edec378651379c934473962f2f857400fe5617c0a9e61d5e57cbc22289d"
+    },
+    {
+      "path": "docs/chat-layout.md",
+      "sha256": "5b625f72b3ee5b1438514e5871297c4249e766aeb425ac3c83f3fe976f182b9a"
+    },
+    {
+      "path": "docs/office-web.md",
+      "sha256": "ff1daa7b1264145dc0a6bbf67259bf49134ef7752572d12448d7cd01c7352a5c"
+    },
+    {
+      "path": "docs/office-web.zh-CN.md",
+      "sha256": "ed6908f60c2df95a1e6457febfb3042b9853b502a5e95e5b3399456207e35389"
+    },
+    {
+      "path": "pocketchat/office_static/app.js",
+      "sha256": "d91586ae8b0a3b8fb3e00c611eca7b4667f11f6b6b4c46309fc8d800cc59639a"
+    },
+    {
+      "path": "pocketchat/office_static/index.html",
+      "sha256": "83652636a7890e45156a224a7e9bc3a185894ad4e864711fe0d116034f259b86"
+    },
+    {
+      "path": "pocketchat/office_static/style.css",
+      "sha256": "74839cdc2fcb3e919fc67ba6630757535ad156e735f8bb0f6f210997bc3463ec"
+    },
+    {
+      "path": "tests/office_browser.cjs",
+      "sha256": "ce1b4ccc10c4410313fe08263e0641e4d92403e806e47ebcabedc31d083925d1"
+    },
+    {
+      "path": "tests/office_foundations_browser.cjs",
+      "sha256": "3f165ae2089da288fa34959816cf2e8a2b37f1e4427a9060d8cde7c200c5a297"
+    },
+    {
+      "path": "tests/office_p1_browser.cjs",
+      "sha256": "d044d69b4233bda7e8c8200d9318efe06ea551ec65be512e4d8d518f007f6125"
+    }
+  ],
+  "independent_review": {
+    "source_type": "local run (V)",
+    "status": "verified",
+    "scope": "Full UI/test diff and two bounded correction deltas; review record hashes and syntax",
+    "result": "All UI findings closed. No new functional defect in final delta. Real-provider evidence wording reviewed, provider claims not independently rerun."
+  }
+}

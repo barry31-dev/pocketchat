@@ -1,9 +1,13 @@
-# First-use onboarding and configuration plan
+# Deferred web first-use onboarding and configuration plan
 
-2026-12-01 · O1 feature contract draft · **Not implemented.** Product baseline:
+2026-12-01 · Deferred web follow-up contract draft · **Not implemented.** Product baseline:
 `8017ccb801d420f110be10d4291819198703f21e`. The
 [roadmap](chat-office-roadmap.zh-CN.md#45-首次使用引导与配置o1-先行) owns ordering.
-This document owns the proposed first-use behavior and O01–O12 acceptance.
+This document retains the proposed web first-use behavior and O01–O12 acceptance.
+The 2026-12-01 CLI-first decision supersedes its earlier recommendation to do
+web setup first. [CLI setup and first chat](cli-first-use.md) now owns O1 and
+C01–C12; this web work is a later separately scoped follow-up. O01–O12 keep
+their original meanings and are not CLI acceptance or prerequisites.
 The development pause remains in effect; this plan does not resume M2 or change
 research/sync schedules, the task queue or publication status.
 
@@ -255,9 +259,10 @@ are separate conclusions.
 
 ## Implementation handoff, budget and rollback
 
-O1 is one complete user outcome with three checkpoints, not three delivered
-features. After an explicit development-resume instruction, narrow and reserve
-the write scope before coding. Proposed ownership map:
+The deferred web follow-up is one complete user outcome with three checkpoints,
+not three delivered features. Do not implement it as part of CLI O1. After an
+explicit development-resume instruction, narrow and reserve the write scope
+before coding. Proposed ownership map:
 
 | Checkpoint | Files and responsibilities | Red-first targets / exit |
 |---|---|---|
@@ -275,8 +280,8 @@ Each checkpoint gets one bounded engineering window, at most 120 minutes per
 continuation, with actual evidence and remaining scope recorded; this is a stop
 budget, not a three-window delivery promise or scheduled automation. If a safe
 config-write or pre-workspace auth boundary cannot be demonstrated, leave the
-new entry disabled and O1 **not done**; do not reduce its protection to complete
-the tour. The independent review covers the complete slice.
+new entry disabled and the web follow-up **not done**; do not reduce its
+protection to complete the tour. The independent review covers the complete slice.
 
 Evidence goes in the implementation review record/handover with exact candidate,
 environment, commands, exit codes and O-ID results; synthetic inputs stay in

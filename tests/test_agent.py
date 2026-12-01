@@ -197,7 +197,7 @@ class AgentCommandTests(unittest.TestCase):
         self.assertEqual(tui.command_names(),
                          ["/context", "/exit", "/model", "/reasoning",
                           "/session", "/status", "/files", "/diff",
-                          "/apply", "/changes", "/undo", "/confirm"])
+                          "/apply", "/changes", "/undo", "/confirm", "/config"])
         self.assertEqual(tui.matching_commands("/mo"), ["/model"])
 
     def test_tui_controller_model_picker_changes_the_next_profile(self):
@@ -211,7 +211,7 @@ class AgentCommandTests(unittest.TestCase):
             {"local": "local-model", "hosted": "hosted-model"},
         )
         tui.open_model_picker()
-        self.assertEqual(tui.picker_options(), ["hosted", "local"])
+        self.assertEqual(tui.picker_options(), ["hosted", "local", "Enter model ID..."])
         tui.choose_picker(0)
         self.assertEqual(tui.state.profile, "hosted")
         self.assertEqual(tui.state.model, "hosted-model")
@@ -402,7 +402,7 @@ class AgentCommandTests(unittest.TestCase):
         )
         reply = tui.send("/model")
         self.assertEqual(reply, "model picker")
-        self.assertEqual(tui.picker_options(), ["hosted", "local"])
+        self.assertEqual(tui.picker_options(), ["hosted", "local", "Enter model ID..."])
 
     def test_tui_layout_keeps_the_prompt_and_status_visible(self):
         from pocketchat.tui import AgentTUI, compose_screen
@@ -651,7 +651,7 @@ class AgentCommandTests(unittest.TestCase):
         apply_key(tui, state, "\t")
         self.assertEqual(state.text, "/model")
         apply_key(tui, state, "\n")
-        self.assertEqual(tui.picker_options(), ["hosted", "local"])
+        self.assertEqual(tui.picker_options(), ["hosted", "local", "Enter model ID..."])
         apply_key(tui, state, curses_key_down())
         apply_key(tui, state, "\n")
         self.assertEqual(tui.state.profile, "local")

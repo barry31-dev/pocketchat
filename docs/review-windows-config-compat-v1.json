@@ -1,0 +1,150 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "paths": [
+    "pocketchat/config.py",
+    "tests/test_config_transactions.py",
+    "tests/test_cli_setup.py",
+    "tests/test_cli_config_activation.py",
+    "tests/test_cli_first_use.py",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/compatibility.md",
+    "docs/review-windows-config-compat-v1.json"
+  ],
+  "changed_paths": [
+    "pocketchat/config.py",
+    "tests/test_config_transactions.py",
+    "tests/test_cli_setup.py",
+    "tests/test_cli_config_activation.py",
+    "tests/test_cli_first_use.py",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/compatibility.md",
+    "docs/review-windows-config-compat-v1.json"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "high",
+  "review_depth": "deep",
+  "rounds": 3,
+  "round_decision": "review",
+  "round_scope": "Third cumulative candidate round: only the named nine-path Windows correction; initial full and credential correction records are reused.",
+  "candidate_base": "44ce76a646226a784ab880ef08237f85c0c5d0ce",
+  "commit_or_candidate_sha": "self",
+  "contract": {
+    "goal": "Restore historical Windows init/profile CLI compatibility while retaining protected O1 transaction refusal on unsupported hosts; accurately admit transaction/curses tests.",
+    "not_doing": "A Windows protected transaction backend, generic unsafe fallback, altered POSIX transaction safety, browser changes, provider requests, binary parsing, credentials or formal publication.",
+    "done_when": "Observed Windows CI failures are corrected; historical CLI tests stay active, portable unsupported-host refusal tests prove unchanged bytes/runtime and no artifacts, applicable focused tests and exact-head required CI pass, independent delta review approves before main integration.",
+    "exclusive_write_scope": [
+      "pocketchat/config.py",
+      "tests/test_config_transactions.py",
+      "tests/test_cli_setup.py",
+      "tests/test_cli_config_activation.py",
+      "tests/test_cli_first_use.py",
+      "docs/cli.md",
+      "docs/cli.zh-CN.md",
+      "docs/compatibility.md",
+      "docs/review-windows-config-compat-v1.json"
+    ],
+    "evidence_location": "This review record, focused regressions and matching PR84 exact-head CI receipts.",
+    "budget_stop": "New correction phase:45 minutes from2026-12-02 05:52+08; stop new implementation after35 minutes and checkpoint any remaining CI; do not repeat unrelated browser/full local suites.",
+    "rollback": "Ordinary revert of this correction before integration; no persisted schema or migration change."
+  },
+  "references": {
+    "source_type": "current code/tests/schema (C)",
+    "verification_status": "verified",
+    "scope": "Reuse existing first-use and versioned ChatGPT/Claude reference synthesis",
+    "result": "ChatGPT M03/M07 and Claude M03/M07 inform explicit configuration identity and recovery, adopted within admitted capability. Neither establishes Windows filesystem protection; baseline code, stable CLI contract, refusal tests and actual matrix execution own platform evidence. No new external research or target execution."
+  },
+  "findings": [
+    {
+      "id": "WINDOWS-CONFIG-COMPAT",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "posix-transaction-admission-breaks-legacy-windows-cli",
+      "reason": "Actual Windows3.9/3.13 CI each48fail+7error; historical init/profile calls reach new unsupported safe-write refusal. Correction and matching regressions implemented; independent new-diff confirmation approved; native Windows CI pending."
+    },
+    {
+      "id": "O1-HOST-TEST-ADMISSION",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "new-transaction-and-renderer-success-tests-exceed-host-capability",
+      "reason": "New O1 success cases lack capability admission, unsupported protection test was inside POSIX-only class, and two renderer imports assume curses. Correction and matching regressions implemented; independent new-diff confirmation approved; native Windows CI pending."
+    }
+  ],
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "verification_status": "verified",
+      "scope": "PR84 exact44ce76a CI46749857808",
+      "result": "5 jobs success,2 Windows jobs failure;2019 tests each with48fail/7error/394skips. Main not integrated."
+    },
+    {
+      "source_type": "local run (V)",
+      "verification_status": "verified",
+      "scope": "macOS Python3.9.6; Windows legacy branch simulated before implementation",
+      "command": "python3 -m unittest tests.test_config_transactions.WindowsLegacyCompatibilityTests -v",
+      "exit_code": 1,
+      "result": "RED:4tests,1failure+2errors; historical init/profile/refusal cases incorrectly hit unsupported safe write; protected API refusal already passes."
+    },
+    {
+      "source_type": "local run (V)",
+      "verification_status": "verified",
+      "scope": "Affected setup/config/profile/CLI/agent tests on macOS Python3.9.6",
+      "command": "python3 -m unittest tests.test_cli_setup tests.test_cli_config_activation tests.test_cli_first_use tests.test_config_transactions tests.test_profile_admin tests.test_cli_exec_json tests.test_skeleton tests.test_tool_calls tests.test_agent -q",
+      "exit_code": 0,
+      "result": "244tests pass after initial correction, including four new legacy/protected regressions and two portable unsupported-host cases. The later fifth invariant did not change production behavior."
+    },
+    {
+      "source_type": "local run (V)",
+      "verification_status": "verified",
+      "scope": "Five final legacy/protected/non-Windows invariants; local simulated Windows and unavailable safety capabilities",
+      "command": "python3 -m unittest tests.test_config_transactions.WindowsLegacyCompatibilityTests -v",
+      "exit_code": 0,
+      "result": "5tests pass; Windows historical behavior restored, protected APIs and unsupported non-Windows legacy commands retain refusal; unchanged bytes/no artifacts asserted."
+    },
+    {
+      "source_type": "local run (V)",
+      "verification_status": "verified",
+      "scope": "22 existing historical in-process CLI tests with sys.platform=win32 and _SAFE_DIR_FD=False; not native Windows",
+      "command": "unittest existing ProfileWriteCliTests excluding real-subprocess case plus existing init JSON/envelope/tool profile cases under scoped fault injection",
+      "exit_code": 0,
+      "result": "22tests pass without modifying historical assertions. Native Windows CI remains required; no subprocess or host emulation claim."
+    },
+    {
+      "source_type": "local run (V)",
+      "verification_status": "verified",
+      "scope": "Documentation guards",
+      "command": "python3 -m unittest tests.test_release_process_docs -q",
+      "exit_code": 0,
+      "result": "16tests pass."
+    },
+    {
+      "source_type": "local run (V)",
+      "verification_status": "verified",
+      "scope": "Five changed Python files; isolated pinned Ruff0.17.3 and whitespace",
+      "command": "ruff check --select E9,F pocketchat/config.py tests/test_config_transactions.py tests/test_cli_setup.py tests/test_cli_config_activation.py tests/test_cli_first_use.py; git diff --check",
+      "exit_code": 0,
+      "result": "All checks passed. Initial system/bundled Python environments lacked Ruff; final actual check used isolated pinned tool."
+    },
+    {
+      "source_type": "current code/tests/schema (C)",
+      "verification_status": "verified",
+      "scope": "Independent nine-path source/contract/security/rollback review",
+      "result": "No new blocking issue. Protected APIs/helpers AST-identical to prior candidate; historical Windows dispatch explicit, remaining POSIX bodies unchanged, no generic weaker fallback. Narrow capability admission retains original assertions and portable refusal cases. Native Windows and main integration remain separate gates."
+    }
+  ],
+  "review_status": "approved-for-required-exact-head-ci-with-platform-limits",
+  "unverified_scope": [
+    "New corrected exact-head required CI",
+    "Main integration",
+    "Windows protected transaction guarantees",
+    "New real-provider/human/IME acceptance",
+    "Formal publication"
+  ],
+  "security_and_rollback_review": "Windows historical dispatch is explicit in init/profile entry points, never selected by missing capabilities or called by protected setup/snapshot/transaction APIs. POSIX safety body remains unchanged. Windows legacy behavior has baseline guarantees only. No stored schema or provider change; ordinary source revert restores the prior regression without changing user data.",
+  "reviewer": "Fresh-context reviewer Linnaeus; named nine-path new diff only; original cumulative review reused.",
+  "review_conclusion": "No new blocking issue. Protected APIs/helpers AST-identical to prior candidate; historical Windows dispatch explicit, remaining POSIX bodies unchanged, no generic weaker fallback. Narrow capability admission retains original assertions and portable refusal cases. Native Windows and main integration remain separate gates."
+}

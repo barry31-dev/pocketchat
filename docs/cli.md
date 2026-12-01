@@ -20,6 +20,195 @@ refusals print one `{"ok":false,...}` object on stdout with stderr empty.
 Preparation/refusal exits 2; a provider run that started and failed keeps its
 existing exit 1. Without `--json`, existing human output is unchanged.
 
+Setup is an interactive-only addition, not a new JSON envelope. It does not
+insert prompts into `run`, `chat`, `profile` or `doctor` JSON output; their
+documented fields and exit-code classes remain unchanged.
+
+## Setup
+
+```text
+pocketchat setup [--config FILE]
+```
+
+This unreleased CLI O1 entry configures an OpenAI-compatible API or local
+server/router without manual JSON edits. It shares its manager with `/config`
+in the full-screen agent and its line fallback. Ordinary CLI chat does not
+require an office workspace, browser server or optional office dependency. See
+the [detailed design and C01–C12 contract](cli-first-use.md) and
+[implementation handover](handovers/2026-12-01-cli-first-use-implementation.md).
+The handover records local fixture checks and remaining gaps; these do not
+certify real-provider access, human usability, other platforms or publication.
+
+### Entry, target and first save
+
+Explicit setup requires both stdin and stdout to be trusted interactive TTYs
+and no `--quiet`. Bare `pocketchat` and `pocketchat agent` offer
+`No configuration found. Run setup now? [Y/n]` only for a missing configuration
+under the same conditions. Piped/non-interactive/quiet setup or missing-config
+startup exits 2 with an explicit setup route. A valid-config scripted agent
+keeps its line behavior. Invalid or unreadable existing config is refused; it
+is never silently replaced, and an explicit missing `--config` never falls back
+to a different file.
+
+Setup and the agent resolve an explicit `--config` first, then the working
+directory's `pocketchat.json`, then an existing
+`~/.pocketchat/newnewrouter.json` agent fallback. If none exists, the new target
+is local `pocketchat.json`. The manager shows the exact path and its source.
+`/config` stays pinned to the running agent's selected file. To select another
+file, exit and launch with `--config FILE`; the other commands retain their
+local-only lookup unless explicitly given a file. Existing configuration means
+profiles in this PocketChat file, not importing another application's settings.
+
+```bash
+pocketchat setup --config ./pocketchat.json
+```
+
+For a new profile, choose API or local server/router and enter:
+
+- **Base URL:** an explicit HTTP(S) endpoint with the service's API prefix, such
+  as `/v1`. HTTP is unencrypted. The editor rejects embedded credentials, query
+  strings and fragments; it does not discover services or probe ports.
+- **Credential:** the environment variable **name**, such as
+  `POCKETCHAT_API_KEY`, or explicit `none` for a service that requires no
+  credential. It never asks for a secret value. `none` saves
+  `requires_api_key: false`; it does not promise free use or authentication.
+- **Model ID:** enter the exact ID manually. No model catalog, automatic
+  selection or connection test runs. A local router manages its own upstream
+  model configuration and credentials.
+- **Profile name:** your saved name. The first real profile is also the startup
+  default; adding another does not change that default without your choice.
+
+Review the destination, profile, model, endpoint, credential presence and startup
+default before confirming Save. `/back` returns to an earlier field; blank/Keep
+retains an existing field when editing. `/cancel`, EOF or interruption before
+save discards the in-memory draft and returns exit 2 without creating a config,
+session, trace or office database. A completed save/readback remains saved even
+if you decline chat, cancel afterwards or lack a credential; returning after a
+completed save exits 0.
+
+Schema `"1"` configurations remain readable and usable for chat. The manager
+does not edit or implicitly migrate them. Use `pocketchat setup --config FILE`
+with a **separate new target** for schema `"2"`, and keep the old file.
+
+### Credentials, first question and restart
+
+Credential status is only `present`, `missing` or `not required`; no masked or
+partial key is shown. If a required variable is missing or empty, save may
+complete while chat readiness remains blocked. Set its value privately outside
+PocketChat, exit and restart; this process cannot inherit later parent-shell
+changes. The following are shell syntax examples, not platform-validation
+evidence; replace the placeholder privately and use your chosen variable name:
+
+```sh
+export POCKETCHAT_API_KEY='<your key>'
+```
+
+```powershell
+$env:POCKETCHAT_API_KEY = '<your key>'
+```
+
+Setup does not edit shell startup files or read another application's keys.
+Use the printed continuation command with the same config, profile, session
+and working directory. To choose another service without exiting, use `/config`.
+
+After save/readback and credential readiness, Start chat enters the ordinary
+agent in the same process. **Type and submit your own first question**, for
+example `Reply with one short greeting.` There is no automatic sample request.
+Setup, listing, saving, selection and `/status` perform no provider requests;
+the submitted question supplies the first connection attempt. A reply is
+complete only at the completed terminal result, not the first text delta. New
+profiles use the existing one-attempt/no-fallback defaults; editing preserves
+an old profile's advanced retry/fallback settings and shows their bounds.
+
+The default named session is `main`. Its history is `sessions/main.jsonl` in
+the working directory; traces are in `traces/` and exact request snapshots in
+`traces/requests/`. `/session NAME` chooses another named conversation. After
+the first completed reply, hints show `/model`, `/config`, `/status`,
+`/session NAME`, `/exit`, data locations and the continuation command. For the
+local example, exit with `/exit` and resume from the **same working directory**:
+
+```bash
+pocketchat --config ./pocketchat.json --session main
+```
+
+Use the printed `--profile NAME` too if you selected a non-default profile. A
+config path alone does not make history global across directories. Profile
+edits and removal do not delete old messages, sessions, traces or request
+snapshots; removing a profile can still prevent sending with that provider.
+
+### Shared configuration manager
+
+Open `/config` while idle, or run `pocketchat setup --config FILE`. Both show
+profile names, models, sanitized endpoints, credential names/status and the
+startup default; `/config` also marks the current profile.
+
+| Action | Effect |
+|---|---|
+| `list` | Show saved profiles again; no write or provider request |
+| `add` | Review and save one new profile; changing the startup default is explicit |
+| `edit` | Change basic fields in one profile; blank/Keep retains values and untouched advanced fields, root settings and other profiles are preserved |
+| `remove` | Confirm deletion; current, startup-default, last and referenced fallback profiles are refused until their selection/reference is resolved; history is retained |
+| `default` | Save `default_profile` for later launches; it does not switch the loaded conversation |
+| `use` | Choose and explicitly load a saved profile for future turns; outside a live agent, start chat with it; do not change the startup default |
+| `chat` | Start with the saved startup-default profile, or explicitly load it for future turns when already in chat; no question is sent |
+| `return` | Leave the manager; any completed save remains saved |
+
+**Saving is separate from applying.** After a successful edit/readback, the
+live manager offers `Use saved settings for future turns?`. Declining retains
+the loaded settings; later choose `use` to apply explicitly. A save does not
+change an in-flight request. Configuration management and model switching are
+refused while a reply or its worker is still running, including after a stop
+whose worker has not exited. Unknown schema fields are refused rather than
+silently discarded. The separate `profile set` command still replaces a whole
+record; use the manager's `edit` when preserving advanced fields.
+
+### Configuration write safety and recovery
+
+On supported POSIX hosts, setup and the existing init/profile writers share a per-target exclusive lock,
+stale-snapshot checks, complete-candidate validation and atomic publication
+with readback. New files are created exclusively; existing file modes are
+preserved. Unsafe/link/non-regular targets are refused. These checks coordinate
+cooperating writers and refuse detected external edits; they do not lock
+arbitrary external editors out of the file. `init --force` does not bypass
+these protections.
+
+On Windows and other hosts without the required no-follow, directory-descriptor
+and directory-relative atomic operations, **protected setup/manager snapshot
+and transaction operations refuse unsupported safety capabilities**. They do
+not silently select a weaker writer. Historical Windows init and
+profile set/use/remove retain their existing validation, JSON/exit behavior
+and file-write implementation; profile replacement uses a validated temporary
+file. That explicit compatibility path does not provide POSIX directory
+pinning, no-follow, cooperating-lock or revision guarantees. Reading a valid
+existing config and chatting remain available; unavailable curses falls back
+to line mode. Host support and exact-candidate verification remain separate.
+
+| Result | Next action |
+|---|---|
+| `config locked` | Stop the competing writer and reread. A crash-left lock is also refused; no automatic stale-lock removal. Inspect the target read-only and establish that its writer has stopped before considering manual removal of its sibling lock |
+| `config conflict` | The draft was not saved; reread the selected target and review a fresh draft before explicitly retrying |
+| Validation/path/unsupported-write or pre-replacement failure | Keep the loaded runtime; correct the named issue or use a host supporting safe writes. Pre-replacement refusal leaves old bytes unchanged |
+| `save outcome unknown` | Replacement may have happened but confirmation/readback failed. Keep the prior loaded runtime; do a read-only check before any retry or apply. Do not assume either success or rollback |
+
+For a read-only check of the example target, use:
+
+```bash
+pocketchat profile list --config ./pocketchat.json
+pocketchat doctor --config ./pocketchat.json
+```
+
+Compare the saved fields with your intended change before explicitly reopening
+the manager. A successful offline check does not establish provider health.
+
+After a failed interactive question, settings remain available for correction.
+For an authentication refusal, check the named variable and endpoint permissions;
+restart if the environment changed. An explicit structured model-not-found
+error calls for checking the ID; generic HTTP 404 alone cannot identify whether
+the endpoint/API path or model is wrong. Network/DNS, timeout, rate-limit and
+malformed-response failures give bounded guidance. Inspect existing trace/
+session evidence after interruption or an uncertain result before explicitly
+retrying; restarting does not automatically resend a prompt.
+
 ## Agent
 
 `pocketchat agent` is the interactive chat shell with session-local switches.
@@ -34,11 +223,14 @@ Slash commands:
 
 | Command | Effect |
 |---|---|
-| `/model NAME` | select a configured profile for the next run |
+| `/config` | open the shared saved-profile manager for the pinned config file |
+| `/model` | choose an existing profile or enter a temporary model ID |
+| `/model NAME` | temporarily select a configured profile for future turns; do not change the startup default |
+| `/model --id ID` | temporarily override only the current profile's model ID |
 | `/session NAME` | select the session file for the next run |
 | `/reasoning LEVEL` | set `minimal`, `low`, `medium` or `high` |
 | `/context N` | set the character budget for the next run |
-| `/status` | show the current profile, model, session, reasoning and budget |
+| `/status` | show current profile/session/budget plus saved-versus-loaded, model, endpoint, credential and observed-turn facts offline |
 | `/files` | show current exact grants and the pending change id |
 | `/files read|write PATH...` | show provider disclosure and exact paths; activate only after the displayed `/confirm` |
 | `/files revoke PATH...` | remove exact grants and invalidate a displayed confirmation |
@@ -47,6 +239,24 @@ Slash commands:
 | `/undo CHANGE_ID` | require a fresh exact write grant, then show the persisted compensating diff and confirmation |
 | `/confirm DIGEST` | execute only the exact currently displayed grant, apply or undo action |
 | `/exit` / `/quit` / `/bye` | leave the agent |
+
+Both model choices leave the config file unchanged. A manual ID inherits the
+current endpoint, credential and limits; selecting a profile clears the manual
+override. A bare argument always names a configured profile, never a guessed
+model ID. To persist a model, add/edit a saved profile through `/config` and
+explicitly choose its startup default if wanted. Unsaved choices end with the
+process. The picker and `/config` require trusted stdin and stdout; with a valid
+config, scripted line input can use the explicit `/model NAME` or
+`/model --id ID` forms without opening a picker.
+
+`/status` shows the config path/source, saved startup default, loaded profile's
+configured model, effective model/temporary override, sanitized endpoint,
+credential name/presence and saved-versus-loaded state alongside the existing
+session/reasoning/budget facts. `Connection` is `not tested for these settings`
+or the last actually observed turn for matching settings. Saving, key presence
+and successful authentication are separate facts. Changed or unavailable saved
+settings do not retain a current success claim; this command makes no request
+and is not a health check.
 
 File-control commands require both stdin and stdout to be TTYs. Piped input sees
 the line shell banner but every file command is refused before a Session, trace or
@@ -150,8 +360,12 @@ delete memory; `--no-tool-memory-search` withholds the tool.
 non-default profile and refuses to remove the current default. All three
 commands write only schema `"2"` configurations; a schema `"1"` file remains
 read-only and is not migrated as a side effect. A candidate is validated as a
-whole before an atomic replacement that preserves the file mode. A rejected
-change leaves the file byte-for-byte unchanged.
+whole before an atomic replacement that preserves the file mode, followed by
+readback. Pre-replacement refusal leaves the file byte-for-byte unchanged; a
+post-replacement `save outcome unknown` needs a read-only check before retry or
+apply. These writers share the [safe-write limits and lock refusals](#configuration-write-safety-and-recovery)
+with setup; on unsupported hosts, reading/chatting with an existing config
+remains available even though safe config writes are refused.
 
 The commands exit 0 after a write and exit 2 for an unusable configuration,
 schema, name or candidate. After arguments parse, `--json` reports `ok`,
