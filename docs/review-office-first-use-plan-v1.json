@@ -1,0 +1,77 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "paths": [
+    "CHANGELOG.md",
+    "docs/chat-office-roadmap.zh-CN.md",
+    "docs/handovers/2026-12-01-office-first-use-plan.md",
+    "docs/office-first-use.md",
+    "docs/review-office-first-use-plan-v1.json"
+  ],
+  "categories": [
+    "docs"
+  ],
+  "tier": "low",
+  "review_depth": "quick",
+  "rounds": 1,
+  "round_decision": "review",
+  "round_scope": "full",
+  "candidate_base": "8017ccb801d420f110be10d4291819198703f21e",
+  "scope": "Documentation-only first-use guidance and configuration plan; no product implementation, runtime activation, queue, ledger, workflow or automation edits.",
+  "review_status": "approved-no-actionable-findings",
+  "findings": [],
+  "reviewed_evidence": [
+    "C: bounded static source inspection at 8017ccb801d420f110be10d4291819198703f21e; existing web startup requires valid config and required credential before serving. Existing doctor is offline; profile selection does not author or reload configuration.",
+    "R: reuse of the existing versioned reference synthesis only. No new research originals, target execution or provider calls.",
+    "Project interpretation: O1 ordering and O01-O12 proposed acceptance. All feature behavior remains planned / not run.",
+    "V: independent fresh-context QUICK review of the complete five-path candidate approved with no actionable findings. All four content hashes, 25 local links, four fragments, exact scope, JSON/whitespace/privacy and stable acceptance identifiers were checked. Product/target/provider acceptance remains not run. No substantive document changes followed review; this final metadata records the actual result."
+  ],
+  "unverified_scope": "Local product tests/build, actual browser/CLI first-use acceptance, provider calls/quality, platform shell instructions, cross-platform setup, research targets and future schedules: not run. This record does not establish remote integration or formal publication.",
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS / CPython 3.9.6 / five documentation paths",
+      "command": "python3 - (inline documentation scope/link/fragment/acceptance/privacy assertions); git diff --check",
+      "result": "Exit 0; exact five-path scope, 25 local links and 4 heading fragments resolve. A01-A14, OF01-OF10 and M01-M08 preserved; O01-O12 unique and planned. No private paths or token/key patterns. Runtime, queue, ledger and workflows unchanged."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "local product tests/build, actual setup browser/CLI acceptance, provider calls/quality, OS shell instructions, cross-platform acceptance, research targets and future schedules",
+      "result": "Planning only; all O01-O12 runtime checks remain planned / not run."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "independent QUICK review / CPython 3.9.6 / Darwin arm64 / complete five-path documentation candidate",
+      "command": "fresh-context review; baseline diff and new-file checks; python3 - (scope, unique JSON keys, hashes, links/fragments, acceptance and privacy assertions)",
+      "result": "Approved, no actionable findings; final exit 0 for assertions and baseline whitespace check. New-file no-index checks had no whitespace diagnostics. Reviewer corrected checker preparation errors before the final successful check; no files were edited."
+    }
+  ],
+  "reviewed_documents": [
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "cf5491f832e505e63c8eabe7492b9b6c67762143973a5061b8ce4e10d1625dc5"
+    },
+    {
+      "path": "docs/chat-office-roadmap.zh-CN.md",
+      "sha256": "577fe29082308d7df7818bca228ded919e93521968436fcb3ed562ce8d0e0b23"
+    },
+    {
+      "path": "docs/handovers/2026-12-01-office-first-use-plan.md",
+      "sha256": "570854bab49994e5040a3b792daad6078fdb70290b79cd67608cca9daabeb6ad"
+    },
+    {
+      "path": "docs/office-first-use.md",
+      "sha256": "2cf75af031ec554e09fdc1d19238ead0fe3c99073e9e768fb72b776ebd1408ba"
+    }
+  ],
+  "review_history": [
+    {
+      "reviewer_id": "01a22f80-1096-78f2-88d4-051f2dbabebe",
+      "phase": "full-first-use-planning-review",
+      "status": "approved-no-actionable-findings",
+      "coverage": "All five paths against candidate_base, full new files and pending review record; targeted current source/contracts. Independently checked 25 local links, four fragments, exact scope, unique JSON keys and four document hashes, O01-O12, stable A/OF/M identifiers and privacy. No substantive edits followed; final review metadata is author-validated. No product tests/build, providers, target applications, research originals or future schedules revalidated."
+    }
+  ]
+}

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — first-use onboarding plan
+
+- Put first-use setup before document-reading expansion in the roadmap. Plan an
+  explicit reachable setup entry, workspace and non-secret profile configuration,
+  separate saved/effective/tested states, optional connection checks, a first
+  useful conversation and recovery. Preserve existing credential, local-auth and
+  CLI contracts. This is planning only; development remains paused.
+
 ## Unreleased — long-term chat and office roadmap
 
 - Refine the next development sequence against a pinned research snapshot:
