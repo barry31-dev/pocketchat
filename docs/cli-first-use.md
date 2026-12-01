@@ -1,11 +1,16 @@
 # CLI setup and the first usable conversation
 
-2026-12-01 · O1 design v1 · **Planned; not implemented.** Static baseline:
+2026-12-01 · O1 design v1 · **Implemented local source candidate; acceptance is scoped below.** Original design baseline:
 `918d6ad448206d532e9fb984bd79d85001ad8f96`. The
 [roadmap](chat-office-roadmap.zh-CN.md#45-首次使用引导与配置o1-先行) owns ordering.
 This document owns the proposed CLI behavior and C01–C12 acceptance. It replaces
 the browser-first choice for O1; [the earlier web plan](office-first-use.md) and
 its O01–O12 remain deferred, with their original meanings. M2 remains paused.
+The maintainer subsequently authorized manual CLI development. Actual checks,
+review findings and remaining gaps are recorded in the
+[implementation handover](handovers/2026-12-01-cli-first-use-implementation.md)
+and [implementation review](review-cli-first-use-implementation-v1.json).
+The original planning review covers its historical documentation candidate only.
 
 ## Smallest complete outcome
 
@@ -29,8 +34,8 @@ management, temporary model selection, offline status and first-chat recovery.
 Reading a service's model list and a dedicated connection-test action come after
 this basic loop; the first ordinary question supplies its first network check.
 They are not hidden prerequisites or automatic requests. Web reuse follows the
-CLI foundation and retains a separate contract. No implementation or development
-resume is authorized by this planning change.
+CLI foundation and retains a separate contract. The planning change itself did
+not authorize implementation; the later explicit development instruction did.
 
 ## Foundations and references
 
@@ -70,8 +75,9 @@ model names, subscription terms and unrelated page claims are not design inputs.
 
 ## Entry points and short flow
 
-All new commands and interactions in this section are **proposed, unavailable
-at the baseline**. Existing command meanings remain compatible.
+These additive commands were unavailable at the original baseline. They are now
+implemented in the local source candidate; their scoped verification and limits
+are recorded separately. Existing command meanings remain compatible.
 
 ```text
 pocketchat setup [--config FILE]
@@ -238,9 +244,11 @@ existing exit classes. All new product prompts/help are English.
 
 ## Acceptance contract
 
-All C01–C12 are **planned / not run**. They are CLI-specific additions; they do
-not rename or pass A01–A14, OF01–OF10 or deferred web O01–O12. Observe a
-discriminating red test before each implementation change.
+The table defines the CLI completion checks. Per-ID local results and remaining
+unverified scope are recorded in the implementation review; automated fixtures
+do not establish human usability, real-provider quality or other-platform success.
+These additions do not rename or pass A01–A14, OF01–OF10 or deferred web
+O01–O12. Observe a discriminating red test before each implementation change.
 
 | ID | Completion check | Evidence required at implementation |
 |---|---|---|
@@ -264,9 +272,9 @@ Do not require a paid/real provider call to perform deterministic development.
 
 ## Ordered engineering handoff
 
-This is a feature design, not permission to start implementation or a promise
-of completion dates. Upon explicit development resume, write the red-first
-implementation plan and reserve the exact files in that slice's review record.
+This feature design was not itself permission to implement or a promise of
+completion dates. The later explicit resume produced the linked implementation
+contract and review record, reserving files before production edits.
 Keep this one user outcome with four internal checkpoints:
 
 | Checkpoint | Bounded responsibilities and likely files | Exit |

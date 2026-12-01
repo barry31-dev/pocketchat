@@ -7,11 +7,16 @@ shared and diffed without carrying a secret.
 
 from __future__ import annotations
 
+import errno
+import hashlib
 import json
 import os
 import re
+import secrets
 import stat
-import tempfile
+import sys
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -41,7 +46,11 @@ class ConfigError(Exception):
 
 
 class ConfigWriteError(Exception):
-    """A requested configuration write was refused before the file changed."""
+    """A write refusal, or ``save outcome unknown`` after publication.
+
+    An unknown outcome requires a read-only check before retrying or applying
+    settings. Other codes do not claim a cooperating writer's draft was saved.
+    """
 
     def __init__(self, code: str, message: str, fix: Optional[str] = None):
         super().__init__(message)
@@ -325,74 +334,405 @@ def _config_error_detail(exc: ConfigError) -> str:
     return str(exc).split(": ", 1)[-1]
 
 
-def read_config_document(path: Path) -> Dict[str, Any]:
-    """Read the raw schema-2 document used by profile writes.
+# Captured before fault-injection patches; unsupported hosts fail closed.
+_SAFE_DIR_FD = all(operation in os.supports_dir_fd for operation in
+                   (os.open, os.stat, os.unlink, os.mkdir, os.link, os.rename))
+_UNSPECIFIED = object()
 
-    Reads stay fail-closed and writes require the schema they know how to edit.
-    A v1 file keeps its read-only compatibility, but it is never migrated as a
-    side effect of managing a profile.
-    """
+
+@dataclass(frozen=True)
+class ConfigSnapshot:
+    """Opaque, target-bound revision; never a normalized config projection."""
+
+    path: str
+    identity: Optional[tuple] = field(repr=False)
+    digest: Optional[bytes] = field(repr=False)
+    parent_identity: Optional[tuple] = field(repr=False)
+
+
+def _safe_path(path: Path) -> Path:
+    if (os.name != "posix" or not _SAFE_DIR_FD
+            or not getattr(os, "O_NOFOLLOW", 0)
+            or not getattr(os, "O_DIRECTORY", 0)):
+        raise ConfigWriteError(
+            "unsupported safe write", "safe config writes are unavailable on this platform",
+            "use a platform with no-follow, directory-relative atomic file operations")
+    path = Path(path)
+    if ".." in path.parts or not path.name:
+        raise ConfigWriteError(
+            "unsafe config path", "config path must name a file without parent traversal",
+            "choose a direct regular-file configuration path")
+    path = Path(os.path.abspath(path))
+    # macOS exposes these OS-owned aliases in cwd and tempfile paths. Resolve
+    # just that root component, never an arbitrary user-controlled symlink.
+    if sys.platform == "darwin" and path.parts[1] in ("tmp", "var", "etc"):
+        root = Path("/") / path.parts[1]
+        path = Path(os.path.realpath(root)).joinpath(*path.parts[2:])
+    return path
+
+
+def _inode(info):
+    return info.st_dev, info.st_ino
+
+
+def _identity(info):
+    return (_inode(info), info.st_mode, info.st_nlink, info.st_size,
+            info.st_mtime_ns, info.st_ctime_ns)
+
+
+def _unsafe_target():
+    return ConfigWriteError(
+        "unsafe config path", "config target and its directories must not be links or special files",
+        "choose a direct regular-file configuration path")
+
+
+def _conflict():
+    return ConfigWriteError(
+        "config conflict", "configuration changed since it was read; draft was not saved",
+        "read the selected configuration again before explicitly retrying")
+
+
+def _write_failure(committed=False):
+    if committed:
+        return ConfigWriteError(
+            "save outcome unknown", "save outcome unknown; configuration may have changed",
+            "read and check the selected configuration before retrying or applying settings")
+    return ConfigWriteError(
+        "config write failed", "configuration could not be saved",
+        "check the target and its permissions, then read it before explicitly retrying")
+
+
+def _open_parent(path, create=False):
+    """Pin every directory without following user-controlled links."""
+    fd = os.open("/", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        text = path.read_text(encoding="utf-8")
+        for part in path.parent.parts[1:]:
+            try:
+                child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            except FileNotFoundError:
+                if not create:
+                    os.close(fd)
+                    return None
+                try:
+                    os.mkdir(part, 0o700, dir_fd=fd)
+                except FileExistsError:
+                    pass
+                child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        return fd
+    except OSError as exc:
+        os.close(fd)
+        if exc.errno in (errno.ENOTDIR, errno.ELOOP):
+            raise _unsafe_target() from None
+        raise
+
+
+def _read_target(path, parent):
+    parent_identity = _inode(os.fstat(parent)) if parent is not None else None
+    missing = ConfigSnapshot(str(path), None, None, parent_identity)
+    if parent is None:
+        return None, missing
+    try:
+        info = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
     except FileNotFoundError:
-        raise ConfigWriteError(
-            "config unavailable", "config file not found",
-            "run pocketchat init to create one")
-    except OSError:
-        raise ConfigWriteError(
-            "config unavailable", "config cannot be read",
-            "repair the path or its permissions")
-    except UnicodeError:
-        raise ConfigWriteError(
-            "config unavailable", "config is not UTF-8",
-            "repair or recreate the configuration file")
+        return None, missing
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise _unsafe_target()
+    fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
     try:
-        raw = json.loads(text)
-    except json.JSONDecodeError:
+        before = os.fstat(fd)
+        if not stat.S_ISREG(before.st_mode) or _identity(before) != _identity(info):
+            raise _conflict()
+        chunks = []
+        while True:
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                break
+            chunks.append(chunk)
+        after = os.fstat(fd)
+        current = os.stat(path.name, dir_fd=parent, follow_symlinks=False)
+        if _identity(before) != _identity(after) or _identity(after) != _identity(current):
+            raise _conflict()
+    finally:
+        os.close(fd)
+    body = b"".join(chunks)
+    return body, ConfigSnapshot(str(path), _identity(after), hashlib.sha256(body).digest(),
+                                parent_identity)
+
+
+def _decode_document(body, path):
+    try:
+        raw = json.loads(body.decode("utf-8"))
+    except (UnicodeError, json.JSONDecodeError):
         raise ConfigWriteError(
-            "config unavailable", "config is invalid JSON",
-            "repair or recreate the configuration file")
+            "config unavailable", "config is not valid UTF-8 JSON",
+            "repair or recreate the configuration file") from None
     if not isinstance(raw, dict):
         raise ConfigWriteError(
             "config unavailable", "config must be an object",
             "repair or recreate the configuration file")
     if raw.get("schema_version") != CONFIG_SCHEMA_VERSION:
         raise ConfigWriteError(
-            "schema 2 required",
-            "profile writes require configuration schema 2",
+            "schema 2 required", "profile writes require configuration schema 2",
             "create a schema 2 configuration before writing profiles")
     try:
-        load_config(path)
+        _normalize_config(raw, path)
     except ConfigError as exc:
         raise ConfigWriteError(
             "invalid config", _config_error_detail(exc),
-            "repair the configuration before writing profiles")
+            "repair the configuration before writing profiles") from None
     return raw
 
 
-def write_config_document(path: Path, payload: Dict[str, Any]) -> None:
-    """Validate the whole candidate, then atomically replace the file."""
-    mode = stat.S_IMODE(path.stat().st_mode)
-    body = json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
-    fd, temp_name = tempfile.mkstemp(
-        prefix=".%s." % path.name, dir=str(path.parent), text=True)
-    candidate = Path(temp_name)
+def read_config_snapshot(path: Path, *, expected=_UNSPECIFIED):
+    """Return (validated raw schema-2 dict or None, opaque revision token).
+
+    Reads never create a directory, lock or temporary file. A missing file is
+    distinct from an invalid/legacy document; editing never implicitly migrates.
+    Pass the token back as ``expected=token`` after merging into the raw dict.
+    """
+    path = _safe_path(path)
+    parent = None
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        parent = _open_parent(path)
+        body, token = _read_target(path, parent)
+        if expected is not _UNSPECIFIED:
+            _check_snapshot(expected, token)
+        return (_decode_document(body, path) if body is not None else None), token
+    except OSError:
+        raise ConfigWriteError(
+            "config unavailable", "config cannot be read safely",
+            "repair the path or its permissions") from None
+    finally:
+        if parent is not None:
+            os.close(parent)
+
+
+def read_config_revision(path: Path, expected) -> Dict[str, Any]:
+    """Validate the exact admitted revision for activation, without writing.
+
+    Compare identity/digest before decoding so a changed invalid file is also a
+    conflict. Normalize only the bytes just read, never reread another revision.
+    """
+    raw, _ = read_config_snapshot(path, expected=expected)
+    if raw is None:
+        _require_document(None, path)
+    return _normalize_config(raw, Path(path))
+
+
+def _require_document(body, path):
+    if body is None:
+        raise ConfigWriteError(
+            "config unavailable", "config file not found",
+            "run pocketchat init to create one")
+    return _decode_document(body, path)
+
+
+def read_config_document(path: Path) -> Dict[str, Any]:
+    """Read raw schema-2 fields; missing and legacy files remain refusals."""
+    raw, _ = read_config_snapshot(path)
+    if raw is None:
+        _require_document(None, path)
+    return raw
+
+
+@dataclass
+class _ConfigTarget:
+    path: Path
+    parent: int
+    lock_name: str
+    lock_identity: tuple
+    committed: bool = False
+    commit_started: bool = False
+
+
+@contextmanager
+def _locked_target(path):
+    """Save-only, per-target O_EXCL lock shared by all in-product writers.
+
+    A busy or crash-left lock is refused, never stolen. After a crash, inspect
+    the target read-only and confirm no writer remains before manually removing
+    its sibling lock. No background jobs or automatic stale-lock deletion.
+    """
+    parent = None
+    target = None
+    lock_fd = None
+    try:
+        parent = _open_parent(path, create=True)
+        lock_name = ".pocketchat-%s.lock" % hashlib.sha256(path.name.encode()).hexdigest()[:24]
+        try:
+            lock_fd = os.open(lock_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                              0o600, dir_fd=parent)
+        except FileExistsError:
+            raise ConfigWriteError(
+                "config locked", "another configuration writer holds the target lock",
+                "wait for that writer; after a crash, read the config and verify the writer "
+                "has stopped before removing its sibling lock") from None
+        target = _ConfigTarget(path, parent, lock_name, _inode(os.fstat(lock_fd)))
+        yield target
+    except ConfigWriteError as exc:
+        if target is not None and target.committed and exc.code != "save outcome unknown":
+            raise _write_failure(True) from None
+        raise
+    except KeyboardInterrupt:
+        if target is not None and target.commit_started:
+            raise _write_failure(True) from None
+        raise
+    except (OSError, NotImplementedError):
+        raise _write_failure(target is not None and target.committed) from None
+    finally:
+        active_error = sys.exc_info()[0] is not None
+        try:
+            if target is not None:
+                try:
+                    current = os.stat(target.lock_name, dir_fd=parent, follow_symlinks=False)
+                    if _inode(current) == target.lock_identity:
+                        os.unlink(target.lock_name, dir_fd=parent)
+                except FileNotFoundError:
+                    pass
+        except OSError:
+            if not active_error:
+                raise _write_failure(target.committed) from None
+        finally:
+            if lock_fd is not None:
+                os.close(lock_fd)
+            if parent is not None:
+                os.close(parent)
+
+
+def _check_snapshot(expected, current):
+    if (not isinstance(expected, ConfigSnapshot) or expected.path != current.path
+            or expected.identity != current.identity or expected.digest != current.digest
+            or (expected.parent_identity is not None
+                and expected.parent_identity != current.parent_identity)):
+        raise _conflict()
+
+
+def _candidate(payload, path):
+    try:
+        body = (json.dumps(payload, indent=2, ensure_ascii=False) + chr(10)).encode("utf-8")
+        raw = json.loads(body.decode("utf-8"))
+        if not isinstance(raw, dict) or raw.get("schema_version") != CONFIG_SCHEMA_VERSION:
+            raise ConfigError("candidate: profile writes require configuration schema 2")
+        normalized = _normalize_config(raw, path)
+    except (ConfigError, TypeError, ValueError, UnicodeError) as exc:
+        detail = _config_error_detail(exc) if isinstance(exc, ConfigError) else "invalid JSON document"
+        raise ConfigWriteError(
+            "invalid profile", detail, "correct the profile fields and try again") from None
+    return body, normalized
+
+
+def _check_location(target):
+    parent = _open_parent(target.path)
+    try:
+        if parent is None or _inode(os.fstat(parent)) != _inode(os.fstat(target.parent)):
+            raise _conflict()
+        lock = os.stat(target.lock_name, dir_fd=target.parent, follow_symlinks=False)
+        if _inode(lock) != target.lock_identity or not stat.S_ISREG(lock.st_mode):
+            raise _conflict()
+    finally:
+        if parent is not None:
+            os.close(parent)
+
+
+def _save_locked(target, payload, expected):
+    body, _ = _candidate(payload, target.path)
+    temp_name = ".pocketchat-%s.tmp" % secrets.token_hex(16)
+    fd = os.open(temp_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                 0o600, dir_fd=target.parent)
+    try:
+        with os.fdopen(fd, "wb") as handle:
             handle.write(body)
             handle.flush()
+            if expected.identity is not None:
+                os.fchmod(handle.fileno(), stat.S_IMODE(expected.identity[1]))
             os.fsync(handle.fileno())
-        os.chmod(temp_name, mode)
+            candidate_identity = _inode(os.fstat(handle.fileno()))
+        _check_location(target)
+        _, current = _read_target(target.path, target.parent)
+        _check_snapshot(expected, current)
+        target.commit_started = True
         try:
-            load_config(candidate)
-        except ConfigError as exc:
-            raise ConfigWriteError(
-                "invalid profile", _config_error_detail(exc),
-                "correct the profile fields and try again")
-        os.replace(temp_name, str(path))
+            if expected.identity is None:
+                # link is an atomic no-clobber publication of the complete file.
+                os.link(temp_name, target.path.name, src_dir_fd=target.parent,
+                        dst_dir_fd=target.parent, follow_symlinks=False)
+            else:
+                os.replace(temp_name, target.path.name, src_dir_fd=target.parent,
+                           dst_dir_fd=target.parent)
+        except FileExistsError:
+            raise _conflict() from None
+        except OSError:
+            # An interrupted/failed commit syscall might have taken effect.
+            try:
+                _, after = _read_target(target.path, target.parent)
+                _check_snapshot(expected, after)
+            except (OSError, ConfigWriteError):
+                raise _write_failure(True) from None
+            raise
+        target.committed = True
+        if expected.identity is None:
+            os.unlink(temp_name, dir_fd=target.parent)
+        os.fsync(target.parent)
+        _check_location(target)
+        saved, revision = _read_target(target.path, target.parent)
+        if (saved != body or revision.identity is None
+                or revision.identity[0] != candidate_identity):
+            raise _write_failure(True)
+        # Return the validation of the exact bytes read back, never rewrite it.
+        return _normalize_config(_decode_document(saved, target.path), target.path)
     finally:
-        if candidate.exists():
-            candidate.unlink()
+        active_error = sys.exc_info()[0] is not None
+        try:
+            os.unlink(temp_name, dir_fd=target.parent)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            if not active_error:
+                raise _write_failure(target.committed) from None
+
+
+def write_config_document(path: Path, payload: Dict[str, Any], *,
+                          expected=_UNSPECIFIED) -> Dict[str, Any]:
+    """Save raw fields and return a validated normalized runtime config.
+
+    With ``expected``, refuse changed bytes, identity or a newly created file.
+    Two-argument callers snapshot under the same lock. Initial creation is
+    exclusive, existing mode is preserved, and success requires readback.
+
+    Locks coordinate cooperating init/profile/setup writers. External editors
+    need not honor them: identity/content are rechecked immediately before the
+    atomic commit and checked after it, but an arbitrary editor can still race
+    inside that final check/replace window. This is not filesystem compare-swap.
+    """
+    path = _safe_path(path)
+    _candidate(payload, path)  # No filesystem artifacts for an invalid draft.
+    with _locked_target(path) as target:
+        body, current = _read_target(path, target.parent)
+        if expected is not _UNSPECIFIED:
+            _check_snapshot(expected, current)
+        if body is not None:
+            _decode_document(body, path)
+        return _save_locked(target, payload, current)
+
+
+def init_config(path: Path, force: bool = False) -> Dict[str, Any]:
+    """Create the existing template exclusively; force explicitly replaces it.
+
+    Force permits resetting invalid or legacy contents, not bypassing locks,
+    unsafe-target checks, stale-write checks, mode preservation or readback.
+    """
+    path = _safe_path(path)
+    payload = json.loads(CONFIG_TEMPLATE)
+    _candidate(payload, path)
+    with _locked_target(path) as target:
+        body, token = _read_target(path, target.parent)
+        if body is not None and not force:
+            raise ConfigWriteError(
+                "config exists", "config already exists (use --force to overwrite)",
+                "use --force only to explicitly replace the selected config")
+        return _save_locked(target, payload, token)
 
 
 def _profile_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -419,45 +759,51 @@ def upsert_profile(path: Path, name: str,
                    payload: Dict[str, Any]) -> Dict[str, Any]:
     """Create or replace one profile without changing the default."""
     name = _validated_profile_name(name)
-    raw = read_config_document(path)
-    raw["profiles"][name] = _profile_payload(payload)
-    write_config_document(path, raw)
-    return load_config(path)
+    path = _safe_path(path)
+    with _locked_target(path) as target:
+        body, token = _read_target(path, target.parent)
+        raw = _require_document(body, path)
+        raw["profiles"][name] = _profile_payload(payload)
+        return _save_locked(target, raw, token)
 
 
 def set_default_profile(path: Path, name: str) -> Dict[str, Any]:
     """Select an existing profile as the configuration default."""
     name = _validated_profile_name(name)
-    raw = read_config_document(path)
-    if name not in raw["profiles"]:
-        available = ", ".join(sorted(raw["profiles"]))
-        raise ConfigWriteError(
-            "unknown profile",
-            "unknown profile: %s (available: %s)" % (name, available),
-            "run pocketchat profile list to see available profiles")
-    raw["default_profile"] = name
-    write_config_document(path, raw)
-    return load_config(path)
+    path = _safe_path(path)
+    with _locked_target(path) as target:
+        body, token = _read_target(path, target.parent)
+        raw = _require_document(body, path)
+        if name not in raw["profiles"]:
+            available = ", ".join(sorted(raw["profiles"]))
+            raise ConfigWriteError(
+                "unknown profile",
+                "unknown profile: %s (available: %s)" % (name, available),
+                "run pocketchat profile list to see available profiles")
+        raw["default_profile"] = name
+        return _save_locked(target, raw, token)
 
 
 def remove_profile(path: Path, name: str) -> Dict[str, Any]:
     """Remove one non-default profile."""
     name = _validated_profile_name(name)
-    raw = read_config_document(path)
-    if name not in raw["profiles"]:
-        available = ", ".join(sorted(raw["profiles"]))
-        raise ConfigWriteError(
-            "unknown profile",
-            "unknown profile: %s (available: %s)" % (name, available),
-            "run pocketchat profile list to see available profiles")
-    if raw.get("default_profile") == name:
-        raise ConfigWriteError(
-            "default profile",
-            "cannot remove the default profile: %s" % name,
-            "select another profile with pocketchat profile use first")
-    del raw["profiles"][name]
-    write_config_document(path, raw)
-    return load_config(path)
+    path = _safe_path(path)
+    with _locked_target(path) as target:
+        body, token = _read_target(path, target.parent)
+        raw = _require_document(body, path)
+        if name not in raw["profiles"]:
+            available = ", ".join(sorted(raw["profiles"]))
+            raise ConfigWriteError(
+                "unknown profile",
+                "unknown profile: %s (available: %s)" % (name, available),
+                "run pocketchat profile list to see available profiles")
+        if raw.get("default_profile") == name:
+            raise ConfigWriteError(
+                "default profile",
+                "cannot remove the default profile: %s" % name,
+                "select another profile with pocketchat profile use first")
+        del raw["profiles"][name]
+        return _save_locked(target, raw, token)
 
 
 def load_config(path: Path) -> Dict[str, Any]:
@@ -478,6 +824,11 @@ def load_config(path: Path) -> Dict[str, Any]:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise ConfigError("%s: invalid JSON: %s" % (path, exc))
+    return _normalize_config(raw, path)
+
+
+def _normalize_config(raw: Any, path: Path) -> Dict[str, Any]:
+    """Validate an in-memory document using the runtime's existing semantics."""
     if not isinstance(raw, dict):
         raise ConfigError("%s: expected a JSON object" % path)
 

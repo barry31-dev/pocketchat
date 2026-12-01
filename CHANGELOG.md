@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased — CLI O1 setup and first conversation
+
+- Resume manual development for CLI O1 only; M2 and scheduled automation remain
+  paused. The planning entries below retain their historical pause statements.
+- Add `pocketchat setup [--config FILE]` and trusted-terminal missing-config
+  onboarding with manual API/model entry, credential environment-variable names
+  or explicit `none`, and an explicitly submitted first question. No office
+  workspace, automatic model discovery or connection test is required.
+- Share `/config` profile list/add/edit/remove/default/use/chat/return management
+  across full-screen and line interfaces. Preserve untouched advanced settings
+  and recorded history; separate save from apply, temporary profile/manual model
+  choices from startup defaults, and offline status from provider health.
+- Keep existing configs readable for chat and schema 1 read-only in the editor.
+  Guard config writes with per-target locks, stale-edit checks and atomic
+  save/readback; refuse unsupported safe writes and require a read-only check
+  after `save outcome unknown`, without automatic stale-lock removal.
+- Document same-directory named-session restart and data paths in both README
+  and CLI-manual languages. See [the detailed design](docs/cli-first-use.md) and
+  [implementation handover](docs/handovers/2026-12-01-cli-first-use-implementation.md).
+  Local fixture checks and remaining gaps are recorded there; real-provider,
+  human usability, integration and publication require separate evidence.
+- Bind activation and setup-to-agent handoff to the configuration revision
+  reviewed by the user; redact provider errors before clipping their text.
+
 ## Unreleased — first-use onboarding plan
 
 - Narrow O1 to CLI setup and the first usable conversation without manual JSON

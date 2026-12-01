@@ -18,7 +18,7 @@ import unicodedata
 from typing import Any, Dict, List, Optional
 
 from .agent import AgentCommandError, AgentState, apply_command
-from .config import ConfigError, profile_config
+from .config import ConfigError, ConfigWriteError, profile_config
 from .cost import estimate_cost
 from .file_work import FileWork, FileWorkError
 from .file_changes import FileChangeError
@@ -30,7 +30,7 @@ from .sessions import SessionFileError, resolve_session_path
 
 FILE_COMMANDS = ("/files", "/diff", "/apply", "/changes", "/undo", "/confirm")
 COMMANDS = ("/context", "/exit", "/model", "/reasoning", "/session", "/status",
-            "/files", "/diff", "/apply", "/changes", "/undo", "/confirm")
+            "/files", "/diff", "/apply", "/changes", "/undo", "/confirm", "/config")
 
 
 def empty_status_facts() -> Dict[str, Any]:
@@ -144,6 +144,50 @@ class AgentTUI:
     command_index: int = 0
     status_facts: Dict[str, Any] = field(default_factory=empty_status_facts)
 
+    config_path: Optional[Path] = None
+    config_provenance: str = "provided configuration"
+    configuration_launcher: Any = None
+    connection_observation: Any = None
+    _first_reply_hint_shown: bool = False
+
+    def manage_configuration(self, *, reader=None, output=None) -> str:
+        if self.busy or (self._worker is not None and self._worker.is_alive()):
+            return "agent: a reply is already running"
+        if not self.trusted_input:
+            return "agent: configuration requires trusted interactive terminal input"
+        if self.config_path is None:
+            return "agent: configuration path is not available; restart with --config FILE"
+        from .cli_setup import run_setup
+        result = run_setup(self.config_path, self.config_provenance,
+                           current_profile=self.state.profile, live=True,
+                           session=self.state.session, reader=reader, output=output)
+        if result.applied_config is not None:
+            from .config import read_config_revision
+            try:
+                admitted = read_config_revision(self.config_path, result.revision)
+            except (ConfigError, ConfigWriteError, OSError, ValueError):
+                return "Configuration changed before activation; loaded settings retained. Reopen /config."
+            if self._session is not None:
+                if self._session.file_work is not None:
+                    self._session.file_work._invalidate()
+                self._session._release_session_writer()
+            self.config = admitted
+            self.profiles = self.config['profiles']
+            self.models = {n: p['model'] for n, p in self.profiles.items()}
+            self.state.profile = result.profile
+            selected = profile_config(self.config, result.profile)
+            self.state.model = selected['model']
+            self.state.model_override = False
+            self.state.reasoning_supported = selected['reasoning_effort_supported']
+            self.state.context_chars = selected['max_context_chars']
+            self._session = None
+            self._session_profile = None
+            self.connection_observation = None
+            self.status_facts = empty_status_facts()
+            return "Saved settings loaded explicitly for future turns. " + self.state.status_line()
+        return ("Configuration saved; loaded conversation settings retained."
+                if result.saved else "Configuration returned; loaded settings retained.")
+
     def on_delta(self, kind: str, text: str) -> None:
         """Receive one display delta without changing trace semantics."""
         with self._lock:
@@ -228,7 +272,7 @@ class AgentTUI:
 
     def open_model_picker(self) -> None:
         self._picker = "model"
-        self._picker_items = self.profile_names()
+        self._picker_items = self.profile_names() + ["Enter model ID..."]
         current = self.state.profile
         self._picker_index = (
             self._picker_items.index(current) if current in self._picker_items else 0)
@@ -256,6 +300,8 @@ class AgentTUI:
         self._picker = None
         self._picker_items = []
         self._picker_index = 0
+        if name == "Enter model ID...":
+            return "manual model entry"
         return self.run_command("/model %s" % name)
 
     def send(self, text: str) -> str:
@@ -276,6 +322,12 @@ class AgentTUI:
             selected = profile_config(self.config, self.state.profile)
         except ConfigError as exc:
             return "agent: %s" % exc
+        selected["model"] = self.state.model
+        if self.config_path is not None and self.trusted_input:
+            from .config import load_api_key, requires_api_key
+            if requires_api_key(selected) and not load_api_key(selected):
+                from .cli_setup import credential_instructions
+                return credential_instructions(selected, self.config_path, self.state.session)
         selected["max_context_chars"] = self.state.context_chars
         selected["reasoning_effort"] = self.state.reasoning
         if (self._session is None or self._session_profile != self.state.profile
@@ -308,6 +360,7 @@ class AgentTUI:
     def _send_once(self, stripped: str, *, record: bool = False) -> str:
         error = self._prepare_session()
         if error:
+            self.last_error = "configuration not ready"
             return error
         try:
             self._ensure_session_writer(self._session)
@@ -316,6 +369,9 @@ class AgentTUI:
             return "agent: %s" % self.last_error
         status = self._session.run([stripped])
         session = self._session
+        if self.config_path is not None:
+            from .cli_setup import request_binding
+            self.connection_observation = (request_binding(self.config, self.state), status)
         self.status_facts = trace_status_facts(
             session.trace_path, session.config)
         reply = session.last_reply()
@@ -328,7 +384,8 @@ class AgentTUI:
             error = session.last_error if isinstance(session.last_error, dict) else {}
             detail = error.get("type") or status
             self.last_error = detail
-            return "agent: run %s: %s" % (status, detail)
+            from .provider import provider_error_guidance
+            return "agent: run %s: %s. %s" % (status, detail, provider_error_guidance(detail))
         if persistence_failed:
             self.last_error = "session persistence failed; this turn is trace-only"
             if reply:
@@ -338,6 +395,10 @@ class AgentTUI:
         if record:
             self.transcript.append(("you", stripped))
             self.transcript.append(("agent", reply))
+        if self.config_path is not None and self.trusted_input and not self._first_reply_hint_shown:
+            from .cli_setup import first_chat_hint
+            self.transcript.append(("agent", first_chat_hint(self.config_path, self.state, self.workspace)))
+            self._first_reply_hint_shown = True
         return reply
 
     def _ensure_session_writer(self, session: Session) -> None:
@@ -455,6 +516,17 @@ class AgentTUI:
         if self.busy or (self._worker is not None and self._worker.is_alive()):
             return "agent: a reply is already running"
         command = line.strip().split()[0] if line.strip() else ""
+        if command == "/config":
+            if line.strip() != "/config":
+                return "agent: usage: /config"
+            if not self.trusted_input:
+                return "agent: configuration requires trusted interactive terminal input"
+            return (self.configuration_launcher() if self.configuration_launcher is not None
+                    else self.manage_configuration())
+        if command == "/status" and self.config_path is not None and self.config is not None:
+            from .cli_setup import runtime_status
+            return runtime_status(self.config_path, self.config_provenance, self.state,
+                                  self.config, self.connection_observation)
         if command in FILE_COMMANDS:
             if not self.trusted_input:
                 return "agent: file authorization requires trusted interactive terminal input"
@@ -480,9 +552,12 @@ class AgentTUI:
             self.open_model_picker()
             return "model picker"
         try:
-            previous = (self.state.profile, self.state.session)
+            previous = (self.state.profile, self.state.model, self.state.session, self.state.reasoning, self.state.context_chars)
             response = apply_command(self.state, line, self.profiles, self.models)
-            if previous != (self.state.profile, self.state.session) and self._session is not None:
+            if previous != (self.state.profile, self.state.model, self.state.session, self.state.reasoning, self.state.context_chars):
+                self.connection_observation = None
+                self.status_facts = empty_status_facts()
+            if previous != (self.state.profile, self.state.model, self.state.session, self.state.reasoning, self.state.context_chars) and self._session is not None:
                 if self._session.file_work is not None:
                     self._session.file_work._invalidate()
                 self._session._release_session_writer()
@@ -611,6 +686,7 @@ COMMAND_HELP = (
     ("/changes", "List this conversation's file changes"),
     ("/undo", "Review and confirm one persisted undo"),
     ("/confirm", "Confirm the exact displayed file action"),
+    ("/config", "Manage saved model configurations"),
 )
 
 
@@ -844,7 +920,7 @@ def compose_screen(tui: AgentTUI, *, input_text: str, width: int,
         cursor=cursor).rows
 
 def run_tui(state, profiles, models, *, config=None, workspace=None,
-            verbose=False):
+            verbose=False, config_path=None, config_provenance="provided configuration"):
     """Open the full-screen agent and return its exit code.
 
     The renderer is deliberately imported here: the controller and all of its
@@ -863,8 +939,13 @@ def run_tui(state, profiles, models, *, config=None, workspace=None,
         profiles=profiles,
         models=models,
         config=config,
+        config_path=config_path,
+        config_provenance=config_provenance,
         verbose=verbose,
         trusted_input=bool(__import__("sys").stdin.isatty() and __import__("sys").stdout.isatty()),
         workspace=Path(workspace) if workspace is not None else Path.cwd(),
     )
+    if config_path is not None:
+        from .cli_setup import ready_hint
+        controller.transcript.append(("agent", controller.run_command("/status") + "\n" + ready_hint(controller.workspace)))
     return run_curses(controller)

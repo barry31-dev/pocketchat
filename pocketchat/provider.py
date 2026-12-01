@@ -45,6 +45,7 @@ CHARS_PER_TOKEN_ESTIMATE = 4
 _BEARER_PATTERN = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._\-]+")
 _KEY_PATTERN = re.compile(
     r'(?i)("?(?:api[-_]?key|authorization)"?\s*[:=]\s*")[^"]*(")')
+_MODEL_NOT_FOUND_CODES = frozenset(("model_not_found", "model_not_found_error"))
 
 
 class ProviderAdapter:
@@ -108,6 +109,55 @@ class ProviderError(Exception):
 
     def as_trace_error(self) -> Dict[str, str]:
         return {"type": self.error_type, "message": self.message}
+
+
+def provider_error_guidance(error_type: str,
+                            status_code: Optional[int] = None) -> str:
+    """Return bounded next actions without reflecting provider text or taking action.
+
+    The optional status refines guidance for generic errors only; it does not
+    change the recorded error type or prove a missing model from HTTP 404.
+    """
+    if error_type in ("http_error", "provider_error"):
+        error_type = {401: "unauthorized", 403: "forbidden", 404: "not_found",
+                      408: "timeout", 429: "rate_limited"}.get(status_code, error_type)
+    if error_type == "http_error":
+        return ("Review the redacted trace for the HTTP status; check the "
+                "endpoint/API path and model ID in /config before retrying explicitly.")
+    if error_type in ("unauthorized", "forbidden"):
+        return ("Check the configured credential environment variable and endpoint "
+                "permissions in /config; relaunch if the environment changed.")
+    if error_type == "model_not_found":
+        return ("Check the model ID and its availability at the current endpoint; "
+                "use /model --id <model-id> for a temporary selection.")
+    if error_type == "not_found":
+        return ("Check the endpoint/API path and model ID in /config; "
+                "HTTP 404 alone does not identify which is wrong.")
+    if error_type == "timeout":
+        return ("Check the endpoint and configured timeout in /config; "
+                "retry explicitly when ready.")
+    if error_type in ("connection_error", "io_error"):
+        return ("Check the network/DNS, endpoint address and whether the service "
+                "is running; retry explicitly when reachable.")
+    if error_type == "rate_limited":
+        return "Wait before retrying and check the provider's rate or quota limits."
+    if error_type in ("malformed_response", "invalid_response"):
+        return ("Check that the endpoint returns an OpenAI-compatible response; "
+                "inspect the redacted trace before retrying.")
+    if error_type in ("incomplete_response", "incomplete_stream"):
+        return ("The response ended early; check the service/network and retry "
+                "explicitly after reviewing the partial result.")
+    return ("Review the redacted trace and the endpoint settings in /config "
+            "before retrying explicitly.")
+
+
+def _is_model_not_found(error: Any) -> bool:
+    """Admit exact codes on the provider error object, never message text."""
+    if not isinstance(error, dict):
+        return False
+    return any(isinstance(error.get(field), str)
+               and error[field] in _MODEL_NOT_FOUND_CODES
+               for field in ("code", "type"))
 
 
 def estimate_tokens(messages: List[Dict[str, Any]]) -> int:
@@ -336,7 +386,8 @@ def complete(messages: List[Dict[str, str]], config: Dict[str, Any],
             if on_delta is not None and "text/event-stream" in (
                     response.headers.get("Content-Type") or ""):
                 return _stream_response(response, config["model"], status_code,
-                                        on_delta=on_delta, transport_check=check)
+                                        on_delta=on_delta, transport_check=check,
+                                        credential=api_key)
             try:
                 if check is None:
                     raw = response.read()
@@ -434,7 +485,7 @@ def _http_error(exc: urllib.error.HTTPError,
         body = exc.read().decode("utf-8", "replace")
     except Exception:
         body = ""
-    detail = _sanitize_body(_clip(body), credential)
+    detail = _clip(_sanitize_body(body, credential))
     message = "provider returned HTTP %d" % status
     if detail:
         message = "%s: %s" % (message, detail)
@@ -448,6 +499,12 @@ def _http_error(exc: urllib.error.HTTPError,
         422: "unprocessable",
         429: "rate_limited",
     }.get(status, "http_error")
+    try:
+        payload = json.loads(body)
+    except (ValueError, RecursionError):
+        payload = None
+    if isinstance(payload, dict) and _is_model_not_found(payload.get("error")):
+        error_type = "model_not_found"
     retryable = status >= 500 or status in (408, 425, 429)
     return ProviderError(error_type, message, status_code=status, retryable=retryable)
 
@@ -460,7 +517,8 @@ def _usage_count(usage: Dict[str, Any], key: str) -> int:
 
 
 def _stream_response(response, model: str, status_code: int,
-                    on_delta=None, transport_check=None) -> Dict[str, Any]:
+                    on_delta=None, transport_check=None,
+                    credential: Optional[str] = None) -> Dict[str, Any]:
     """Read one OpenAI-compatible SSE response into the normal response shape.
 
     A streamed response is still one request and one normalized result. The
@@ -523,9 +581,12 @@ def _stream_response(response, model: str, status_code: int,
             )
         if payload.get("error") is not None:
             detail = payload["error"]
+            error_type = ("model_not_found" if _is_model_not_found(detail)
+                          else "provider_error")
             if isinstance(detail, dict):
                 detail = detail.get("message") or json.dumps(detail, sort_keys=True)
-            raise ProviderError("provider_error", str(detail))
+            raise ProviderError(
+                error_type, _clip(_sanitize_body(str(detail), credential)))
         if isinstance(payload.get("usage"), dict):
             usage_payload = payload["usage"]
             usage_seen = True
@@ -736,12 +797,14 @@ def _parse_response(raw: bytes, status_code: int, config: Dict[str, Any],
 
     if payload.get("error") is not None:
         detail = payload["error"]
+        error_type = ("model_not_found" if _is_model_not_found(detail)
+                      else "provider_error")
         if isinstance(detail, dict):
             detail = detail.get("message") or json.dumps(detail, sort_keys=True)
         raise ProviderError(
-            "provider_error",
-            "provider reported an error: %s" % _sanitize_body(
-                _clip(str(detail)), credential),
+            error_type,
+            "provider reported an error: %s" % _clip(
+                _sanitize_body(str(detail), credential)),
             status_code=status_code,
         )
 

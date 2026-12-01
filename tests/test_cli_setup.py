@@ -1,0 +1,178 @@
+"""CLI O1 terminal setup and shared manager contract."""
+import importlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from tests import _helpers as hp
+
+
+class SetupTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.path = self.root / 'pocketchat.json'
+
+    def flow(self, answers, **kwargs):
+        try:
+            module = importlib.import_module('pocketchat.cli_setup')
+        except ModuleNotFoundError:
+            module = None
+        self.assertIsNotNone(module, 'the shared terminal setup module is missing')
+        stream = io.StringIO(answers)
+        out = io.StringIO()
+        result = module.run_setup(self.path, 'explicit --config',
+                                  reader=stream, output=out, **kwargs)
+        return result, out.getvalue()
+
+    def test_setup_pipe_refuses_with_actionable_message_and_no_artifacts(self):
+        result = hp.run_cli(['setup', '--config', str(self.path)], self.root)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('interactive', result.stderr)
+        self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_cancel_and_eof_leave_no_artifacts(self):
+        for answers in ('/cancel\n', '', '2\nhttp://localhost:1234/v1\n/back\n/cancel\n'):
+            with self.subTest(answers=answers):
+                result, output = self.flow(answers)
+                self.assertTrue(result.cancelled)
+                self.assertEqual(list(self.root.iterdir()), [])
+                self.assertIn('explicit --config', output)
+
+    def test_create_local_profile_without_key_or_network(self):
+        with mock.patch('socket.create_connection', side_effect=AssertionError('network')):
+            result, output = self.flow('2\nhttp://127.0.0.1:1234/api/v1\nnone\nmy-model\nlocal\ny\nn\n')
+        self.assertTrue(result.saved, output)
+        self.assertFalse(result.start_chat)
+        raw = json.loads(self.path.read_text())
+        self.assertEqual(list(raw['profiles']), ['local'])
+        self.assertEqual(raw['default_profile'], 'local')
+        self.assertFalse(raw['profiles']['local']['requires_api_key'])
+        self.assertEqual(raw['profiles']['local']['base_url'], 'http://127.0.0.1:1234/api/v1')
+        self.assertEqual([p.name for p in self.root.iterdir()], ['pocketchat.json'])
+        self.assertIn('not required', output)
+
+    def test_missing_key_saves_name_only_and_explains_restart(self):
+        with mock.patch.dict('os.environ', {}, clear=True):
+            result, output = self.flow('1\nhttps://example.invalid/v1\nMISSING_KEY\nmanual-model\napi\ny\ny\n')
+        self.assertTrue(result.saved, output)
+        self.assertFalse(result.start_chat)
+        self.assertIn('restart', output.lower())
+        self.assertIn('PowerShell', output)
+        self.assertIn('MISSING_KEY', self.path.read_text())
+
+    def test_editor_rejects_sensitive_url_and_reprompts(self):
+        result, output = self.flow('1\nhttps://name:secret@example.invalid/v1?key=secret\nhttps://example.invalid/v1\nnone\nm\np\ny\nn\n')
+        self.assertTrue(result.saved, output)
+        self.assertNotIn('secret', output)
+        self.assertNotIn('secret', self.path.read_text())
+
+    def test_edit_preserves_advanced_other_profiles_and_root(self):
+        raw = {'schema_version': '2', 'name': 'custom', 'system_prompt': 'Keep me',
+               'default_profile': 'a', 'profiles': {
+                   'a': {'base_url': 'https://example.invalid/v1', 'model': 'old',
+                         'requires_api_key': False, 'retry_max_attempts': 3,
+                         'max_turn_tokens': 1000},
+                   'b': {'base_url': 'http://localhost:1234/v1', 'model': 'b',
+                         'requires_api_key': False}}}
+        self.path.write_text(json.dumps(raw))
+        result, output = self.flow('edit\na\n\n\nnew-model\ny\nn\n', current_profile='a', live=True)
+        self.assertTrue(result.saved, output)
+        saved = json.loads(self.path.read_text())
+        raw['profiles']['a']['model'] = 'new-model'
+        self.assertEqual(saved, raw)
+        self.assertIsNone(result.applied_config)
+
+    def test_remove_current_and_default_preserves_history(self):
+        self.path.write_text(json.dumps({'schema_version': '2', 'default_profile': 'a',
+            'profiles': {'a': {'base_url': 'http://localhost/v1', 'model': 'a',
+                               'requires_api_key': False}}}))
+        history = self.root / 'history.jsonl'
+        history.write_text('retained')
+        before = self.path.read_bytes()
+        result, output = self.flow('remove\na\nreturn\n', current_profile='a', live=True)
+        self.assertFalse(result.saved)
+        self.assertIn('cannot remove', output.lower())
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(history.read_text(), 'retained')
+
+    def test_legacy_schema_is_read_only(self):
+        self.path.write_text(json.dumps({'schema_version': '1', 'name': 'old',
+            'provider': {'base_url': 'http://localhost/v1', 'model': 'a',
+                         'requires_api_key': False}}))
+        before = self.path.read_bytes()
+        result, output = self.flow('edit\n')
+        self.assertTrue(result.cancelled)
+        self.assertIn('separate', output)
+        self.assertEqual(self.path.read_bytes(), before)
+
+
+    def test_back_from_review_keeps_draft_and_returns_to_last_field(self):
+        result, output = self.flow('2\nhttp://localhost:1234/v1\nnone\nm\nold-name\n/back\nnew-name\ny\nn\n')
+        self.assertTrue(result.saved, output)
+        self.assertEqual(list(json.loads(self.path.read_text())['profiles']), ['new-name'])
+
+    def test_back_after_save_returns_without_applying(self):
+        result, output = self.flow('2\nhttp://localhost:1234/v1\nnone\nm\np\ny\n/back\n')
+        self.assertTrue(result.saved, output)
+        self.assertFalse(result.cancelled)
+        self.assertFalse(result.start_chat)
+        self.assertTrue(self.path.exists())
+
+
+    def test_legacy_sensitive_endpoint_is_not_echoed_as_edit_default(self):
+        self.path.write_text(json.dumps({'schema_version': '2', 'default_profile': 'a',
+            'profiles': {'a': {'base_url': 'https://u:PRIVATE_ENDPOINT_TOKEN@example.invalid/v1?key=PRIVATE_ENDPOINT_TOKEN',
+                               'model': 'm', 'requires_api_key': False}}}))
+        result, output = self.flow('edit\na\n/cancel\n', current_profile='a', live=True)
+        self.assertTrue(result.cancelled)
+        self.assertNotIn('PRIVATE_ENDPOINT_TOKEN', output)
+
+
+    def test_add_remove_and_default_are_explicit_and_retain_history(self):
+        self.flow('2\nhttp://localhost:1234/v1\nnone\nm\na\ny\nn\n')
+        history = self.root / 'preserved-history.jsonl'
+        history.write_text('history stays')
+        result, output = self.flow('add\n1\nhttps://example.invalid/v1\nnone\nother-model\nb\nn\ny\nn\n', current_profile='a', live=True)
+        self.assertTrue(result.saved, output)
+        raw = json.loads(self.path.read_text())
+        self.assertEqual(raw['default_profile'], 'a')
+        self.assertEqual(set(raw['profiles']), {'a', 'b'})
+        result, output = self.flow('default\nb\ny\nn\n', current_profile='a', live=True)
+        self.assertTrue(result.saved, output)
+        self.assertIsNone(result.applied_config)
+        self.assertEqual(json.loads(self.path.read_text())['default_profile'], 'b')
+        self.flow('default\na\ny\nn\n', current_profile='a', live=True)
+        result, output = self.flow('remove\nb\ny\nn\n', current_profile='a', live=True)
+        self.assertTrue(result.saved, output)
+        self.assertEqual(list(json.loads(self.path.read_text())['profiles']), ['a'])
+        self.assertEqual(history.read_text(), 'history stays')
+
+    def test_present_credential_value_never_enters_output_or_configuration(self):
+        with mock.patch.dict('os.environ', {'ONLY_ENV_NAME': 'PRIVATE_CREDENTIAL_SENTINEL'}):
+            result, output = self.flow('1\nhttps://example.invalid/v1\nONLY_ENV_NAME\nm\np\ny\nn\n')
+        self.assertTrue(result.saved, output)
+        self.assertIn('present', output)
+        self.assertNotIn('PRIVATE_CREDENTIAL_SENTINEL', output + self.path.read_text())
+
+    def test_save_readback_uncertainty_blocks_apply_and_returns_refusal(self):
+        from pocketchat.config import ConfigWriteError
+        with mock.patch('pocketchat.config.write_config_document', side_effect=ConfigWriteError(
+                'save outcome unknown', 'may have changed')):
+            result, output = self.flow('2\nhttp://localhost:1234/v1\nnone\nm\np\ny\n')
+        self.assertTrue(result.cancelled)
+        self.assertIsNone(result.applied_config)
+        self.assertIn('save outcome unknown', output)
+
+    def test_plain_picker_accepts_manual_id_without_saving(self):
+        from pocketchat.cli_setup import choose_model
+        from pocketchat.agent import AgentState
+        from pocketchat.tui import AgentTUI
+        tui = AgentTUI(AgentState('a', 'a', 'main'), {'a': {'model': 'a'}}, {'a': 'a'})
+        choose_model(tui, reader=io.StringIO('2\nmanual\n'), output=io.StringIO())
+        self.assertEqual(tui.state.model, 'manual')
+        self.assertEqual(list(self.root.iterdir()), [])

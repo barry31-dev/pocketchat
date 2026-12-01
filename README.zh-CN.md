@@ -101,10 +101,70 @@ python3 -m pip install .
 pocketchat --help
 ```
 
+## 首次对话（未发布 CLI O1）
+
+无需手改 JSON，即可配置 OpenAI-compatible API 或本地服务／路由。普通 CLI 聊天不需要
+办公工作区或可选 office 包。在交互终端运行 `pocketchat setup [--config FILE]`；
+若要明确使用当前目录的文件：
+
+```bash
+pocketchat setup --config ./pocketchat.json
+```
+
+1. 选择 API 或本地服务／路由，输入带 API 前缀（例如 `/v1`）的 Base URL，再手动输入
+   模型 ID。引导不会发现模型、探测本机服务或测试连接。
+2. 只输入凭据环境变量的**名字**，如 `POCKETCHAT_API_KEY`；服务确实不需要凭据时，
+   显式输入 `none`。不要在引导中输入密钥值。状态显示 `present`、`missing` 或
+   `not required`，都不代表 provider 健康。
+3. 命名 profile，核对保存目标和启动默认项，再确认 Save。第一个 profile 必须是默认项。
+   填写草稿时可用 `/back`、`/cancel`；保存前取消不写入任何内容。
+4. 就绪后选择 Start chat，自己输入并提交第一条问题，例如 `Reply with one short greeting.`。
+   不会自动发送示例。应等待回复完成，出现文本增量并不等于完成。
+
+若所需变量缺失，在 PocketChat 外私下设置变量值，再退出并按打印的命令重启。运行中的
+进程不会继承父 shell 后续修改的环境变量。即使不能开始聊天或选择返回终端，已保存的
+profile 仍然保留。
+
+直接运行 `pocketchat` 或 `pocketchat agent` 时，只有所选配置不存在、**stdin 与 stdout
+都是真实可信 TTY** 且没有 `--quiet`，才询问
+`No configuration found. Run setup now? [Y/n]`。setup 和缺配置启动遇到管道、非交互或
+quiet 用法时 exit 2，不会把脚本输入当成引导答案。已有无效配置明确拒绝，不会用模板
+覆盖。有有效配置的脚本聊天和原有 JSON 命令保持既有契约。setup 沿用 agent 查找顺序：
+显式 `--config`、当前目录 `pocketchat.json`、已有的
+`~/.pocketchat/newnewrouter.json` 后备文件；开始时显示选定目标与来源。
+
+全屏和行式界面均可用 `/config` 重开同一管理器。`list`、`add`、`edit`、`remove`、
+`default`、`use`、`chat`、`return` 区分磁盘配置与当前已加载设置。**保存不等于应用**：
+需另行选择 Use saved settings for future turns 或 `use`；`default` 只改启动默认项。
+编辑保留未改的高级字段、根设置和其他 profile；编辑或删除 profile 都保留会话与 trace。
+`/model PROFILE` 与 `/model --id MODEL_ID` 都只临时生效；`/model` 打开 profile／手动 ID
+选择器。`/status` 区分已保存／已加载设置、实际模型、凭据是否存在与最近实际轮次结果，
+不会执行健康检查。详见[命令手册](docs/cli.zh-CN.md#setup)。
+
+默认对话名为 `main`。在**同一个工作目录**重开：
+
+```bash
+pocketchat --config ./pocketchat.json --session main
+```
+
+历史保存在 `sessions/main.jsonl`，trace 与请求快照分别在 `traces/`、`traces/requests/`。
+`/session NAME` 切换另一段命名会话。配置路径相同并不使历史跨目录共享；第一条完成回复后
+会打印接续命令和数据位置。
+
+schema `"1"` 仍可读取并用于聊天；要使用 schema-2 设置管理，请用 setup 明确选择
+**另一个新文件**。Windows 及缺少所需 no-follow／目录描述符相对原子操作的主机仍可读取
+已有配置并聊天，但安全配置写入器会拒绝不支持的写入。锁拒绝不会自动清理旧锁。若出现
+`save outcome unknown`，先只读检查目标，再决定是否重试或应用；
+恢复细节见[手册](docs/cli.zh-CN.md#配置写入安全与恢复)。
+
+详见 [O1 详细设计](docs/cli-first-use.md) 与
+[实施交接](docs/handovers/2026-12-01-cli-first-use-implementation.md)。本地 fixture 检查和
+剩余缺口记录在那里；真实 provider、人工可用性、其他平台与发布验收需要独立证据。
+
 ### 使用本机 newnewrouter 模型目录
 
-如果 newnewrouter 正在 `127.0.0.1:8137` 运行，可为目录里的每个模型生成一个
-PocketChat profile：
+这是单独可选的显式操作：如果 newnewrouter 正在 `127.0.0.1:8137` 运行，可为目录里的
+每个模型生成一个 PocketChat profile：
 
 ```bash
 python3 scripts/sync_newnewrouter_models.py
@@ -119,7 +179,7 @@ PocketChat 不保存、不打印它们。目录里有稳定别名 `pgt` 时，�
 
 ## 配置
 
-`pocketchat init` 会写入一份模板：
+若要手工配置 JSON，`pocketchat init` 会写入一份模板：
 
 ```bash
 pocketchat init
@@ -159,8 +219,8 @@ pocketchat init
 配置文件只写持有凭据的那个环境变量的名字，从不写凭据本身。**凭据只从环境变量读取，
 并且从不写入 trace、会话文件或 stdout。**
 
-`base_url` 必须指向一个 OpenAI 兼容的端点。环境里没有凭据时，`run` 会拒绝启动，
-而不是去找一个默认值。
+`base_url` 必须指向 OpenAI 兼容端点。profile 要求凭据而变量缺失时，`run` 会拒绝
+启动，不会寻找默认凭据；显式免凭据 profile 使用 `requires_api_key: false`。
 
 `schema_version` 为 `"1"` 的配置仍然可以加载，行为不变：它只写一个 `provider`，
 加载时会变成唯一一个 profile，名字取配置的 `name`（没有则取文件名）。
@@ -185,9 +245,10 @@ pocketchat profile use staging
 pocketchat profile remove staging
 ```
 
-`profile set` 创建或整体替换一个 schema `"2"` profile，且从不接受凭据值。
-`profile use` 修改默认 profile，`profile remove` 拒绝删除当前默认项。每次被拒绝
-的写入都保持文件不变；成功写入会整体校验候选、保留文件权限并原子替换。`--json`
+`profile set` 创建或整体替换一个 schema `"2"` profile，从不接受凭据值；需要保留
+高级字段时，优先使用管理器的 `edit`。`profile use` 修改默认 profile，`profile remove`
+拒绝删除当前默认项。替换前的拒绝保持文件不变；成功写入会整体校验候选、保留文件权限、
+原子替换并回读。替换后若出现 `save outcome unknown`，先只读检查再重试／应用。`--json`
 在参数解析完成后提供稳定的成功与配置/写入错误对象。完整选项见[命令手册](docs/cli.zh-CN.md)。
 
 schema `"2"` profile 还可声明 `retry_max_attempts`、`retry_backoff_ms`、
@@ -237,11 +298,11 @@ pocketchat
 轮次分隔，底部是带上下规则的输入框和单行状态规则，支持历史记录与斜杠命令选择菜单。`Enter` 发送，`Ctrl+J` 换行，`↑/↓` 取历史，`Ctrl+T` 展开/收起思考，
 鼠标滚轮与 `PgUp/PgDn` 翻阅对话历史，`Ctrl+C` 中断正在生成的回复，`Ctrl+D` 退出。输入 `/` 后用 Up/Down 选择命令、Tab 应用；Enter 对半截命令先补全，完整命令才执行。
 标准 Windows Python 等不提供 curses 的平台会回落到同一条行式交互入口，不引入第三方运行时依赖。
-输入不带参数的 `/model` 会打开 profile 选择器。请求运行时会持续显示
+输入不带参数的 `/model` 可选择 profile 或输入临时模型 ID；`/config` 管理保存的设置。请求运行时会持续显示
 `thinking...`、已等待秒数，并实时显示思考内容与正文增量；收到完整回复后写入 session 与
 trace。状态规则随后从 trace 读取已报告 token（`tok`）、按配置价格计算的估算成本（`cost~`）、
 最近 TTFT、物理请求序号（`req`）和压缩事实（`cmp`）。缺 usage、价格或 TTFT 时显示 `?`；
-`req` 不是 retry 次数。管道输入仍走原来的逐行 REPL，供脚本和测试使用。
+`req` 不是 retry 次数。有有效配置时，管道输入仍走原来的逐行 REPL，供脚本和测试使用。
 
 若当前目录有 `pocketchat.json` 就使用它，否则使用
 `~/.pocketchat/newnewrouter.json`；显式 `--config` 优先。`pocketchat run` 等具名子命令
@@ -252,7 +313,9 @@ pocketchat --profile hosted --reasoning high --session notes
 ```
 
 ```text
+/config
 /model hosted
+/model --id example-model
 /session another-conversation
 /reasoning high
 /context 16000
