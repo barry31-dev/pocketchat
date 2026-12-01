@@ -2,6 +2,12 @@
 
 ## Unreleased — first-use onboarding plan
 
+- Narrow O1 to CLI setup and the first usable conversation without manual JSON
+  edits or an office-workspace prerequisite. Plan shared setup/config management,
+  preserved advanced settings, explicit temporary versus startup-default choices,
+  offline status and restart/error recovery. Defer model discovery, a dedicated
+  connection test and browser reuse; preserve the earlier web acceptance IDs.
+  Documentation only; development remains paused.
 - Put first-use setup before document-reading expansion in the roadmap. Plan an
   explicit reachable setup entry, workspace and non-secret profile configuration,
   separate saved/effective/tested states, optional connection checks, a first

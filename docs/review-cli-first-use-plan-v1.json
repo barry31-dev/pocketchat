@@ -1,0 +1,105 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "paths": [
+    "CHANGELOG.md",
+    "docs/chat-office-roadmap.zh-CN.md",
+    "docs/cli-first-use.md",
+    "docs/handovers/2026-12-01-cli-first-use-plan.md",
+    "docs/office-first-use.md",
+    "docs/review-cli-first-use-plan-v1.json"
+  ],
+  "categories": [
+    "docs"
+  ],
+  "tier": "low",
+  "review_depth": "quick",
+  "rounds": 2,
+  "round_decision": "review",
+  "round_scope": "new-diff-only",
+  "candidate_base": "918d6ad448206d532e9fb984bd79d85001ad8f96",
+  "scope": "Documentation-only CLI-first O1 design; preserve the development pause, defer prior web setup, add no runtime changes or implementation.",
+  "review_status": "approved-after-minor-correction",
+  "findings": [
+    {
+      "id": "CLI-PLAN-001",
+      "severity": "minor",
+      "status": "fixed",
+      "fingerprint": "roadmap-first-use-index-stale-web-only",
+      "reason": "Split the first-use coverage index into CLI O1/C01-C12 and explicitly deferred web/O01-O12 entries; original acceptance definitions remain unchanged.",
+      "path": "docs/chat-office-roadmap.zh-CN.md"
+    }
+  ],
+  "reviewed_evidence": [
+    "C: static reading at candidate_base of agent/config/profile/TUI/doctor/provider/session and compatibility boundaries; not runtime acceptance.",
+    "R: reuse of both lines in the versioned reference synthesis, including studied-product/version limits and explicit setup evidence gaps; no fresh research-original or competitor execution.",
+    "D: bounded official-page reading on 2026-12-01 of Codex CLI, Claude Code quickstart/model-config, Gemini CLI authentication, OpenCode providers/models. Only narrow onboarding/model-scope observations adopted. Gemini settings behavior not independently established; a settings-page fetch timed out.",
+    "Project interpretation: CLI setup/config manager and C01-C12 are planned; model listing, a dedicated connection test and web reuse are deferred. Original web O01-O12 and A/OF meanings are retained.",
+    "V: independent full QUICK review and delta-only correction review completed; one minor stale roadmap index corrected and independently closed. Final author checker verified 35 local links/five fragments, scope, hashes, preserved acceptance and privacy. No product/provider/competitor execution or publication evidence is inferred."
+  ],
+  "unverified_scope": "All product tests/build, actual new CLI setup, real provider authentication/quality, human usability, cross-platform success, shell-instruction execution, competitor execution, original research refresh, schedule activation, CI/integration and formal publication: not run.",
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS / CPython 3.9.6 / six documentation paths",
+      "command": "python3 - (inline documentation scope/link/fragment/acceptance/hash/privacy assertions); git diff --check",
+      "result": "Exit 0 after the reviewed index correction. Exact six-path scope; 35 local links, five heading fragments and five content hashes checked. Twelve C01-C12 rows unique; original web O01-O12 and roadmap A/OF acceptance rows unchanged. Semantic index separates CLI O1 from deferred web. Whitespace/privacy assertions passed; runtime, queue, ledger and workflows unchanged."
+    },
+    {
+      "source_type": "official docs (D)",
+      "status": "verified",
+      "scope": "2026-12-01 / six official CLI pages / bounded HTTP text extraction only",
+      "command": "python3 - (urllib.request and HTMLParser; named official Codex, Claude Code, Gemini CLI and OpenCode pages)",
+      "result": "Successful HTTP 200 page reads support only the narrow observations in cli-first-use.md. Initial Codex 308 handling required a redirect-aware second fetch. Gemini settings-page retrieval timed out; its /settings behavior is not claimed independently verified. No competitor execution."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "product tests/build, new setup/CLI journey, real provider calls/quality, human usability, OS shell instructions, other platforms, competitors, research originals, future schedules, CI/integration and formal publication",
+      "result": "Planning only. C01-C12 and deferred web O01-O12 remain planned / not run."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "independent QUICK full review plus delta-only correction review / CPython 3.9.6 / six-path planning candidate",
+      "command": "fresh-context full document and targeted source read; python3 -I -B - (independent full/delta documentation checkers); git diff --check",
+      "result": "Full review found one minor stale coverage-index row and no blocker/major findings; all document scope read. Independent full checker exited 0 for scope/JSON/five hashes/34 original links/five fragments and unique/preserved IDs. Delta review exited 0, confirmed only the two-row semantic correction changed the roadmap, closed CLI-PLAN-001 and approved with no new findings. No product tests, target execution or external-source revalidation."
+    }
+  ],
+  "reviewed_documents": [
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "69fba96875da4cd1f731ec2d65f2207930126ac790f4994b36e85b714f93eb6a"
+    },
+    {
+      "path": "docs/chat-office-roadmap.zh-CN.md",
+      "sha256": "16341f7e02da5e26ccd432c1de794e710fb08bbf678ac289153630bc3e762177"
+    },
+    {
+      "path": "docs/office-first-use.md",
+      "sha256": "a6d280c392b264143faa456889c73c3c3eb76b97b6539a7bade00b351a169269"
+    },
+    {
+      "path": "docs/cli-first-use.md",
+      "sha256": "afb722710c6c8b78072204bed611f1e6e25f43865cb626eb7dbac5793fd1da0e"
+    },
+    {
+      "path": "docs/handovers/2026-12-01-cli-first-use-plan.md",
+      "sha256": "364de28c610b448bef32e661be358a7f76497dced92475417349faeb69f69339"
+    }
+  ],
+  "review_history": [
+    {
+      "reviewer_id": "01a22fa8-c35e-7d52-b094-58ca79a36894",
+      "phase": "full-cli-first-use-planning-review",
+      "status": "approved-with-minor-correction",
+      "coverage": "Read all six candidate documents and applicable process/compatibility/reference synthesis; targeted static source checks. Independent CPython 3.9.6 checker exited 0 for scope, JSON, five content hashes, 34 local links/five fragments and unique/preserved acceptance IDs; git diff --check exited 0. Found one stale semantic index row; no incomplete document scope. External D retrieval and original R sources not independently revalidated; no product tests or target execution."
+    },
+    {
+      "reviewer_id": "01a22fa8-c35e-7d52-b094-58ca79a36894",
+      "phase": "coverage-index-correction-delta-only",
+      "status": "approved-no-new-findings",
+      "coverage": "Only the two corrected coverage-index rows and updated review metadata; targeted reads and independent delta checker exited 0. CLI-PLAN-001 closed; prior roadmap bytes and acceptance definitions unchanged. Final review-status/check-count metadata is author-validated after this result; no substantive document edits follow."
+    }
+  ]
+}
