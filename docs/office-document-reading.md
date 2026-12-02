@@ -67,6 +67,15 @@ platform, including failure/termination, before enabling user files. Unsupported
 platforms keep text chat/source import and explicitly refuse binary parsing.
 The probe measures tiny generated files only and does not provide this isolation.
 
+The [2026-12-02 production-boundary decision](office-document-boundary-decision.md)
+compares the recorded macOS worker and the unchanged closed DOCX/SAX checker.
+Neither currently establishes this contract: the former retains its observed
+memory-limit installation failure, and the latter has an unresolved pre-callback
+namespace-allocation bound. Small synthetic observations and an unexecuted
+conditional projection are recorded separately. No limits or admission behavior
+change; binary extraction remains disabled and P2 is **not done**. Reopening
+requires the decision's named new evidence, not a repeat of unchanged probes.
+
 ## 3. Source identities, locations and unchanged historical evidence
 
 Store a binary-document record separately from existing text-source rows. Do not
