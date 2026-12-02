@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import http.client
 import os
+import re
 import secrets
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -69,6 +70,21 @@ def remove_discovery(server):
     except (OfficeError, OSError):
         pass  # Never unlink a replaced/unknown file.
     server.discovery_bytes = None
+
+
+def render_markdown_report(artifact, version_id):
+    """Bind an exported report body to its immutable version and source map."""
+    identity = encoded(dict(
+        version_id=version_id,
+        sources=[dict(citation=source['citation'], id=source['id'],
+                      name=source['name'], sha256=source['sha256'])
+                 for source in artifact['sources']],
+    ))
+    longest_backtick_run = max((len(run) for run in re.findall(r'`+', identity)), default=0)
+    fence = '`' * max(3, longest_backtick_run + 1)
+    prefix = ('## PocketChat report identity\n\n' + fence + 'json\n' + identity +
+              '\n' + fence + '\n\n---\n\n')
+    return (prefix + artifact['content']).encode('utf-8')
 
 
 def dispatch(app, path, method, body=None):
@@ -174,7 +190,7 @@ def dispatch(app, path, method, body=None):
                 raw = render_docx(artifact['content'], artifact['sources'])
                 mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
             elif parts[5] == 'md':
-                raw = artifact['content'].encode('utf-8')
+                raw = render_markdown_report(artifact, parts[4])
                 mime = 'text/markdown; charset=utf-8'
             else:
                 raise OfficeError('Not found.', 404)

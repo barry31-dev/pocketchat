@@ -64,6 +64,36 @@ class SharedOfficeTests(unittest.TestCase):
         self.assertIn(c['id'].encode(), backup)
         self.assertEqual(len(self.adapter.calls), 2)
 
+    def test_markdown_export_binds_version_and_source_map_across_restart(self):
+        client = self.connect()
+        conversation = client.request('/api/conversations', {'title': 'Source identity'})
+        source = client.request('/api/conversations/%s/sources' % conversation['id'],
+                                {'name': 'notes```report.md', 'text': 'Sales: 12'})
+        body = dict(prompt='Draft', intent='report', source_ids=[source['id']],
+                    revision_id=None, request_id='request-export-identity', consent=True)
+        run = client.request('/api/conversations/%s/runs' % conversation['id'], body)
+        self.app.wait(run['id'], 3)
+        artifact = self.app.store.get(conversation['id'])['artifacts'][0]
+        route = '/api/conversations/%s/artifacts/%s/md' % (conversation['id'], artifact['id'])
+        first = client.request(route)
+
+        for expected in (artifact['id'], source['id'], source['sha256'], 'S1', 'notes```report.md'):
+            with self.subTest(expected=expected):
+                self.assertIn(expected.encode('utf-8'), first)
+        self.assertIn(b'````json', first)
+        self.assertTrue(first.endswith(b'# First [S1]'))
+
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(2)
+        self.app.close()
+        self.app = OfficeWorkspace(self.root, self.config)
+        self.server = create_server(self.app)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        reopened = self.connect()
+        self.assertEqual(reopened.request(route), first)
+
     def test_receipt_recovery_and_conflicting_request_content(self):
         c = self.app.store.create('Same request')
         client = self.connect()

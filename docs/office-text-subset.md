@@ -82,3 +82,38 @@ place.
 
 This contract is a planning and acceptance boundary. It does not claim that the
 slice is implemented, verified, integrated or released.
+
+## First implementation increment: Markdown export identity
+
+Goal: make an exact completed report's Markdown download carry its immutable
+version ID and the conversation-scoped source map already stored with that
+version. The shared office service remains the single byte producer for the
+CLI and browser download paths.
+
+Not doing: changing report persistence, request/provider behavior, report text,
+source admission, DOCX rendering, or the CLI/browser interaction flow. This
+increment does not close the full text-subset outcome.
+
+Done when: a service-boundary test proves the export contains the selected
+version ID plus each selected source's citation label, source ID, name and
+digest; the report body remains intact; and reopening the same workspace yields
+byte-identical Markdown for that exact version. The CLI and browser continue to
+consume the same shared endpoint.
+
+Evidence location: `tests/test_office_service.py`, the implementation review
+record, and the command results recorded with that review.
+
+Budget / stop: one focused implementation checkpoint in the current hourly
+round; stop after the matching office service test, applicable CLI/browser
+checks, documentation guard and diff check, or record the remaining checks as
+not run. Do not expand into the remaining report lifecycle.
+
+Rollback: revert only the Markdown formatter, its test, the paired CLI manual
+updates and this increment's review record; stored reports and workspace data
+are unchanged.
+
+Reference decision: adapt the ChatGPT frozen-input and durable-lineage findings
+and the Claude explicit-selection and file/version-lineage findings as visible
+export metadata. Reject any claim that metadata proves citation correctness or
+provider output quality; those references do not establish either. This adds no
+storage format and preserves the contract's TXT/Markdown/CSV-only source boundary.

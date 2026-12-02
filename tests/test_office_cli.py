@@ -98,10 +98,12 @@ class OfficeCLITests(unittest.TestCase):
         out = self.base / 'report.md'
         code, result = self.cli('export', '--conversation', self.cid, '--version', version, '--format', 'md', '--out', str(out))
         self.assertEqual(code, 0, result)
-        self.assertEqual(out.read_text(), '# Keep this version')
+        exported = out.read_text()
+        self.assertIn('"version_id":"%s"' % version, exported)
+        self.assertTrue(exported.endswith('# Keep this version'))
         code, result = self.cli('export', '--conversation', self.cid, '--version', version, '--format', 'md', '--out', str(out))
         self.assertEqual(code, 2)
-        self.assertEqual(out.read_text(), '# Keep this version')
+        self.assertEqual(out.read_text(), exported)
 
     def test_offline_process_confirmation_and_recovery_disable_legacy_tools(self):
         from http.server import BaseHTTPRequestHandler
@@ -447,8 +449,10 @@ class OfficeCLITests(unittest.TestCase):
         process.stdin.write('/recover\n/export '+first+' md '+str(old_out)+'\n/export '+newest+' md '+str(new_out)+'\n/quit\n');process.stdin.flush()
         process.wait(timeout=8)
         self.assertEqual(process.returncode,0,process.stderr.read())
-        self.assertEqual(old_out.read_text(),'Fixture receipt reply')
-        self.assertEqual(new_out.read_text(),'# Revised report')
+        self.assertIn('"version_id":"%s"' % first, old_out.read_text())
+        self.assertTrue(old_out.read_text().endswith('Fixture receipt reply'))
+        self.assertIn('"version_id":"%s"' % newest, new_out.read_text())
+        self.assertTrue(new_out.read_text().endswith('# Revised report'))
         self.assertEqual(len(app.store.get(self.cid)['artifacts']),2)
         self.assertEqual(len(adapter.calls),2)
 

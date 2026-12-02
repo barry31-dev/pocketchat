@@ -1111,6 +1111,9 @@ readable result, and errors on stderr. Results never include discovery tokens.
 Output is create-only, mode 0600; no overwrite flag exists. Materials remain
 bounded TXT/Markdown/CSV, not PDF/DOCX input. DOCX output needs the existing
 `office` extra. Backup details and exclusions are in [formats.md](formats.md).
+Markdown report downloads include the selected immutable version ID and its
+conversation-scoped source map (citation, source ID, name and SHA-256) before
+the unchanged report body. CLI and browser downloads use the same bytes.
 Native discovery and explicit file import/export/restore require no-follow,
 directory-descriptor I/O (currently macOS/Linux). They fail closed when unavailable;
 there is no insecure Windows fallback. Existing browser/legacy CLI behavior is
