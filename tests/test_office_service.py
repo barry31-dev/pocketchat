@@ -88,10 +88,12 @@ class SharedOfficeTests(unittest.TestCase):
         run_count = self.app.store.db.execute(
             'SELECT count(*) FROM runs WHERE cid=?', (cid,)).fetchone()[0]
         artifact_ids = [row['id'] for row in self.app.store.get(cid)['artifacts']]
-        with self.assertRaisesRegex(OfficeError, 'no longer current'):
+        with self.assertRaisesRegex(OfficeError, 'no longer current') as preview_error:
             client.request('/api/conversations/%s/preview' % cid, stale)
-        with self.assertRaisesRegex(OfficeError, 'no longer current'):
+        self.assertEqual(preview_error.exception.status, 409)
+        with self.assertRaisesRegex(OfficeError, 'no longer current') as run_error:
             client.request('/api/conversations/%s/runs' % cid, stale)
+        self.assertEqual(run_error.exception.status, 409)
 
         self.assertEqual(len(self.adapter.calls), 2)
         self.assertEqual(self.app.store.db.execute(
