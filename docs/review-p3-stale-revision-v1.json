@@ -1,0 +1,75 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "contract": {
+    "goal": "Reject a non-latest completed report as a revision predecessor while preserving historical view and export.",
+    "not_doing": "No report-generation redesign, source-admission change, provider change, data migration, UI redesign, or full P3 closure.",
+    "done_when": "The shared local HTTP preview and run routes return a named 409 before run creation or provider invocation when the predecessor is stale; current revisions and historical reads remain usable.",
+    "exclusive_write_scope": [
+      "pocketchat/office.py",
+      "tests/test_office_service.py",
+      "docs/office-text-subset.md",
+      "docs/review-p3-stale-revision-v1.json"
+    ],
+    "depends_on": "P3 text subset contract at c67a64c84bc111f335ad0d01df34e3745130b307, pending PR integration.",
+    "evidence_location": "The focused shared-service regression and this review record.",
+    "budget_stop": "One focused implementation checkpoint; do not expand to the remaining P3 behavior.",
+    "rollback": "Ordinary revert of the guard, regression and checkpoint record; no workspace data or schema migration."
+  },
+  "references": {
+    "source_type": [
+      "current code/tests/schema (C)",
+      "reverse-engineering finding (R)"
+    ],
+    "verification_status": "verified",
+    "scope": "Versioned synthesis references R-G-CTX/R-G-STORE/R-G-FLOW and R-C-CTX/R-C-RESTORE/R-C-FLOW.",
+    "result": "Both reference lines inform explicit lineage and recorded outcomes; they do not establish PocketChat stale-predecessor behavior, which is verified locally."
+  },
+  "candidate_base": "c67a64c84bc111f335ad0d01df34e3745130b307",
+  "review_status": "implemented_pending_review",
+  "findings": [],
+  "verification": [
+    {
+      "source_type": "current code/tests/schema (C)",
+      "status": "verified",
+      "scope": "OfficeWorkspace._prepare and shared local HTTP preview/run routes.",
+      "result": "Report revisions now require the named predecessor to be the latest artifact in the conversation; historical artifacts remain readable and exportable."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.9.6 on macOS; focused shared-service regression plus office, store and CLI suites.",
+      "result": "The new stale-predecessor test passed; 15 shared-service tests and 109 related office tests passed. git diff --check and review-record JSON parsing passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "Static lint and broader package checks.",
+      "result": "ruff was not installed in this environment; full product suite, build, package smoke, browser journey, provider quality, CI and release checks were not run."
+    }
+  ],
+  "paths": [
+    "pocketchat/office.py",
+    "tests/test_office_service.py",
+    "docs/office-text-subset.md",
+    "docs/review-p3-stale-revision-v1.json"
+  ],
+  "categories": [
+    "code",
+    "tests",
+    "docs"
+  ],
+  "tier": "focused",
+  "review_depth": "pending",
+  "rounds": 0,
+  "round_decision": "implementation_candidate",
+  "round_scope": "Latest-version predecessor check, pre-request refusal and historical read preservation.",
+  "commit_or_candidate_sha": "pending commit",
+  "scope": "One correctness checkpoint inside the bounded P3 text subset.",
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "Approved office roadmap fallback and repository routine-development delegation."
+  },
+  "approval": "scope-delegated",
+  "ready_for_integration": false,
+  "unverified_scope": "Independent code review, exact-head CI, main integration, full P3 outcome, other platforms, real-provider quality, browser manual journey, package build and formal release."
+}

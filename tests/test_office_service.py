@@ -64,6 +64,44 @@ class SharedOfficeTests(unittest.TestCase):
         self.assertIn(c['id'].encode(), backup)
         self.assertEqual(len(self.adapter.calls), 2)
 
+    def test_stale_report_predecessor_is_refused_before_run_or_provider_call(self):
+        client = self.connect()
+        conversation = client.request('/api/conversations', {'title': 'Version lineage'})
+        cid = conversation['id']
+        source_id = client.request(
+            '/api/conversations/%s/sources' % cid,
+            {'name': 'notes.md', 'text': 'Revenue: 12'})['id']
+        first = client.request('/api/conversations/%s/runs' % cid, dict(
+            prompt='Draft report', intent='report', source_ids=[source_id],
+            revision_id=None, request_id='report-first', consent=True))
+        self.app.wait(first['id'], 3)
+        old_id = self.app.store.get(cid)['artifacts'][0]['id']
+        second = client.request('/api/conversations/%s/runs' % cid, dict(
+            prompt='Revise report', intent='report', source_ids=[],
+            revision_id=old_id, request_id='report-second', consent=True))
+        self.app.wait(second['id'], 3)
+        latest_id = self.app.store.get(cid)['artifacts'][0]['id']
+        self.assertNotEqual(old_id, latest_id)
+
+        stale = dict(prompt='Revise the old version', intent='report', source_ids=[],
+                     revision_id=old_id, request_id='report-stale', consent=True)
+        run_count = self.app.store.db.execute(
+            'SELECT count(*) FROM runs WHERE cid=?', (cid,)).fetchone()[0]
+        artifact_ids = [row['id'] for row in self.app.store.get(cid)['artifacts']]
+        with self.assertRaisesRegex(OfficeError, 'no longer current'):
+            client.request('/api/conversations/%s/preview' % cid, stale)
+        with self.assertRaisesRegex(OfficeError, 'no longer current'):
+            client.request('/api/conversations/%s/runs' % cid, stale)
+
+        self.assertEqual(len(self.adapter.calls), 2)
+        self.assertEqual(self.app.store.db.execute(
+            'SELECT count(*) FROM runs WHERE cid=?', (cid,)).fetchone()[0], run_count)
+        self.assertEqual([row['id'] for row in self.app.store.get(cid)['artifacts']], artifact_ids)
+        self.assertEqual(client.request(
+            '/api/conversations/%s/artifacts/%s/view' % (cid, old_id))['id'], old_id)
+        self.assertIn(b'# First', client.request(
+            '/api/conversations/%s/artifacts/%s/md' % (cid, old_id)))
+
     def test_receipt_recovery_and_conflicting_request_content(self):
         c = self.app.store.create('Same request')
         client = self.connect()
