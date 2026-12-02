@@ -34,7 +34,7 @@ def render_docx(content, sources):
             p, text = doc.add_paragraph(style='List Bullet'), bullet[1]
         else:
             p, text = doc.add_paragraph(), line
-        for i, part in enumerate(text.split('**')):
+        for i, part in enumerate(re.split(r'\*\*(.*?)\*\*', text)):
             run = p.add_run(part)
             run.bold = bool(i % 2)
     if sources:

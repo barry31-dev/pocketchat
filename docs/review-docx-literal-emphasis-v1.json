@@ -1,0 +1,126 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "contract": {
+    "goal": "Preserve unmatched literal double-asterisk text when exporting an exact saved report version to DOCX; only complete supported bold spans may consume delimiters.",
+    "not_doing": "No P2 parsing enablement, new P3 document model/block identity/partial revision, table/PDF support, general Markdown engine, schema/dependency/client redesign, real-provider request or release.",
+    "done_when": "Observed red cases for unmatched markers and real CLI exact-version export turn green; valid bold remains bold and old/new saved Markdown/source identities remain untouched; shared browser export renderer remains the same route; independent scoped review and ordinary candidate delivery.",
+    "exclusive_write_scope": [
+      "pocketchat/office_docx.py",
+      "tests/test_office_docx.py",
+      "tests/test_office_cli.py",
+      "docs/office-docx-export.md",
+      "docs/review-docx-literal-emphasis-v1.json",
+      "CHANGELOG.md"
+    ],
+    "evidence_location": "This review record, exact-version process tests and bounded private run receipts.",
+    "budget_stop": "45minutes from15:00+08; no new implementation after15:35, final checkpoint by15:45.",
+    "rollback": "Ordinary revert of renderer/tests/docs; saved artifact content is never rewritten, so original Markdown and source identities remain intact.",
+    "user_entry_and_lifecycle": "Existing report version -> CLI export/browser Word route -> new DOCX. Preserve raw saved content and exact version; optional-extra refusal and output conflicts remain unchanged. No new persisted data; old/history/recovery uses existing immutable artifacts.",
+    "references": "ChatGPT R-G-STORE/R-G-FLOW and Claude R-C-RESTORE/R-C-FLOW via M03/M04: version/history/usable artifact distinction; M08 and D-C-ART do not prove this Markdown rendering. Reuse exact source and exported-DOCX readback as actual evidence.",
+    "implementation_plan": [
+      "Write regression tests showing unmatched markers vanish; run RED before renderer changes.",
+      "Replace unconditional delimiter splitting with bounded complete-span matching, preserving unmatched literal segments; retain valid bold and all existing structure/source manifest behavior.",
+      "Run focused renderer and exact-version process checks; inspect actual DOCX text/run formatting; scoped independent review.",
+      "Commit with published identity, controlled scan/push/PR and exact-head CI; integrate only if time and seven green jobs permit, otherwise preserve candidate checkpoint."
+    ]
+  },
+  "candidate_base": "d979b2a5e86c1cd3a840f55715b7a6f8a18360ef",
+  "paths": [
+    "pocketchat/office_docx.py",
+    "tests/test_office_docx.py",
+    "tests/test_office_cli.py",
+    "docs/office-docx-export.md",
+    "docs/review-docx-literal-emphasis-v1.json",
+    "CHANGELOG.md"
+  ],
+  "changed_paths": [
+    "pocketchat/office_docx.py",
+    "tests/test_office_docx.py",
+    "tests/test_office_cli.py",
+    "docs/office-docx-export.md",
+    "docs/review-docx-literal-emphasis-v1.json",
+    "CHANGELOG.md"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 1,
+  "round_decision": "review",
+  "review_status": "approved",
+  "findings": [],
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS27 arm64; Python3.9.6; python-docx1.2.0; lxml6.2.1; isolated environment with declared optional extra",
+      "command": "python -m unittest tests.test_office_docx.DocxTests.test_unmatched_bold_markers_remain_literal_in_each_paragraph tests.test_office_docx.DocxTests.test_complete_bold_spans_leave_unmatched_tail_unformatted tests.test_office_cli.OfficeCLITests.test_docx_export_preserves_literal_markers_in_exact_saved_versions -v",
+      "exit_code": 1,
+      "result": "RED observed before implementation:3 tests,8 assertion failures showing lost markers,0 skips; failures were not dependency/import errors."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Same runtime; changed renderer and all existing office CLI module tests",
+      "command": "python -m unittest tests.test_office_docx tests.test_office_cli -v",
+      "exit_code": 0,
+      "result": "35 tests passed,0 skips in28.404s; actual DOCX bytes/text/run formatting, old/new exact-version CLI exports, original saved Markdown/source identities and overwrite refusal."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Ruff0.17.6; three changed Python files",
+      "command": "python -m ruff check --select E9,F pocketchat/office_docx.py tests/test_office_docx.py tests/test_office_cli.py",
+      "exit_code": 0,
+      "result": "All checks passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Two applicable public-document guards and whitespace",
+      "command": "python -m unittest tests.test_release_process_docs.ReleaseProcessDocsTests.test_public_docs_do_not_link_to_internal_paths tests.test_release_process_docs.ReleaseProcessDocsTests.test_no_current_running_policy_regression_in_new_docs -v; git diff --check",
+      "exit_code": 0,
+      "result": "2 guards passed; diff check clean."
+    },
+    {
+      "source_type": "current code/tests/schema (C)",
+      "status": "verified",
+      "scope": "Unchanged shared artifact DOCX route; existing browser export fixture",
+      "result": "Both browser and CLI retain the selected-version service route to render_docx; existing reverseExportAcceptance covers both report versions. Source inspection only, not a fresh browser run."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Independent reviewer; same Python3.9.6/python-docx1.2.0; four bounded in-memory DOCX cases",
+      "result": "Formatted headings/bullets, adjacent Unicode bold spans/XML escaping and literal triple asterisks passed visible-text/run/w:b XML checks. No suite/browser/Word/provider/cross-platform rerun."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "Unchanged surrounding product entry points",
+      "result": "No repeated full local suite/build, browser UI, manual Word rendering, real-provider or fresh backup/restore run; no binary extraction enablement, P2 completion or formal publication."
+    }
+  ],
+  "commit_or_candidate_sha": "self",
+  "scope": "Preserve unmatched literal double-asterisk text when exporting an exact saved report version to DOCX; only complete supported bold spans may consume delimiters.",
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "Maintainer standing routine-development authorization and current roadmap section4.2 existing revision/export maintenance."
+  },
+  "unverified_scope": "Fresh browser UI, manual Word rendering, real-provider, backup/restore and cross-platform user acceptance; formal publication; binary reading remains disabled.",
+  "approval": "approved-maintenance",
+  "ready_for_integration": true,
+  "round_scope": "Independent full six-path implementation/test/contract/doc review against the fixed base; final author evidence/approval metadata only thereafter.",
+  "review_history": [
+    {
+      "reviewer_id": "01a23594-94b1-7ce1-9b81-683cab63b16b",
+      "phase": "source-tests-evidence-documentation",
+      "status": "approved-no-blocking-findings",
+      "coverage": "Full six-path scope, shared artifact route, source/version immutability and exclusive output protection; observed RED and completed GREEN author receipts.",
+      "qualification": "Reviewer did not rerun35-test suite; independently executed four in-memory DOCX cases covering headings, bullets, adjacent Unicode spans/XML escaping, triple asterisks and actual w:b XML; diff check passed. Final verification/approval metadata completed by author.",
+      "security_and_rollback": "No parser/admission/schema/dependency/tool/provider expansion. Existing optional-extra refusal and exclusive output semantics preserved. Ordinary revert; no persisted data rewritten."
+    }
+  ]
+}

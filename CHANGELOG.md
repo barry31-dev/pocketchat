@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — DOCX literal text preservation
+
+- Preserve unmatched double-asterisk markers in exported report paragraphs,
+  headings and list items. Complete paired bold spans keep their formatting.
+- Add exact-version CLI export regressions for original and revised reports,
+  unchanged Markdown/source history and refusal to overwrite an existing file;
+  see the [bounded export contract](docs/office-docx-export.md).
+
 ## Unreleased — CLI setup navigation
 
 - Preserve credential-variable names when Keep is selected, including names
