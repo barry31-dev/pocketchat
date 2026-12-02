@@ -148,6 +148,13 @@ class OfficeWorkspace:
             if body['intent'] != 'report':
                 raise OfficeError('Only a report can revise an earlier report.')
             previous = self.store.artifact(cid, body['revision_id'])
+            latest = self.store.db.execute(
+                'SELECT id FROM artifacts WHERE cid=? ORDER BY rowid DESC LIMIT 1',
+                (cid,)).fetchone()
+            if latest is None or latest['id'] != previous['id']:
+                raise OfficeError(
+                    'This report version is no longer current. Choose the latest version to revise.',
+                    409, request_not_accepted=True)
             if not ids:
                 ids = [s['id'] for s in previous['sources']]
         # Report dependencies include already disclosed material and predecessor

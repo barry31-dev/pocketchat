@@ -1,0 +1,145 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "contract": {
+    "goal": "Reject a non-latest completed report as a revision predecessor while preserving historical view and export.",
+    "not_doing": "No report-generation redesign, source-admission change, provider change, data migration, UI redesign, or full P3 closure.",
+    "done_when": "The shared local HTTP preview, run and confirmed-send routes return a named 409 before run creation or provider invocation when the predecessor is stale. Confirmed refusals are definitive so clients clear pending state and preserve the draft; current revisions and historical reads remain usable.",
+    "exclusive_write_scope": [
+      "docs/chat-office-roadmap.zh-CN.md",
+      "docs/office-document-boundary-decision.md",
+      "docs/office-text-subset.md",
+      "docs/review-p3-stale-revision-v1.json",
+      "docs/review-p3-text-subset-contract-v1.json",
+      "pocketchat/office.py",
+      "tests/test_office_cli.py",
+      "tests/test_office_service.py"
+    ],
+    "depends_on": "Includes the bounded text subset contract at c67a64c84bc111f335ad0d01df34e3745130b307; the combined diff is reviewed against the recorded main baseline.",
+    "evidence_location": "The focused shared-service regression and this review record.",
+    "budget_stop": "One focused implementation checkpoint; do not expand to the remaining P3 behavior.",
+    "rollback": "Ordinary revert of the guard, regression and checkpoint record; no workspace data or schema migration."
+  },
+  "references": {
+    "source_type": [
+      "current code/tests/schema (C)",
+      "reverse-engineering finding (R)"
+    ],
+    "verification_status": "verified",
+    "scope": "Versioned synthesis references R-G-CTX/R-G-STORE/R-G-FLOW and R-C-CTX/R-C-RESTORE/R-C-FLOW.",
+    "result": "Both reference lines inform explicit lineage and recorded outcomes; they do not establish PocketChat stale-predecessor behavior, which is verified locally."
+  },
+  "candidate_base": "d979b2a5e86c1cd3a840f55715b7a6f8a18360ef",
+  "review_status": "reviewed-source-candidate-pending-combined-pr-ci",
+  "findings": [
+    {
+      "id": "STALE-HTTP-STATUS",
+      "severity": "minor",
+      "status": "fixed",
+      "fingerprint": "stale-preview-run-status-not-asserted",
+      "reason": "Original regression now asserts HTTP 409 for preview and run refusal."
+    },
+    {
+      "id": "STALE-CONFIRMATION-PENDING",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "stale-confirmed-revision-retains-pending",
+      "reason": "Mark the pre-admission stale refusal request_not_accepted=True. The HTTP confirmation and real CLI regressions failed before the fix and pass after it; exact draft and run/artifact/provider counts are preserved."
+    },
+    {
+      "id": "P3-REVIEW-METADATA",
+      "severity": "minor",
+      "status": "fixed",
+      "fingerprint": "p3-review-tier-status-binding-mismatch",
+      "reason": "Normalize tier/depth, finding vocabulary and fingerprints, full combined path coverage, candidate binding and evidence separation."
+    }
+  ],
+  "verification": [
+    {
+      "source_type": "current code/tests/schema (C)",
+      "status": "verified",
+      "scope": "OfficeWorkspace._prepare and shared local HTTP preview/run routes.",
+      "result": "Report revisions now require the named predecessor to be the latest artifact in the conversation; historical artifacts remain readable and exportable."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.9.6 on macOS; focused shared-service regression plus office, store and CLI suites.",
+      "result": "The new stale-predecessor test passed; 15 shared-service tests and 109 related office tests passed. git diff --check and review-record JSON parsing passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "Static lint and broader package checks.",
+      "result": "ruff was not installed in this environment; full product suite, build, package smoke, browser journey, provider quality, CI and release checks were not run."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS, CPython 3.9.6; current source delta; synthetic adapter only",
+      "command": "python3 -m unittest tests.test_office_service.SharedOfficeTests.test_stale_confirmed_revision_is_definitively_not_accepted tests.test_office_cli.OfficeCLITests.test_interactive_stale_revision_confirmation_preserves_draft_without_pending -v",
+      "result": "Before the source edit: 2 executed, 2 expected failures, exit 1. HTTP request_not_accepted was false; real CLI pending state remained. Raw output is retained in the local task evidence record."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS, CPython 3.9.6; service and real CLI subprocess tests; synthetic adapter only",
+      "command": "python3 -m unittest tests.test_office_service tests.test_office_cli -v",
+      "result": "After the minimal source fix: 47 passed in 39.259 seconds, exit 0. Complete output and interpreter are retained in the local task evidence record."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS, Node v22.23.4; real app handlers in VM",
+      "command": "OFFICE_RACE_ONLY=1 node tests/office_p1_browser.cjs",
+      "result": "23 passed, 0 failed, exit 0. Includes definitive refusal clearing pending and preserving the draft. This is not browser UI execution or a real provider run."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS CPython 3.9.6; isolated development environment with repository-pinned ruff 0.17.3",
+      "command": "python -m ruff check --select E9,F pocketchat tests",
+      "result": "All checks passed, exit 0. Complete installation/lint command output retained in local task evidence. This is the configured CI lint selection."
+    }
+  ],
+  "paths": [
+    "docs/chat-office-roadmap.zh-CN.md",
+    "docs/office-document-boundary-decision.md",
+    "docs/office-text-subset.md",
+    "docs/review-p3-stale-revision-v1.json",
+    "docs/review-p3-text-subset-contract-v1.json",
+    "pocketchat/office.py",
+    "tests/test_office_cli.py",
+    "tests/test_office_service.py"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 2,
+  "round_decision": "review",
+  "round_scope": "full",
+  "commit_or_candidate_sha": "self",
+  "scope": "One correctness checkpoint inside the bounded P3 text subset.",
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "Approved office roadmap fallback and repository routine-development delegation."
+  },
+  "approval": "scope-delegated",
+  "ready_for_integration": false,
+  "unverified_scope": "Its reviewed source candidate fe6c9f40a2d442a5241f6d5a0c9580a12760dc9c had no returned PR check rollup. The guard is included in the combined PR #87 candidate; fresh review and exact combined-head CI remain pending. Full P3 acceptance, browser UI confirmation race, real-provider quality, package and formal release remain unverified.",
+  "changed_paths": [
+    "docs/chat-office-roadmap.zh-CN.md",
+    "docs/office-document-boundary-decision.md",
+    "docs/office-text-subset.md",
+    "docs/review-p3-stale-revision-v1.json",
+    "docs/review-p3-text-subset-contract-v1.json",
+    "pocketchat/office.py",
+    "tests/test_office_cli.py",
+    "tests/test_office_service.py"
+  ],
+  "reviewed_candidate_sha": "dde3d9bd383b38d0fd7a5cb3ea81cd49a0ddbb0e",
+  "reviewer": "Source guard and its two-round red/green correction review are recorded for fe6c9f40a2d442a5241f6d5a0c9580a12760dc9c. A fresh-context reviewer also reviewed the eleven-path export candidate; combined merge-resolution review is pending.",
+  "security_and_rollback_review": "No provider, ownership, source-admission, persistence or credential boundary changes. Existing HTTP error serialization carries the definitive refusal bit. Receipt lookup still precedes validation, preserving recovery of accepted requests. Revert the guard, tests and records to roll back without data migration. Unknown historical receipts remain unknown; no automatic replay or destructive pending-state clearing is introduced."
+}

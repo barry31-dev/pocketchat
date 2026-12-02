@@ -117,3 +117,33 @@ and the Claude explicit-selection and file/version-lineage findings as visible
 export metadata. Reject any claim that metadata proves citation correctness or
 provider output quality; those references do not establish either. This adds no
 storage format and preserves the contract's TXT/Markdown/CSV-only source boundary.
+
+## Implementation checkpoint: reject stale report predecessors
+
+Goal: require a report revision to name the latest completed version, so an older
+version cannot silently become the parent of a new result after a newer version
+exists. Historical versions remain viewable and exportable.
+
+Not doing: changing report generation, source admission, provider behavior,
+version storage, existing file formats, the browser/CLI layout, or the full P3
+acceptance set.
+
+Exclusive write scope: pocketchat/office.py, tests/test_office_service.py, this
+contract section, and docs/review-p3-stale-revision-v1.json.
+
+Done when the shared local HTTP preview and run routes both return a named 409
+refusal for a stale predecessor before creating a run or calling the provider;
+the latest predecessor still works, the old version remains viewable/exportable,
+and the regression test proves the version list and provider-call count stay
+unchanged after refusal. CLI and browser use these shared routes.
+
+References: ChatGPT R-G-CTX/R-G-STORE/R-G-FLOW and Claude R-C-CTX/R-C-RESTORE/
+R-C-FLOW inform explicit lineage and recorded outcomes. These references do not
+prove PocketChat's stale-version rule; the local regression is the evidence.
+
+Budget and stop: one focused implementation checkpoint, one code/test review,
+and the relevant office-service test. Do not broaden into other P3 requirements
+in this checkpoint. Rollback: revert the guard, test and this checkpoint record;
+no workspace migration or user-data rewrite is involved.
+
+Evidence: docs/review-p3-stale-revision-v1.json and the exact local test output.
