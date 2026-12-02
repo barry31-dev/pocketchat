@@ -427,6 +427,40 @@ class OfficeCLITests(unittest.TestCase):
 
 
     @unittest.skipUnless(SECURE_IO, 'requires private descriptor I/O')
+    def test_interactive_stale_revision_confirmation_preserves_draft_without_pending(self):
+        from tests.test_session import text_response
+        app, adapter = self.remote_fixture()
+        adapter.responses.append(text_response('# New current report'))
+        body = dict(prompt='Draft', intent='report', source_ids=[], revision_id=None,
+                    request_id='cli-stale-first', consent=True)
+        first = app.submit(self.cid, body)
+        app.wait(first['id'], 3)
+        old_id = app.store.get(self.cid)['artifacts'][0]['id']
+        process, until = self.live_interactive()
+        until('Office interactive')
+        process.stdin.write('/open ' + self.cid + '\n/revise ' + old_id +
+                            '\nKeep my revision draft\n/send\n')
+        process.stdin.flush()
+        _, line = until('Confirmation: ')
+        draft = app.store.cli_state()['drafts'][self.cid]
+        second = app.submit(self.cid, dict(
+            body, revision_id=old_id, request_id='cli-stale-second'))
+        app.wait(second['id'], 3)
+        artifacts = app.store.get(self.cid)['artifacts']
+        runs = app.store.db.execute('SELECT count(*) FROM runs').fetchone()[0]
+        process.stdin.write(line.split(': ', 1)[1] + '\n/quit\n')
+        process.stdin.flush()
+        process.wait(timeout=8)
+        self.assertEqual(process.returncode, 0, process.stderr.read())
+        state = app.store.cli_state()
+        self.assertIsNone(state['pending'])
+        self.assertEqual(state['drafts'][self.cid], draft)
+        self.assertEqual(len(adapter.calls), 2)
+        self.assertEqual(app.store.get(self.cid)['artifacts'], artifacts)
+        self.assertEqual(app.store.db.execute(
+            'SELECT count(*) FROM runs').fetchone()[0], runs)
+
+    @unittest.skipUnless(SECURE_IO, 'requires private descriptor I/O')
     def test_interactive_report_revision_and_exact_markdown_export(self):
         from tests.test_session import text_response
         app,adapter=self.remote_fixture()

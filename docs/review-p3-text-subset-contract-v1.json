@@ -22,7 +22,7 @@
     "result": "The two reference lines justify frozen inputs, durable receipts, explicit completion layers and version lineage. They do not prove provider quality, arbitrary document parsing, citation correctness or rendered output; those remain PocketChat acceptance work."
   },
   "candidate_base": "d979b2a5e86c1cd3a840f55715b7a6f8a18360ef",
-  "review_status": "approved",
+  "review_status": "reviewed_contract_only",
   "findings": [],
   "verification": [
     {
@@ -59,11 +59,11 @@
   "categories": [
     "docs"
   ],
-  "tier": "medium",
+  "tier": "low",
   "review_depth": "quick",
   "rounds": 1,
   "round_decision": "review",
-  "round_scope": "Full contract, roadmap order, fallback rationale, reference limits, privacy boundary and link coverage.",
+  "round_scope": "full",
   "commit_or_candidate_sha": "self",
   "scope": "Documentation-only next-slice contract; no runtime or scheduling change.",
   "authority": {
@@ -72,5 +72,7 @@
   },
   "approval": "approved-contract-only",
   "ready_for_integration": true,
-  "unverified_scope": "Text subset implementation, focused tests, browser/CLI acceptance, provider quality, other platforms, rendering, CI, main integration and formal release."
+  "unverified_scope": "Text subset implementation, focused tests, browser/CLI acceptance, provider quality, other platforms, rendering, CI, main integration and formal release.",
+  "reviewed_candidate_sha": "c67a64c84bc111f335ad0d01df34e3745130b307",
+  "reviewer": "Fresh-context delegated reviewer: full four-path contract plus bounded integration metadata delta; no substantive contract blocker."
 }

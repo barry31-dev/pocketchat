@@ -104,6 +104,31 @@ class SharedOfficeTests(unittest.TestCase):
         self.assertIn(b'# First', client.request(
             '/api/conversations/%s/artifacts/%s/md' % (cid, old_id)))
 
+    def test_stale_confirmed_revision_is_definitively_not_accepted(self):
+        client = self.connect()
+        cid = self.app.store.create('Confirmation race')['id']
+        first = self.app.submit(cid, dict(
+            prompt='Draft', intent='report', source_ids=[], revision_id=None,
+            request_id='confirmed-first', consent=True))
+        self.app.wait(first['id'], 3)
+        old_id = self.app.store.get(cid)['artifacts'][0]['id']
+        body = dict(prompt='Keep this draft', intent='report', source_ids=[],
+                    revision_id=old_id, request_id='confirmed-stale', consent=True)
+        prefix = '/api/conversations/' + cid
+        proof = client.request(prefix + '/preview', body)['confirmation']
+        second = self.app.submit(cid, dict(body, request_id='confirmed-second'))
+        self.app.wait(second['id'], 3)
+        artifacts = self.app.store.get(cid)['artifacts']
+        runs = self.app.store.db.execute('SELECT count(*) FROM runs').fetchone()[0]
+        with self.assertRaisesRegex(OfficeError, 'no longer current') as error:
+            client.request(prefix + '/confirmed', dict(message=body, confirmation=proof))
+        self.assertEqual(error.exception.status, 409)
+        self.assertTrue(error.exception.request_not_accepted)
+        self.assertEqual(len(self.adapter.calls), 2)
+        self.assertEqual(self.app.store.get(cid)['artifacts'], artifacts)
+        self.assertEqual(self.app.store.db.execute(
+            'SELECT count(*) FROM runs').fetchone()[0], runs)
+
     def test_receipt_recovery_and_conflicting_request_content(self):
         c = self.app.store.create('Same request')
         client = self.connect()
