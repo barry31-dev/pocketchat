@@ -1,0 +1,99 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "contract": {
+    "goal": "Decide whether the current closed DOCX/SAX reader can satisfy the P2 production resource boundary unchanged, using a discriminating fixed namespace-expansion input, and compare only the existing macOS sandbox-exec/RLIMIT worker candidate.",
+    "not_doing": "No production parser/extraction enablement, new dependency, platform sandbox framework, DOCX/PDF user feature, source/backup schema, provider request, user document access, repeated native memory probe, queue or automation change.",
+    "done_when": "Record exact source/runtime bounds and a bounded synthetic namespace-expansion observation; adopt or reject each current candidate with remaining proof obligations; preserve all existing production admission and extraction refusal behavior; independent scoped review and ordinary delivery of decision only.",
+    "exclusive_write_scope": [
+      "docs/office-document-boundary-decision.md",
+      "docs/office-document-reading.md",
+      "docs/review-document-boundary-decision-v1.json"
+    ],
+    "evidence_location": "Decision document, this review record, and private matching synthetic run receipts; no private paths or host identity in public artifacts.",
+    "budget_stop": "One 45-minute execution window; decision and review only, stop new implementation after35 minutes. The roadmap120-minute decision ceiling does not renew this window.",
+    "rollback": "Ordinary docs-only revert. No runtime, accepted data, platform limits or parsing capability changes.",
+    "user_entry_and_lifecycle": "Decision only; current documents-check metadata remains unchanged and extraction stays disabled. Real user upload/selection/acceptance, failure/cancellation, restart, version/backup and both clients remain required by A07-A09 and are not implemented here."
+  },
+  "references": {
+    "source_type": "current code/tests/schema (C)",
+    "verification_status": "verified",
+    "scope": "Versioned ChatGPT/Claude synthesis M05/M07/M08 and roadmap4.2",
+    "result": "Adopt explicit host admission and capability/refusal separation from ChatGPT R-G-CTX/R-G-RUN and Claude R-C-CTX/R-CD-ID/R-C-FLOW. Both reference lines lack arbitrary DOCX resource-isolation evidence; M08 remains a named gap. No new reverse engineering or Notes access."
+  },
+  "candidate_base": "b82a7ce75e33f080c5db02c03de7a05a006d8076",
+  "review_status": "approved",
+  "findings": [],
+  "verification": [
+    {
+      "source_type": "current code/tests/schema (C)",
+      "status": "verified",
+      "scope": "baseline b82a7ce75e33f080c5db02c03de7a05a006d8076; installed Python3.9.6 SAX adapter",
+      "result": "Application limits run after expanded native names and SAX split URI copies exist; namespace URI length is not bounded."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Darwin27.0.0 arm64; Python3.9.6; Expat2.2.8; three separate fixed synthetic processes",
+      "command": "Bounded namespace observation per office-document-boundary-decision.md section2; U=1024,65536,262144",
+      "exit_code": 0,
+      "result": "All package_checked/text_extracted=false; each128 distinct live strings and2 distinct live input bytes. Counted live-object sums142838/8529398/34088438 bytes. No near-ceiling stress run."
+    },
+    {
+      "source_type": "project interpretation",
+      "status": "unverified",
+      "scope": "Unexecuted2MiB member; conditional same native event/representation",
+      "result": "L(Umax)=272536128 bytes; analytic live-object projection, not measured RSS or native event acceptance."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Documentation only; Python3.9.6; author executed, reviewer read evidence without rerun",
+      "command": "python3 -m unittest tests.test_release_process_docs.ReleaseProcessDocsTests.test_public_docs_do_not_link_to_internal_paths tests.test_release_process_docs.ReleaseProcessDocsTests.test_no_current_running_policy_regression_in_new_docs -v",
+      "exit_code": 0,
+      "result": "2 applicable documentation guards passed. Scoped JSON/relative-link/arithmetic checks and diff checks passed. Full product suite/build not run."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "Unchanged runtime; documentation-only decision",
+      "result": "No full product tests/build, new native isolation probe, real-provider or human acceptance. P2 not done; extraction remains disabled."
+    }
+  ],
+  "paths": [
+    "docs/office-document-boundary-decision.md",
+    "docs/office-document-reading.md",
+    "docs/review-document-boundary-decision-v1.json"
+  ],
+  "changed_paths": [
+    "docs/office-document-boundary-decision.md",
+    "docs/office-document-reading.md",
+    "docs/review-document-boundary-decision-v1.json"
+  ],
+  "categories": [
+    "docs"
+  ],
+  "tier": "high",
+  "review_depth": "deep",
+  "rounds": 1,
+  "round_decision": "review",
+  "round_scope": "Full three-document source/evidence/security/rollback review; author final evidence metadata only thereafter.",
+  "commit_or_candidate_sha": "self",
+  "scope": "Decide whether the current closed DOCX/SAX reader can satisfy the P2 production resource boundary unchanged, using a discriminating fixed namespace-expansion input, and compare only the existing macOS sandbox-exec/RLIMIT worker candidate.",
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "Maintainer standing routine-development authorization and current roadmap section4.2 two-candidate decision."
+  },
+  "approval": "approved-decision-only",
+  "ready_for_integration": true,
+  "unverified_scope": "Production isolation/equivalent memory proof, near-ceiling native event behavior, all other runtimes, full DOCX/PDF user loop, formal tag/Release/package publication.",
+  "review_history": [
+    {
+      "reviewer_id": "01a2355c-5206-7003-bc9a-864b9258e891",
+      "phase": "source-and-full-decision",
+      "status": "approved-no-blocking-findings",
+      "coverage": "Full decision/reading/review contract; targeted source and installed SAX; three exact synthetic receipts; reference synthesis and roadmap.",
+      "qualification": "Reviewer read source/evidence and did not independently rerun author processes. Exit codes are from original author tool results, not the probe JSON.",
+      "security_and_rollback": "No runtime/limits/parser readiness changed; no production memory claim from measured RSS or conditional projection; ordinary docs-only revert."
+    }
+  ]
+}
