@@ -82,4 +82,3 @@ place.
 
 This contract is a planning and acceptance boundary. It does not claim that the
 slice is implemented, verified, integrated or released.
-
