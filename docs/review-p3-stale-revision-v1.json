@@ -25,8 +25,16 @@
     "result": "Both reference lines inform explicit lineage and recorded outcomes; they do not establish PocketChat stale-predecessor behavior, which is verified locally."
   },
   "candidate_base": "c67a64c84bc111f335ad0d01df34e3745130b307",
-  "review_status": "implemented_pending_review",
-  "findings": [],
+  "review_status": "reviewed_pending_ci",
+  "findings": [
+    {
+      "severity": "P2",
+      "status": "resolved",
+      "scope": "tests/test_office_service.py stale preview/run assertions",
+      "finding": "The regression initially matched only the refusal text and did not lock the required HTTP conflict status.",
+      "resolution": "Both refusal assertions now check OfficeError.status == 409."
+    }
+  ],
   "verification": [
     {
       "source_type": "current code/tests/schema (C)",
@@ -59,11 +67,11 @@
     "docs"
   ],
   "tier": "focused",
-  "review_depth": "pending",
-  "rounds": 0,
-  "round_decision": "implementation_candidate",
+  "review_depth": "focused-independent",
+  "rounds": 1,
+  "round_decision": "reviewed_candidate_pending_exact_sha_ci",
   "round_scope": "Latest-version predecessor check, pre-request refusal and historical read preservation.",
-  "commit_or_candidate_sha": "pending commit",
+  "commit_or_candidate_sha": "37e322b8f24a988915cbdd7b2bc0c635034ad3ad",
   "scope": "One correctness checkpoint inside the bounded P3 text subset.",
   "authority": {
     "kind": "agent-delegated",
@@ -71,5 +79,5 @@
   },
   "approval": "scope-delegated",
   "ready_for_integration": false,
-  "unverified_scope": "Independent code review, exact-head CI, main integration, full P3 outcome, other platforms, real-provider quality, browser manual journey, package build and formal release."
+  "unverified_scope": "Exact-head CI, main integration, full P3 outcome, other platforms outside the CI matrix, real-provider quality, browser manual journey, package build and formal release."
 }
