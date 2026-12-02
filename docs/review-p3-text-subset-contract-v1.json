@@ -1,0 +1,77 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "contract": {
+    "goal": "Freeze the next bounded P3 text authoring subset after the DOCX production-boundary decision: text-source selection, sourced report creation, exact-version revision and Markdown export through the existing CLI/browser route.",
+    "not_doing": "No PDF/DOCX input, OCR, XLSX, arbitrary file access, cloud extraction, new provider behavior, background work, new storage format, full P3 A10-A12, or P2 parser enablement.",
+    "done_when": "The contract records the user result, exclusions, source/version lineage, failure and recovery behavior, two-line reference limits, bounded implementation scope and discriminating matching checks before runtime changes.",
+    "exclusive_write_scope": [
+      "docs/office-text-subset.md",
+      "docs/office-document-boundary-decision.md",
+      "docs/chat-office-roadmap.zh-CN.md",
+      "docs/review-p3-text-subset-contract-v1.json"
+    ],
+    "evidence_location": "This contract, the linked boundary decision, the roadmap link and the later implementation review record.",
+    "budget_stop": "One documentation checkpoint; do not enable a parser or begin a broader P3 implementation in this contract change.",
+    "rollback": "Ordinary documentation revert; no runtime, schema, workspace-data or publication change.",
+    "user_entry_and_lifecycle": "Existing CLI and browser text-material route only; implementation must preserve private workspace ownership, durable receipts, immutable versions, explicit retry and source identity across reopen."
+  },
+  "references": {
+    "source_type": "current code/tests/schema (C) and reverse-engineering finding (R)",
+    "verification_status": "verified",
+    "scope": "origin/main d979b2a5e86c1cd3a840f55715b7a6f8a18360ef; versioned ChatGPT/Claude synthesis M03/M04/M05/M06/M08 and R-G-CTX/R-G-STORE/R-G-FLOW/R-C-CTX/R-C-RESTORE/R-C-FLOW",
+    "result": "The two reference lines justify frozen inputs, durable receipts, explicit completion layers and version lineage. They do not prove provider quality, arbitrary document parsing, citation correctness or rendered output; those remain PocketChat acceptance work."
+  },
+  "candidate_base": "d979b2a5e86c1cd3a840f55715b7a6f8a18360ef",
+  "review_status": "approved",
+  "findings": [],
+  "verification": [
+    {
+      "source_type": "current code/tests/schema (C)",
+      "status": "verified",
+      "scope": "Current office-web contract, existing report/revision/export route and current roadmap",
+      "result": "The product already owns bounded text-source limits and report/version concepts; the fallback after rejected binary parser candidates lacked a dedicated next-slice contract."
+    },
+    {
+      "source_type": "reverse-engineering finding (R)",
+      "status": "verified",
+      "scope": "Versioned ChatGPT/Claude synthesis windows named by the contract",
+      "result": "Reference mechanisms are recorded with their limits and are not treated as product proof."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "Documentation-only contract checkpoint",
+      "result": "No product tests, browser journey, provider request, build, package smoke or release check was run; those belong to the implementation slice."
+    }
+  ],
+  "paths": [
+    "docs/office-text-subset.md",
+    "docs/office-document-boundary-decision.md",
+    "docs/chat-office-roadmap.zh-CN.md",
+    "docs/review-p3-text-subset-contract-v1.json"
+  ],
+  "changed_paths": [
+    "docs/office-text-subset.md",
+    "docs/office-document-boundary-decision.md",
+    "docs/chat-office-roadmap.zh-CN.md",
+    "docs/review-p3-text-subset-contract-v1.json"
+  ],
+  "categories": [
+    "docs"
+  ],
+  "tier": "medium",
+  "review_depth": "quick",
+  "rounds": 1,
+  "round_decision": "review",
+  "round_scope": "Full contract, roadmap order, fallback rationale, reference limits, privacy boundary and link coverage.",
+  "commit_or_candidate_sha": "self",
+  "scope": "Documentation-only next-slice contract; no runtime or scheduling change.",
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "Approved roadmap fallback after the 2026-12-02 DOCX production-boundary decision and the repository's routine-development delegation."
+  },
+  "approval": "approved-contract-only",
+  "ready_for_integration": true,
+  "unverified_scope": "Text subset implementation, focused tests, browser/CLI acceptance, provider quality, other platforms, rendering, CI, main integration and formal release."
+}
+
