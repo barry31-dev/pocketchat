@@ -1,0 +1,113 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "paths": [
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/office-text-subset.md",
+    "docs/review-p3-text-export-v1.json",
+    "pocketchat/office_service.py",
+    "tests/office_p1_browser.cjs",
+    "tests/test_office_cli.py",
+    "tests/test_office_service.py"
+  ],
+  "changed_paths": [
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/office-text-subset.md",
+    "docs/review-p3-text-export-v1.json",
+    "pocketchat/office_service.py",
+    "tests/office_p1_browser.cjs",
+    "tests/test_office_cli.py",
+    "tests/test_office_service.py"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 1,
+  "round_decision": "review",
+  "round_scope": "Shared Markdown export identity, exact-version source map, unchanged report body, byte-stable workspace reopen, CLI/browser parity, optional DOCX refusal, bilingual CLI documentation and only the new diff.",
+  "candidate_base": "c67a64c84bc111f335ad0d01df34e3745130b307",
+  "commit_or_candidate_sha": "self",
+  "scope": "First implementation increment of the bounded P3 TXT/Markdown/CSV subset. No schema, stored-report, provider, source-admission, DOCX-rendering, session-format or CLI/browser interaction change.",
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "Approved P3 text-subset contract and routine development delegation."
+  },
+  "review_status": "pending-final-browser-delta-review",
+  "reviewer": "Fresh-context reviewer found no actionable issue in commit 193f526's service, CLI and restart tests. A read-only review of the later browser-acceptance test delta was requested and remains pending at this checkpoint.",
+  "findings": [],
+  "reviewed_evidence": [
+    {
+      "source_type": "current code/tests/schema (C)",
+      "status": "verified",
+      "scope": "The shared office service creates deterministic JSON metadata from the selected immutable report and its stored source map; the body is appended unchanged. CLI and browser use the same route.",
+      "result": "No schema or provider-path change. Source admission remains limited to the existing TXT/Markdown/CSV route."
+    },
+    {
+      "source_type": "reverse-engineering finding (R)",
+      "status": "verified",
+      "scope": "Contract reference synthesis: ChatGPT frozen-input/durable-lineage findings and Claude explicit-selection/file-version-lineage findings.",
+      "result": "Adapted as visible export identity only. Neither reference is treated as proof of citation correctness or provider quality."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27.0 arm64; Python 3.9.6; office report fixture and isolated temporary workspace.",
+      "command": "python3 -m unittest tests.test_office_service -v",
+      "result": "15 tests passed; exit 0. New export identity test observed the expected pre-change failure, then passed with source/version metadata and byte-identical output after workspace reopen."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27.0 arm64; Python 3.9.6; office CLI process fixtures.",
+      "command": "python3 -m unittest tests.test_office_cli -v",
+      "result": "30 tests passed; exit 0. Exact-version export and create-only refusal preserve the metadata-bearing file."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27.0 arm64; Python 3.9.6; existing office Web HTTP fixtures.",
+      "command": "python3 -m unittest tests.test_office_web -v",
+      "result": "7 tests passed; exit 0."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27.0 arm64; Node v24.22.3; Chrome stable channel; owned loopback fixture; no real-provider quality claim.",
+      "command": "OFFICE_REVERSE_EXPORT_ONLY=1 OFFICE_OUTPUT=<private temporary directory> node tests/office_p1_browser.cjs",
+      "result": "Exit 0. Browser Markdown downloads for old and revised versions matched CLI exports byte-for-byte; exact version/source identities and unchanged bodies were verified; page_errors was empty. python-docx was unavailable and the browser showed the named optional-extra refusal."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Changed JavaScript browser acceptance test and repository whitespace check.",
+      "command": "node --check tests/office_p1_browser.cjs && git diff --check",
+      "result": "Both checks passed; exit 0."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Release-process and documentation guard tests.",
+      "command": "python3 -m unittest tests.test_release_process_docs -v",
+      "result": "16 tests passed; exit 0."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "Ruff lint for changed Python files.",
+      "command": "ruff check pocketchat/office_service.py tests/test_office_service.py tests/test_office_cli.py",
+      "result": "The executable was unavailable (command not found, exit 127)."
+    },
+    {
+      "source_type": "official GitHub check API",
+      "status": "pending",
+      "scope": "Existing PR #87, contract-only head c67a64c84bc111f335ad0d01df34e3745130b307, read 2026-12-02. This is not the implementation candidate.",
+      "result": "Six reported CI jobs completed successfully; macOS Python 3.13 remained in progress; no PR reviews were recorded. No CI result exists for this local implementation candidate. Branch-protection requirements were not verified."
+    }
+  ],
+  "unverified_scope": "The browser-test delta still needs its requested independent review. Full product suite, package build, installed-wheel smoke, optional DOCX readback, real-provider quality, Windows behavior, implementation-candidate CI, main integration and formal release were not run.",
+  "ready_for_integration": false
+}

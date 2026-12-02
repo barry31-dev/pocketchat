@@ -520,6 +520,8 @@ async function searchEntry(page) {
 
 async function reverseExportAcceptance(page, cli) {
  const {createHash}=require('node:crypto');
+ let docxAvailable=true;
+ try {execFileSync(python,['-c','import docx'],{stdio:'ignore'});} catch {docxAvailable=false;}
  const materials=[['browser-notes.txt','Completed 12 customer follow-ups.'],['browser-next.md','Prepare the handover.']];
  await materialsPanel(page,false);await page.locator('#new-chat').click();
  await page.locator('#upload').setInputFiles(materials.map(([name,text])=>({name,mimeType:'text/plain',buffer:Buffer.from(text)})));
@@ -534,7 +536,8 @@ async function reverseExportAcceptance(page, cli) {
  await page.reload();await materialsPanel(page,true);await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===2);
  const versions=cli(['conversations','show','--conversation',c.id]).artifacts;
  assert.equal(versions[1].id,old.id);assert.equal(versions[0].predecessor,old.id);
- const expectedSources=materials.map(([name,text],i)=>({name,citation:'S'+(i+1),sha256:createHash('sha256').update(text).digest('hex')}));
+ const savedSources=cli(['conversations','show','--conversation',c.id]).sources;
+ const expectedSources=materials.map(([name,text],i)=>({id:savedSources[i].id,name,citation:'S'+(i+1),sha256:createHash('sha256').update(text).digest('hex')}));
  const exports=[];
  for(const [index,label] of [[1,'old'],[0,'new']]){
   const card=page.locator('.artifact').nth(index);
@@ -543,27 +546,43 @@ async function reverseExportAcceptance(page, cli) {
   await page.locator('#report-preview').waitFor();
   assert.match(await page.locator('#preview-content').innerText(),/12/);
   await page.keyboard.press('Escape');await page.locator('#report-preview').waitFor({state:'hidden'});
-  for(const [format,button] of [['md','Markdown'],['docx','Word']]){
+  for(const [format,button] of (docxAvailable?[['md','Markdown'],['docx','Word']]:[['md','Markdown']])){
    const download=page.waitForEvent('download');
    await card.getByRole('button',{name:button,exact:true}).click();
    const item=await download;assert.equal(await item.failure(),null);
    assert.equal(item.suggestedFilename(),'report-'+versions[index].id.slice(0,8)+'.'+format);
    const filename=path.join(output,'reverse-'+label+'.'+format);await item.saveAs(filename);
+   if(format==='md'){
+    const cliFile=path.join(output,'reverse-'+label+'-cli.md');
+    cli(['export','--conversation',c.id,'--version',versions[index].id,'--format','md','--out',cliFile]);
+    assert.deepEqual(await fs.readFile(filename),await fs.readFile(cliFile));
+   }
    exports.push({label,format,version:versions[index].id,filename});
+  }
+  if(!docxAvailable){
+   await card.getByRole('button',{name:'Word',exact:true}).click();
+   await page.waitForFunction(()=>document.getElementById('document-notice').textContent.includes('Word export requires the optional extra'));
   }
  }
  const oldText=await fs.readFile(path.join(output,'reverse-old.md'),'utf8'),newText=await fs.readFile(path.join(output,'reverse-new.md'),'utf8');
  assert.notEqual(oldText,newText);assert.match(oldText,/## Risks/);assert.doesNotMatch(newText,/## Risks/);
  for(const version of versions){
   const artifact=await page.evaluate(async ({cid,aid})=>(await fetch('/api/conversations/'+cid+'/artifacts/'+aid+'/view')).json(),{cid:c.id,aid:version.id});
-  assert.deepEqual(artifact.sources.map(({name,citation,sha256})=>({name,citation,sha256})),expectedSources);
-  const label=version.id===old.id?'old':'new';assert.equal(await fs.readFile(path.join(output,'reverse-'+label+'.md'),'utf8'),artifact.content);
+  assert.deepEqual(artifact.sources.map(({id,name,citation,sha256})=>({id,name,citation,sha256})),expectedSources);
+  const label=version.id===old.id?'old':'new';
+  const markdown=await fs.readFile(path.join(output,'reverse-'+label+'.md'),'utf8');
+  assert.ok(markdown.endsWith(artifact.content));
+  const fence=String.fromCharCode(96).repeat(3);
+  const identity=JSON.parse(markdown.match(new RegExp(fence+'json\n([^\n]+)\n'+fence))[1]);
+  assert.deepEqual(identity,{version_id:version.id,sources:expectedSources});
  }
- const docxRead=JSON.parse(execFileSync(python,['-c',"import json,sys; from docx import Document; print(json.dumps(['\\n'.join(p.text for p in Document(f).paragraphs) for f in sys.argv[1:]]))",...['old','new'].map(label=>path.join(output,'reverse-'+label+'.docx'))],{encoding:'utf8'}));
- assert.notEqual(docxRead[0],docxRead[1]);assert.match(docxRead[0],/Risks/);assert.doesNotMatch(docxRead[1],/Risks/);
- for(const text of docxRead)for(const source of expectedSources){assert.ok(text.includes('['+source.citation+'] '+source.name));assert.ok(text.includes(source.sha256));}
+ if(docxAvailable){
+  const docxRead=JSON.parse(execFileSync(python,['-c',"import json,sys; from docx import Document; print(json.dumps(['\\n'.join(p.text for p in Document(f).paragraphs) for f in sys.argv[1:]]))",...['old','new'].map(label=>path.join(output,'reverse-'+label+'.docx'))],{encoding:'utf8'}));
+  assert.notEqual(docxRead[0],docxRead[1]);assert.match(docxRead[0],/Risks/);assert.doesNotMatch(docxRead[1],/Risks/);
+  for(const text of docxRead)for(const source of expectedSources){assert.ok(text.includes('['+source.citation+'] '+source.name));assert.ok(text.includes(source.sha256));}
+ }
  await page.screenshot({path:path.join(output,'p1-reverse-exports.png')});
- return {two_browser_materials:true,cli_revision_preserves_predecessor:true,old_new_browser_md_docx:true,exact_markdown_and_source_manifests:true,docx_readback:true,keyboard_preview_escape:true,exports:exports.map(({filename,...row})=>({...row,file:path.basename(filename)}))};
+ return {two_browser_materials:true,cli_revision_preserves_predecessor:true,old_new_browser_markdown:true,exact_markdown_and_source_manifests:true,docx_readback:docxAvailable,docx_unavailable_named_refusal:!docxAvailable,keyboard_preview_escape:true,exports:exports.map(({filename,...row})=>({...row,file:path.basename(filename)}))};
 }
 
 async function usabilityAcceptance(page, cli) {
