@@ -106,6 +106,9 @@ def add_parser(subparsers):
             actions = command.add_subparsers(dest='action', required=True)
             targets = [actions.add_parser('create'), actions.add_parser('revise')]
             targets[1].add_argument('--version', required=True, help='immutable predecessor version')
+            inspect = actions.add_parser('inspect', help='read saved blocks and exact predecessor text changes; no sending')
+            inspect.add_argument('--conversation', required=True)
+            inspect.add_argument('--version', required=True, help='exact saved version to inspect')
         else:
             targets = [command]
         for target in targets:
@@ -203,6 +206,8 @@ def _operate(args, client):
     if command == 'runs':
         path = '/api/runs/' + identifier(args.run)
         return client.request(path + '/stop', {}) if args.action == 'stop' else client.request(path), 0
+    if command == 'report' and args.action == 'inspect':
+        return client.request(prefix + '/artifacts/' + identifier(args.version) + '/document'), 0
     body = dict(prompt=args.prompt, intent='report' if command == 'report' else 'chat',
                 source_ids=args.source, revision_id=getattr(args, 'version', None),
                 request_id=identifier(args.request_id), consent=True)

@@ -5,6 +5,7 @@ let conversations = [], lastSubmission = null, displayedModelRevision = null;
 let receiptKey = '', draftPrefix = '', viewKey = '', draftReady = false, opening = false, searchSequence = 0;
 let materialSequence = 0;
 let reportPreviewSequence = 0;
+let reportPreviewBody = null, reportDocumentSequence = 0;
 let projectState = null, memoryState = null, summaryState = null, contextReview = null;
 let searchTimer = null, mutation = false, legacyPending = false, branchFrom = null, branchReview = null;
 let renameTarget = null, renameSaving = false;
@@ -265,6 +266,15 @@ async function download(cid,aid,format) {
 }
 function closeReportPreview() {
   reportPreviewSequence++;
+  reportDocumentSequence++;
+  reportPreviewBody=null;
+  $('report-document-open').hidden=true;
+  $('report-document-open').disabled=true;
+  $('report-document-open').setAttribute('aria-expanded','false');
+  $('report-document-open').setAttribute('aria-busy','false');
+  $('report-document').replaceChildren();
+  $('report-document').hidden=true;
+  $('report-document-status').textContent='';
   const dialog=$('report-preview');
   if(dialog.open)dialog.close();
   $('preview-content').replaceChildren();
@@ -285,9 +295,107 @@ async function viewReport(cid, aid) {
     markdown($('preview-content'),artifact.content);
     $('report-preview-meta').textContent='Report version: '+artifact.id;
     $('report-preview-status').textContent='Saved version. Viewing does not send a request.';
+    reportPreviewBody={cid,aid,predecessor:artifact.predecessor,content:artifact.content,sources:artifact.sources};
+    $('report-document-open').hidden=false;
+    $('report-document-open').disabled=false;
   } catch(e) {
     if(!ownsView())return;
     $('report-preview-status').textContent='Report could not be read: '+e.message;
+  }
+}
+function reportDocumentFailure(identity=false) {
+  const error=new Error(identity ? 'Report document identity mismatch.' : 'Invalid report document.');
+  error.documentIdentity=identity;error.documentInvalid=!identity;return error;
+}
+function validateReportBlocks(blocks) {
+  if(!Array.isArray(blocks) || blocks.length>2048)throw reportDocumentFailure();
+  let cursor=0;
+  for(const block of blocks){
+    if(!block || typeof block.id!=='string' || !block.id ||
+      !['heading','paragraph','list','table','code','separator'].includes(block.kind) ||
+      typeof block.text!=='string' || !Number.isSafeInteger(block.start) || !Number.isSafeInteger(block.end) ||
+      block.start!==cursor || block.end!==cursor+[...block.text].length)throw reportDocumentFailure();
+    cursor=block.end;
+  }
+  return blocks.map(block=>block.text).join('');
+}
+async function validateReportDocument(model, owner) {
+  if(!model || model.schema_version!=='pocketchat-report-document.v1' || model.conversation_id!==owner.cid ||
+    model.version_id!==owner.aid || model.predecessor!==owner.predecessor ||
+    (owner.predecessor===null ? model.comparison!==null : !model.comparison || model.comparison.base_version_id!==owner.predecessor))throw reportDocumentFailure(true);
+  if(validateReportBlocks(model.blocks)!==owner.content || !Array.isArray(model.sources) ||
+    JSON.stringify(model.sources)!==JSON.stringify(owner.sources))throw reportDocumentFailure();
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(owner.content));
+  const sha=[...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,'0')).join('');
+  if(model.content_sha256!==sha)throw reportDocumentFailure();
+  if(model.comparison){
+    const changes=model.comparison.changes;
+    if(!Array.isArray(changes) || changes.length>4096)throw reportDocumentFailure();
+    const before=[],after=[];
+    for(const change of changes){
+      if(!change || !['equal','insert','delete','replace'].includes(change.kind) ||
+        !Array.isArray(change.before) || !Array.isArray(change.after) ||
+        (change.kind==='insert' && change.before.length) || (change.kind==='delete' && change.after.length))throw reportDocumentFailure();
+      if(change.kind==='equal' && JSON.stringify(change.before.map(b=>[b?.kind,b?.text]))!==JSON.stringify(change.after.map(b=>[b?.kind,b?.text])))throw reportDocumentFailure();
+      before.push(...change.before);after.push(...change.after);
+    }
+    validateReportBlocks(before);
+    if(validateReportBlocks(after)!==owner.content || JSON.stringify(after)!==JSON.stringify(model.blocks))throw reportDocumentFailure();
+  }
+}
+function appendReportBlocks(parent, blocks) {
+  for(const block of blocks){
+    const item=node('div',undefined,'report-block');
+    item.append(node('p','Block '+block.id+' · '+block.kind+' · code points '+block.start+'–'+block.end,'report-block-meta'),
+      node('pre',block.text,'report-block-text'));
+    parent.append(item);
+  }
+}
+function renderReportDocument(model) {
+  const region=$('report-document'),heading=node('h3','Structure & changes');heading.id='report-document-heading';
+  region.replaceChildren(heading,node('p','Conversation: '+model.conversation_id),node('p','After · report version: '+model.version_id),
+    node('p','SHA-256: '+model.content_sha256),node('p','Limited Markdown structure. Offsets count Unicode code points; saved text remains authoritative.'));
+  const sources=node('details'),manifest=node('pre',JSON.stringify(model.sources,null,2),'report-source-manifest');
+  sources.append(node('summary','Report source manifest'),node('p','Report-level provenance does not verify individual blocks or facts.'),manifest);region.append(sources);
+  const currentBlocks=node('section',undefined,'report-current');currentBlocks.append(node('h4','Current blocks'));appendReportBlocks(currentBlocks,model.blocks);region.append(currentBlocks);
+  if(model.comparison===null){region.append(node('p','First version: no predecessor is saved, so there is no earlier version to compare.'));return;}
+  const comparison=node('section',undefined,'report-comparison');
+  comparison.append(node('h4','Text changes'),node('p','Before · report version: '+model.comparison.base_version_id),node('p','After · report version: '+model.version_id),
+    node('p','Exact text comparison. Moved text appears as removal and addition. Block IDs are conservative; matching text can have different IDs.'));
+  if(model.comparison.changes.every(change=>change.kind==='equal'))comparison.append(node('p','No text changes from the saved predecessor.'));
+  const labels={equal:'Unchanged',insert:'Added',delete:'Removed',replace:'Replaced'};
+  for(const change of model.comparison.changes){
+    const item=node('section',undefined,'report-change report-change-'+change.kind);item.append(node('h5',labels[change.kind]));
+    if(change.before.length){item.append(node('p','Before · report version: '+model.comparison.base_version_id));appendReportBlocks(item,change.before);}
+    if(change.after.length){item.append(node('p','After · report version: '+model.version_id));appendReportBlocks(item,change.after);}
+    comparison.append(item);
+  }
+  region.append(comparison);
+}
+async function openReportDocument() {
+  const owner=reportPreviewBody,dialog=$('report-preview'),previewSequence=reportPreviewSequence;
+  if(!owner || opening || current?.id!==owner.cid || !dialog.open)return;
+  const sequence=++reportDocumentSequence;
+  const ownsView=()=>reportPreviewBody===owner && sequence===reportDocumentSequence && previewSequence===reportPreviewSequence &&
+    !opening && current?.id===owner.cid && dialog.open;
+  $('report-document').replaceChildren();$('report-document').hidden=true;
+  $('report-document-open').setAttribute('aria-expanded','false');$('report-document-open').setAttribute('aria-busy','true');
+  $('report-document-status').textContent='Loading structure & changes…';
+  try {
+    const model=await api('/api/conversations/'+owner.cid+'/artifacts/'+owner.aid+'/document');
+    if(!ownsView())return;
+    await validateReportDocument(model,owner);
+    if(!ownsView())return;
+    renderReportDocument(model);$('report-document').hidden=false;
+    $('report-document-open').setAttribute('aria-expanded','true');
+    $('report-document-status').textContent='Structure & changes loaded. Reading stays local; nothing was sent.';
+  } catch(error) {
+    if(!ownsView())return;
+    // Never echo response content or a remote error into this local status.
+    $('report-document-status').textContent=(error.status===413 ? 'Report structure budget exceeded. ' : error.documentIdentity ? 'Report document identity mismatch. ' : error.documentInvalid ? 'Invalid report document. ' : '')+
+      'Structure & changes unavailable. Saved preview and exports remain available. Try Structure & changes again.';
+  } finally {
+    if(ownsView())$('report-document-open').setAttribute('aria-busy','false');
   }
 }
 function closeMaterial() {
@@ -633,6 +741,16 @@ $('close-material').onclick=closeMaterial;
 $('material-preview').addEventListener('cancel',closeMaterial);
 $('close-preview').onclick=closeReportPreview;
 $('report-preview').addEventListener('cancel',closeReportPreview);
+$('report-preview').addEventListener('close',()=>{if(!$('report-preview').open)closeReportPreview();});
+$('report-document-open').onclick=openReportDocument;
+$('report-preview').onkeydown=event=>{
+  if(event.key!=='Tab')return;
+  const controls=[...$('report-preview').querySelectorAll('button, summary, a[href], [tabindex="0"]')]
+    .filter(control=>!control.disabled && control.getClientRects().length);
+  const first=controls[0],last=controls[controls.length-1];
+  if(event.shiftKey && document.activeElement===first){event.preventDefault();last?.focus();}
+  else if(!event.shiftKey && document.activeElement===last){event.preventDefault();first?.focus();}
+};
 function showLegacyReceipt() {
   busy(true);notice('An older unbound request record is saved in this tab. Check its receipt before sending anything else. It will not be replayed.');
   const recover=node('button','Check saved receipt');

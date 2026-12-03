@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — saved report structure and comparison
+
+- Inspect an exact saved report's lossless text blocks and actual changes from
+  its saved predecessor through browser **Structure & changes** or CLI
+  `report inspect`, without sending a model request.
+- Preserve unique unchanged paragraph/table identities across versions, keep
+  ambiguous duplicate matches explicit, and rebuild the same versioned model
+  after restart or backup restoration without changing stored report bodies.
+- Bound structure reconstruction and preserve original preview/export on refusal;
+  keep delayed browser reads attached to their owning saved-version preview.
+
 ## Unreleased — exact report preview isolation
 
 - Keep browser report previews bound to the selected saved conversation and

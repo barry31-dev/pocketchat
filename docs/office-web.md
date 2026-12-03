@@ -336,3 +336,22 @@ close or navigation; saved reports and exports are retained. Viewing does not
 send, select sources, alter the draft or grant consent. Reload restores the
 existing tab draft under its usual rules and requires an explicit preview.
 See [the repair contract and evidence](review-report-preview-isolation-v1.json).
+
+### Inspect structure and saved text changes
+
+After a saved report **Preview** loads, choose **Structure & changes**. It reads
+that exact version's literal blocks, IDs and content digest, and compares actual
+text with its own saved predecessor. Added/removed/replaced/unchanged labels do
+not depend on color. The first version explains that it has no predecessor; a
+no-op revision has no text changes. Viewing does not send or change draft/consent.
+Close/Escape, navigation and newer previews discard pending old structure; errors
+stay in that preview, and the same action retries the local read. Closing clears
+temporary structure but keeps saved history and exports.
+
+Unique unchanged paragraph/table blocks keep their IDs through insertion or
+movement; ambiguous duplicate text gets fresh IDs. This is conservative text
+identity, not a semantic edit or citation-verification claim. The read refuses
+over 256 ancestors, 8 MiB cumulative UTF-8 bodies or 2048 blocks in any version
+without a partial model; the existing body preview and exports remain usable.
+The CLI's `report inspect` returns the same versioned model after restart, archive
+or backup recovery. See [the structure contract and limitations](office-text-subset.md#inspect-structure-and-actual-saved-version-changes).

@@ -1079,6 +1079,7 @@ pocketchat office --data-dir PRIVATE_DIR --json report create --conversation CID
 # Repeat those exact arguments with --confirm CONFIRMATION_SHA to send.
 pocketchat office --data-dir PRIVATE_DIR chat --conversation CID --prompt "Hello" --request-id ANOTHER_ID
 pocketchat office --data-dir PRIVATE_DIR report revise --conversation CID --version VERSION_ID --prompt "Shorten it" --request-id REVISION_REQUEST_ID
+pocketchat office --data-dir PRIVATE_DIR --json report inspect --conversation CID --version VERSION_ID
 pocketchat office --data-dir PRIVATE_DIR runs show --run RUN_ID
 pocketchat office --data-dir PRIVATE_DIR runs stop --run RUN_ID
 pocketchat office --data-dir PRIVATE_DIR export --conversation CID --version VERSION_ID --format md --out report.md
@@ -1087,7 +1088,7 @@ pocketchat office --data-dir PRIVATE_DIR backup --out backup.json
 pocketchat office --data-dir NEW_PRIVATE_DIR restore --from backup.json
 ```
 
-`chat` and `report` without `--confirm` only preview; they do not call the model.
+`chat` and `report create/revise` without `--confirm` only preview; they do not call the model.
 Repeat `--source SID` to select more material. The hash binds the exact request
 ID/content, normalized sources/predecessor, current history and model config.
 Changes invalidate it. Keep the ID, arguments and original hash until the final
@@ -1096,7 +1097,7 @@ restart, rather than calling the provider twice. A different payload with the
 same ID is refused. `unknown` is never automatically replayed. Poll `runs show`
 after `runs stop`; `stopping` is not a terminated worker.
 
-An offline writer needs `--config CONFIG [--profile NAME]` before `chat`/`report`.
+An offline writer needs `--config CONFIG [--profile NAME]` before `chat` or `report create/revise`.
 When connected, the server owns config: CLI overrides are refused rather than
 silently ignored. Read/import/export/backup/restore require no provider config.
 This checkpoint supplies single-request commands, not an interactive office REPL.
@@ -1284,3 +1285,29 @@ copy does not replace the old snapshot. Archived copies remain readable. Unknown
 or foreign-conversation IDs refuse without source text. Viewing does not select
 a source, call a provider, create a run or verify model citation truth. Original
 auth/owner and JSON/exit boundaries remain. TXT/MD/CSV only, not PDF/DOCX reading.
+
+### Inspect saved report structure and changes
+
+`pocketchat office --data-dir PRIVATE_DIR --json report inspect --conversation CID --version VERSION_ID`
+reads one exact completed report, including historical/archived versions, without
+model configuration, a request ID or send confirmation. The existing CLI envelope
+contains a `pocketchat-report-document.v1` result: `conversation_id`, `version_id`,
+`predecessor`, `content_sha256`, report-level `sources`, lossless `blocks` and
+`comparison`. Blocks have `id`, `kind`, `start`, `end`, `text`; offsets are Unicode
+code points. Concatenation preserves the exact body, including whitespace.
+
+The first version's comparison is null. Later versions compare with their own
+saved predecessor through `base_version_id` and `changes`: `equal`, `insert`,
+`delete`, `replace` each carry complete `before`/`after` block arrays. Unique
+unchanged blocks inherit IDs, including moves; identical whole versions retain
+all IDs. Changed or ambiguous duplicate blocks get new IDs. Equal text stays an
+equal change span even if its conservative ID changed; moved text is removed
+plus added. IDs do not infer semantic identity or verify source support.
+
+Reconstruction refuses more than 256 ancestors, 8 MiB cumulative UTF-8 bodies or
+2048 blocks per version, invalid lineage and foreign/missing IDs. Refusal exits 2
+with no partial result or report text; success exits 0, JSON stderr remains empty.
+Preview/export still work for over-budget structure. No new run, saved-body
+change, migration or backup-format change occurs. Reopening or restoring a backup
+into a new directory reproduces the same model. The browser's **Structure & changes**
+uses this same read. See [the model and matching limits](office-text-subset.md#inspect-structure-and-actual-saved-version-changes).

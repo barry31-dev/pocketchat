@@ -862,11 +862,11 @@ pending/unknown/blocked 返回 1；拒绝输入返回 2。观察契约见
 
 子命令及参数以[英文手册 Office 节](cli.md#office--shared-browsercli-workspace-p1-foundation)
 为完整语法来源：会话 `conversations create/list/show/rename`；文本资料 `materials add`；
-单次普通聊天 `chat`；报告 `report create/revise`；回执与停止 `runs show/stop`；
+单次普通聊天 `chat`；报告 `report create/revise`、只读结构与变化 `report inspect`；回执与停止 `runs show/stop`；
 指定不可变版本 `export --format md|docx --out ...`；`backup --out ...`；
 `restore --from ...`（`--data-dir` 必须是不存在的新目录）。
 
-聊天／报告首次不带 `--confirm` 只生成预览，不请求模型。检查模型、端点、历史、资料和
+聊天／报告创建或修订首次不带 `--confirm` 只生成预览，不请求模型。检查模型、端点、历史、资料和
 问题后，用**原参数及 request ID** 加 `--confirm 返回的摘要` 发送。确认绑定请求、上下文、
 资料／前序版本及模型配置；变化后旧确认拒绝。保留原参数、ID、摘要直到回执明确；
 相同请求恢复原运行，不重复调用，内容不同则拒绝。`unknown` 不自动重放。
@@ -1010,3 +1010,21 @@ schema 5 请求预览返回 `prepared_payload` 与 `context_manifest`，确认�
 主机路径；删除或改变原文件、重新导入都不替换旧副本，归档副本也可读。未知或
 其他会话来源拒绝且不回传正文；查看不会选择来源、调用模型、创建运行或核验
 模型引用真实性。原鉴权、归属、JSON、退出码约定不变，仅 TXT/MD/CSV 副本回读。
+
+### 检查报告结构与已保存版本的变化
+
+`pocketchat office --data-dir PRIVATE_DIR --json report inspect --conversation CID --version VERSION_ID`
+只读指定的已完成报告，包括历史及归档版本，无需模型配置、request ID 或发送确认。原 CLI
+envelope 的 result 为 `pocketchat-report-document.v1`：`conversation_id`、`version_id`、
+`predecessor`、`content_sha256`、报告级 `sources`、无损 `blocks` 及 `comparison`。块含
+`id/kind/start/end/text`，偏移按 Unicode 码点；拼接块文本可恢复包括空白在内的准确正文。
+
+首版 comparison 为 null；后续版本用 `base_version_id` 和 `changes` 比较其自身保存的前序，
+每段 `equal/insert/delete/replace` 含完整 `before/after` 块。唯一且未变的块沿用 ID，移动也
+保留；整体序列完全相同则全部保留。变更或重复文本有歧义时分配新 ID，不猜语义对应关系。
+相同文本不会仅因保守 ID 改变被称为编辑；移动表现为删除加新增，也不代表引用事实已验证。
+
+超过 256 条前序、累计 8 MiB UTF-8 正文或任一版本 2048 块，以及坏链、跨会话或缺失身份，
+明确拒绝且不回传部分结果或正文。成功退出 0，拒绝退出 2，JSON stderr 为空。超出结构预算
+仍可原样预览／导出；不新增运行、不改正文／schema／备份格式。重开及恢复到新目录重建
+相同模型。网页 **Structure & changes** 使用同一读取；[模型及限制](office-text-subset.md#inspect-structure-and-actual-saved-version-changes)。

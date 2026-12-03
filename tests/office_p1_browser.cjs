@@ -64,7 +64,7 @@ async function raceAcceptance() {
   const shortcut = new Element('button'); shortcut.dataset.prompt = 'Unreviewed shortcut';
   const h = {el, storage, calls, shortcut, route: () => {throw new Error('Unexpected fixture request.');}};
   h.tick = () => {const callbacks=[...timers.values()];timers.clear();for(const callback of callbacks)callback();};
-  const context = vm.createContext({console, TextDecoder, URL, crypto: webcrypto,
+  const context = vm.createContext({console, TextDecoder, TextEncoder, URL, crypto: webcrypto,
    document: {getElementById: id => absent.has(id) ? null : el(id), createElement: tag => new Element(tag),
     querySelectorAll: selector => selector === '[data-prompt]' && !absent.has('weekly') ? [shortcut] : []},
    window: {matchMedia: () => ({matches:false,addEventListener(){}}), addEventListener() {}, prompt: () => null, confirm: () => {confirmations++; return confirmResult;}},
@@ -99,11 +99,142 @@ async function raceAcceptance() {
  const tests = [];
  const test = (name, action) => tests.push({name, action});
  const AID='1'.repeat(32), NEW_AID='2'.repeat(32);
- const reportCopy=(id=AID,content='Saved report',cid=A)=>({id,cid,content,sources:[]});
+ const reportCopy=(id=AID,content='Saved report',cid=A)=>({id,cid,content,sources:[],predecessor:id===NEW_AID?AID:null});
  const previewButton=(h,index=0)=>h.el('artifacts').children[index].querySelectorAll('button').find(b=>b.textContent==='Preview');
  const reportHarness=()=>{
   const h=harness(),a=conversation(A);a.artifacts=[{id:AID,created:1},{id:NEW_AID,created:2}];h.init(a);return h;
  };
+ const block=(text,start=0,id='block-1',kind='paragraph')=>({id,kind,start,end:start+[...text].length,text});
+ const documentCopy=(id=AID,text='Saved report')=>({schema_version:'pocketchat-report-document.v1',conversation_id:A,
+  version_id:id,predecessor:id===NEW_AID?AID:null,content_sha256:createHash('sha256').update(text).digest('hex'),sources:[],
+  blocks:[block(text)],comparison:id===NEW_AID?{base_version_id:AID,changes:[{kind:'equal',before:[block(text)],after:[block(text)]}]}:null});
+ const documentButton=h=>h.el('report-document-open');
+ const requireDocument=h=>assert.equal(typeof documentButton(h).onclick,'function','Structure & changes needs an explicit button handler.');
+ const readyDocument=async(h,id=AID,text='Saved report')=>{
+  requireDocument(h);h.route=call=>call.path.endsWith('/view')?reportCopy(id,text):documentCopy(id,text);
+  await previewButton(h,id===AID?0:1).onclick();
+ };
+ test('report document is lazy and unavailable until the exact body is read',async()=>{
+  const h=reportHarness(),held=deferred();requireDocument(h);h.route=()=>held.promise;
+  const pending=previewButton(h).onclick();
+  assert.equal(documentButton(h).hidden,true);assert.equal(documentButton(h).disabled,true);
+  await documentButton(h).onclick();assert.equal(h.calls.length,1);
+  held.resolve(reportCopy());await pending;
+  assert.equal(documentButton(h).hidden,false);assert.equal(documentButton(h).disabled,false);
+  assert.equal(h.calls.filter(c=>c.path.endsWith('/document')).length,0);h.noPosts();
+ });
+ test('report document renders exact inert Unicode text and block identities',async()=>{
+  const text='# Quarterly review 🙂\r\n\n<script>globalThis.pwned=1</script> [open](javascript:alert(1)) & <img onerror=alert(1)>\n';
+  const h=reportHarness();await readyDocument(h,AID,text);await documentButton(h).onclick();
+  const region=h.el('report-document'),texts=region.querySelectorAll('.report-block-text');
+  assert.equal(texts.map(e=>e.textContent).join(''),text);
+  assert.ok(region.textContent.includes('block-1'));assert.ok(region.textContent.includes('paragraph'));
+  assert.equal(region.querySelectorAll('script').length,0);assert.equal(region.querySelectorAll('img').length,0);
+  assert.equal(region.querySelectorAll('a').length,0);assert.equal(h.run('globalThis.pwned'),undefined);
+  assert.match(region.textContent,/first version|no predecessor/i);h.noPosts();
+ });
+ test('report document comparison labels exact before and after versions',async()=>{
+  const h=reportHarness(),model=documentCopy(NEW_AID,'Same\nAdded\nNew\n');
+  const same=block('Same\n',0,'same'),added=block('Added\n',5,'added'),old=block('Old\n',12,'old'),replacement=block('New\n',11,'new');
+  model.blocks=[same,added,replacement];model.comparison.changes=[
+   {kind:'equal',before:[same],after:[same]}, {kind:'insert',before:[],after:[added]},
+   {kind:'delete',before:[block('Remove\n',5,'remove')],after:[]}, {kind:'replace',before:[old],after:[replacement]}];
+  await readyDocument(h,NEW_AID,model.blocks.map(b=>b.text).join(''));h.route=()=>model;await documentButton(h).onclick();
+  const text=h.el('report-document').textContent;
+  for(const label of ['Added','Removed','Replaced','Unchanged','Before','After',AID,NEW_AID])assert.ok(text.includes(label),label);
+  const currentBlocks=h.el('report-document').querySelectorAll('.report-current')[0];
+  assert.equal(currentBlocks.querySelectorAll('.report-block-text').map(e=>e.textContent).join(''),'Same\nAdded\nNew\n');h.noPosts();
+ });
+ test('report document identical versions explain no text changes',async()=>{
+  const h=reportHarness();await readyDocument(h,NEW_AID);const model=documentCopy(NEW_AID);
+  model.comparison.changes[0].before[0].id='ambiguous-old-identity';h.route=()=>model;await documentButton(h).onclick();
+  assert.match(h.el('report-document').textContent,/no text changes/i);h.noPosts();
+ });
+ test('report document local failure retries without changing body draft consent or selection',async()=>{
+  const h=reportHarness();await readyDocument(h);h.edit('Keep this draft');h.el('consent').checked=true;h.run("selected.add('source-kept')");
+  const body=h.el('preview-content').textContent;h.el('document-notice').textContent='Unrelated notice';
+  h.route=()=>{throw new Error('Bounded comparison refusal');};await documentButton(h).onclick();
+  assert.match(h.el('report-document-status').textContent,/unavailable|could not/i);
+  assert.doesNotMatch(h.el('report-document-status').textContent,/Bounded comparison refusal/);
+  assert.equal(documentButton(h).disabled,false);assert.equal(h.el('report-document').textContent,'');
+  h.route=()=>documentCopy();await documentButton(h).onclick();
+  assert.equal(h.el('preview-content').textContent,body);assert.equal(h.el('prompt').value,'Keep this draft');
+  assert.equal(h.el('consent').checked,true);assert.deepEqual(h.read('[...selected]'),['source-kept']);
+  assert.equal(h.el('document-notice').textContent,'Unrelated notice');h.noPosts();
+ });
+ test('report document rejects schema CID AID predecessor and comparison base mismatches',async()=>{
+  const variants=[{schema_version:'future'}, {conversation_id:B}, {version_id:AID}, {predecessor:null},
+   {comparison:{base_version_id:NEW_AID,changes:[]}}, {comparison:null}];
+  for(const variant of variants){
+   const h=reportHarness();await readyDocument(h,NEW_AID);h.route=()=>({...documentCopy(NEW_AID),...variant});await documentButton(h).onclick();
+   assert.equal(h.el('report-document').textContent,'');assert.match(h.el('report-document-status').textContent,/identity mismatch|invalid/i);
+   assert.equal(h.el('preview-content').textContent,'Saved report');h.noPosts();
+  }
+ });
+ test('report document budget refusal names HTTP 413 without leaking response text',async()=>{
+  const h=reportHarness();await readyDocument(h);
+  h.route=()=>{const error=new Error('Private lineage or source details');error.status=413;throw error;};
+  await documentButton(h).onclick();
+  assert.match(h.el('report-document-status').textContent,/Report structure budget exceeded/);
+  assert.doesNotMatch(h.el('report-document-status').textContent,/Private lineage|source details/);
+  assert.equal(h.el('preview-content').textContent,'Saved report');assert.equal(documentButton(h).disabled,false);h.noPosts();
+ });
+ test('report document rejects malformed spans foreign text and content hash before partial rendering',async()=>{
+  for(const mutate of [m=>m.blocks[0].end++,m=>m.blocks[0].start++,m=>m.blocks[0].text='Other private text',
+   m=>m.content_sha256='0'.repeat(64),m=>m.blocks[0].kind='html',m=>m.blocks=null]){
+   const h=reportHarness();await readyDocument(h);const model=documentCopy();mutate(model);h.route=()=>model;
+   await documentButton(h).onclick();assert.equal(h.el('report-document').textContent,'');
+   assert.match(h.el('report-document-status').textContent,/invalid|mismatch/i);h.noPosts();
+  }
+ });
+ test('report document delayed success and error cannot reopen after close or Escape',async()=>{
+  for(const escape of [false,true])for(const fails of [false,true]){
+   const h=reportHarness();await readyDocument(h);const held=deferred();
+   h.route=()=>held.promise.then(()=>{if(fails)throw new Error('Old private error');return documentCopy();});
+   const pending=documentButton(h).onclick();assert.match(h.el('report-document-status').textContent,/loading/i);
+   if(escape)h.el('report-preview').dispatchEvent({type:'cancel'});else h.el('close-preview').onclick();
+   held.resolve();await pending;assert.equal(h.el('report-preview').open,false);assert.equal(h.el('report-document').textContent,'');
+   assert.equal(h.el('report-document-status').textContent,'');assert.equal(documentButton(h).hidden,true);h.noPosts();
+  }
+ });
+ test('report document same version reopen ignores old comparison success and error',async()=>{
+  for(const fails of [false,true]){
+   const h=reportHarness();await readyDocument(h);const held=deferred();
+   h.route=()=>held.promise.then(()=>{if(fails)throw new Error('Old private error');return documentCopy(AID,'Old private body');});
+   const pending=documentButton(h).onclick();h.el('close-preview').onclick();await readyDocument(h);await documentButton(h).onclick();
+   const saved=h.el('report-document').textContent;held.resolve();await pending;
+   assert.equal(h.el('report-document').textContent,saved);assert.doesNotMatch(h.el('report-document-status').textContent,/Old private/);h.noPosts();
+  }
+ });
+ test('report document navigation and new chat clear the temporary model',async()=>{
+  for(const newChat of [false,true]){
+   const h=reportHarness();await readyDocument(h);await documentButton(h).onclick();
+   const held=deferred();h.route=call=>call.path.endsWith('/document')?held.promise:conversation(B);
+   const pending=documentButton(h).onclick();
+   if(newChat)h.el('new-chat').onclick();else await h.run("openConversation('"+B+"')");
+   held.resolve(documentCopy());await pending;assert.equal(h.el('report-document').textContent,'');
+   assert.equal(h.el('report-preview').open,false);assert.equal(documentButton(h).hidden,true);h.noPosts();
+  }
+ });
+ test('report document newer preview owns its comparison when old response arrives last',async()=>{
+  const h=reportHarness();await readyDocument(h);const held=deferred();h.route=()=>held.promise;
+  const pending=documentButton(h).onclick();await readyDocument(h,NEW_AID);await documentButton(h).onclick();
+  held.resolve(documentCopy());await pending;
+  assert.ok(h.el('report-document').textContent.includes(NEW_AID));h.noPosts();
+ });
+ test('report document newer request owns loading status and result',async()=>{
+  const h=reportHarness();await readyDocument(h);const held=deferred();h.route=()=>held.promise;
+  const pending=documentButton(h).onclick();h.route=()=>documentCopy();await documentButton(h).onclick();
+  const saved=h.el('report-document').textContent;held.resolve({...documentCopy(),conversation_id:B});await pending;
+  assert.equal(h.el('report-document').textContent,saved);assert.doesNotMatch(h.el('report-document-status').textContent,/mismatch/i);h.noPosts();
+ });
+ test('report document cannot read after body identity mismatch or body read failure',async()=>{
+  for(const fails of [false,true]){
+   const h=reportHarness();requireDocument(h);h.route=()=>{if(fails)throw new Error('Body unavailable');return reportCopy(NEW_AID);};
+   await previewButton(h).onclick();assert.equal(documentButton(h).hidden,true);assert.equal(documentButton(h).disabled,true);
+   await documentButton(h).onclick();assert.equal(h.calls.filter(c=>c.path.endsWith('/document')).length,0);h.noPosts();
+  }
+ });
  test('report preview shows an exact historical version without changing the draft',async()=>{
   const h=reportHarness();h.run('current.archived=true');h.edit('Keep my unsent question');h.el('consent').checked=true;
   h.route=()=>reportCopy();await previewButton(h).onclick();
@@ -596,6 +727,137 @@ async function materialsPanel(page, visible) {
 }
 async function searchEntry(page) {
  if(!await page.locator('#search').isVisible())await page.locator('#search-toggle').click();
+}
+
+async function reportDocumentAcceptance(page,cli,send) {
+ const {createHash}=require('node:crypto');
+ const c=cli(['conversations','create','--title','Report structure and predecessor changes']);
+ const sourceFile=path.join(output,'document-material.txt');await fs.writeFile(sourceFile,'Twelve customer follow-ups are complete. Prepare the handover and confirm a review date.');
+ const material=cli(['materials','add','--conversation',c.id,'--file',sourceFile]);
+ send(['report','create','--conversation',c.id,'--prompt','Create a report.','--source',material.id,'--request-id','document-first']);
+ const old=cli(['conversations','show','--conversation',c.id]).artifacts[0];
+ send(['report','revise','--conversation',c.id,'--version',old.id,'--prompt','Shorten it.','--source',material.id,'--request-id','document-revision']);
+ const latest=cli(['conversations','show','--conversation',c.id]).artifacts[0];
+ const checks=[],failures=[],models=[];
+ const result={mode:'report-document',checks,failures,versions:[old.id,latest.id],models};
+ const save=()=>fs.writeFile(path.join(output,'report-document-result.json'),JSON.stringify(result,null,2));
+ const button=page.locator('#report-document-open'),region=page.locator('#report-document');
+ const card=index=>page.locator('.artifact').nth(index).getByRole('button',{name:'Preview',exact:true});
+ const close=async()=>{
+  if(await page.locator('#report-preview').evaluate(e=>e.open))await page.locator('#close-preview').click();
+  await page.locator('#report-preview').waitFor({state:'hidden'});
+ };
+ const open=async index=>{
+  await close();await materialsPanel(page,false);
+  if(await page.locator('#rename').textContent()!==c.title){
+   if(!await page.locator('#conversations').isVisible())await page.locator('#sidebar-toggle').click();
+   await page.locator('#conversations').getByRole('button',{name:c.title,exact:true}).click();
+   await page.waitForFunction(title=>document.getElementById('rename').textContent===title,c.title);
+  }
+  await materialsPanel(page,true);await card(index).click();
+  await page.waitForFunction(()=>document.getElementById('preview-content').textContent.length>0);
+ };
+ const inspect=async()=>{
+  const response=page.waitForResponse(r=>r.url().endsWith('/document'));
+  await button.click();const r=await response;assert.equal(r.status(),200);
+  const model=await r.json();await page.waitForFunction(()=>!document.getElementById('report-document').hidden);
+  return model;
+ };
+ const check=async(name,action)=>{
+  try{await action();checks.push(name);}catch(error){failures.push({name,error:error.message,stack:error.stack});await page.screenshot({path:path.join(output,'report-document-failure-'+failures.length+'.png')});}
+  finally{await close();await page.setViewportSize({width:1440,height:1000});await page.unroute('**/api/conversations/*/artifacts/*/document');await page.unroute('**/api/conversations/*/artifacts/*/view');}
+ };
+ await page.reload();await open(0);await save();
+ assert.equal(await button.count(),1,'The saved preview needs its Structure & changes button.');
+ await close();
+ await check('explicit lazy inspection equals CLI for both immutable versions',async()=>{
+  let reads=0;const listener=request=>{if(request.url().endsWith('/document'))reads++;};page.on('request',listener);
+  try{
+   for(const [index,version] of [[1,old],[0,latest]]){
+    const before=reads;await open(index);assert.equal(reads,before,'Preview body must not fetch structure automatically.');
+    const body=await page.locator('#preview-content').textContent(),model=await inspect();
+    const expected=cli(['report','inspect','--conversation',c.id,'--version',version.id]);assert.deepEqual(model,expected);models.push(model);
+    assert.equal(await region.locator('.report-current .report-block-text').allTextContents().then(x=>x.join('')),model.blocks.map(b=>b.text).join(''));
+    assert.equal(await page.locator('#preview-content').textContent(),body);
+    const text=await region.textContent();for(const value of [model.version_id,model.content_sha256,...model.blocks.map(b=>b.id)])assert.ok(text.includes(value),value);
+    if(model.predecessor)assert.ok(text.includes(model.predecessor));else assert.match(text,/first version|no predecessor/i);
+    const md=await page.request.get(new URL('/api/conversations/'+c.id+'/artifacts/'+version.id+'/md',page.url()).href);assert.equal(md.status(),200);
+    const mdText=await md.text(),cliFile=path.join(output,'document-'+version.id+'.md');
+    cli(['export','--conversation',c.id,'--version',version.id,'--format','md','--out',cliFile]);
+    assert.equal(mdText,await fs.readFile(cliFile,'utf8'));assert.ok(mdText.endsWith(model.blocks.map(b=>b.text).join('')));await close();
+   }
+   assert.equal(reads,2);
+  }finally{page.off('request',listener);}
+ });
+ await check('keyboard activation focus return and draft consent selection isolation',async()=>{
+  await materialsPanel(page,true);await page.locator('#sources input').check();
+  await materialsPanel(page,false);await page.locator('#prompt').fill('Retain the unsent document question');await page.locator('#consent').check();
+  const draft=await page.evaluate(()=>Object.fromEntries(Object.entries(sessionStorage).filter(([k])=>k.includes('draft'))));
+  await materialsPanel(page,true);await card(0).focus();await page.keyboard.press('Enter');await button.waitFor({state:'visible'});
+  await button.focus();await page.keyboard.press('Enter');await region.waitFor({state:'visible'});
+  assert.equal(await button.evaluate(e=>document.activeElement===e),true,'Reading must preserve keyboard focus.');
+  await page.keyboard.press('Escape');assert.equal(await card(0).evaluate(e=>document.activeElement===e),true);
+  assert.equal(await page.locator('#prompt').inputValue(),'Retain the unsent document question');assert.equal(await page.locator('#consent').isChecked(),true);
+  assert.equal(await page.locator('#sources input').isChecked(),true);
+  assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.entries(sessionStorage).filter(([k])=>k.includes('draft')))),draft);
+ });
+ await check('content-free read failure and identity refusal retry with same button',async()=>{
+  await open(0);const body=await page.locator('#preview-content').textContent();
+  for(const malformed of [false,true]){
+   await page.route('**/api/conversations/*/artifacts/*/document',route=>route.fulfill({status:malformed?200:503,contentType:'application/json',body:JSON.stringify(malformed?{...models[1],conversation_id:'f'.repeat(32),blocks:[{text:'Private response body'}]}:{error:'Private response body'})}),{times:1});
+   await button.click();await page.waitForFunction(()=>/unavailable|could not|mismatch|invalid/i.test(document.getElementById('report-document-status').textContent));
+   assert.equal(await region.textContent(),'');assert.doesNotMatch(await page.locator('#report-document-status').textContent(),/Private response body/);
+   assert.equal(await page.locator('#preview-content').textContent(),body);assert.equal(await button.isEnabled(),true);
+  }
+  assert.deepEqual(await inspect(),models[1]);
+ });
+ await check('equal text with conservative changed IDs explains no changes',async()=>{
+  await open(0);const model=JSON.parse(JSON.stringify(models[1]));
+  model.comparison.changes=[{kind:'equal',before:model.blocks.map((block,index)=>({...block,id:'ambiguous-before-'+index})),after:model.blocks}];
+  await page.route('**/api/conversations/*/artifacts/*/document',route=>route.fulfill({contentType:'application/json',body:JSON.stringify(model)}),{times:1});
+  await inspect();assert.match(await region.textContent(),/No text changes/);assert.match(await region.textContent(),/Unchanged/);
+ });
+ await check('late compare success and error cannot reopen or replace a newer preview',async()=>{
+  for(const fails of [false,true]){
+   await open(1);let release,reached;const gate=new Promise(r=>release=r),started=new Promise(r=>reached=r);
+   const routeHandler=async route=>{const response=fails?null:await route.fetch();reached();await gate;
+    if(fails)await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Private stale error'})});else await route.fulfill({response});};
+   await page.route('**/api/conversations/*/artifacts/*/document',routeHandler,{times:1});
+   await button.click();await started;assert.match(await page.locator('#report-document-status').textContent(),/loading/i);
+   await page.keyboard.press('Escape');assert.equal(await region.textContent(),'');
+   await open(0);await inspect();const saved=await region.textContent();release();await page.waitForLoadState('networkidle');
+   assert.equal(await region.textContent(),saved);assert.doesNotMatch(await page.locator('#report-document-status').textContent(),/Private stale/);await close();
+  }
+ });
+ await check('long literal structure remains inert and readable at 320 and 390 pixels',async()=>{
+  const text='# Planning review 🙂\n\n'+('The handover has an owner, a due date, and a review checkpoint. '.repeat(20))+'\n\n'+
+   '<script>window.documentPwned=1</script><img src=x onerror="window.documentPwned=1"> [link](javascript:alert(1))\n'+
+   'https://fixture.invalid/'+('report-version-identity-'.repeat(30))+'\n';
+  const synthetic={...models[1],content_sha256:createHash('sha256').update(text).digest('hex'),blocks:[{id:'b_'+('a'.repeat(64)),kind:'paragraph',start:0,end:[...text].length,text}],comparison:{base_version_id:old.id,changes:[{kind:'replace',before:models[0].blocks,after:[]}]}};
+  synthetic.comparison.changes[0].after=synthetic.blocks;
+  await page.route('**/api/conversations/*/artifacts/*/view',route=>route.fulfill({contentType:'application/json',body:JSON.stringify({id:latest.id,cid:c.id,predecessor:old.id,content:text,sources:synthetic.sources})}),{times:1});
+  await page.route('**/api/conversations/*/artifacts/*/document',route=>route.fulfill({contentType:'application/json',body:JSON.stringify(synthetic)}),{times:1});
+  await open(0);await inspect();assert.equal(await region.locator('.report-current .report-block-text').textContent(),text);
+  assert.equal(await region.locator('script,img,a').count(),0);assert.equal(await page.evaluate(()=>window.documentPwned),undefined);
+  for(const width of [320,390]){
+   await page.setViewportSize({width,height:844});const box=await page.locator('#report-preview').boundingBox();
+   assert.ok(box.x>=0 && box.x+box.width<=width,JSON.stringify({width,box}));
+   const metrics=await region.evaluate(e=>({page:document.documentElement.scrollWidth,viewport:innerWidth,region:e.scrollWidth,client:e.clientWidth}));
+   await fs.writeFile(path.join(output,'report-document-'+width+'-metrics.json'),JSON.stringify({box,...metrics},null,2));
+   assert.ok(metrics.page<=metrics.viewport,'Page must fit: '+JSON.stringify(metrics));
+   assert.ok(metrics.region<=metrics.client,'Structure must fit: '+JSON.stringify(metrics));
+   await region.scrollIntoViewIfNeeded();await page.screenshot({path:path.join(output,'report-document-'+width+'.png')});
+   await page.locator('#report-preview').evaluate(e=>e.scrollTop=e.scrollHeight);await page.screenshot({path:path.join(output,'report-document-'+width+'-end.png')});
+   await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.getElementById('report-preview').contains(document.activeElement)),true,'Keyboard focus must stay inside the native preview dialog.');
+  }
+  await page.setViewportSize({width:1440,height:1000});
+ });
+ await check('archived reload reconstructs the same exact structure without a send',async()=>{
+  await close();await materialsPanel(page,false);cli(['conversations','archive','--conversation',c.id]);await page.locator('#show-archived').check();await page.reload();
+  await open(0);assert.deepEqual(await inspect(),models[1]);assert.equal(await page.locator('#prompt').inputValue(),'Retain the unsent document question');
+  assert.equal(await page.locator('#report-document-open').isEnabled(),true);
+ });
+ await save();assert.deepEqual(failures,[],'Report document Chrome checks failed.');return result;
 }
 
 async function reportPreviewAcceptance(page,cli,send) {
@@ -1253,10 +1515,12 @@ async function browserAcceptance() {
  const remainingOnly=process.env.OFFICE_REMAINING_ONLY==='1';
  const reverseOnly=process.env.OFFICE_REVERSE_EXPORT_ONLY==='1';
  const previewOnly=process.env.OFFICE_REPORT_PREVIEW_ONLY==='1';
+ const documentOnly=process.env.OFFICE_REPORT_DOCUMENT_ONLY==='1';
  const {chromium} = require('playwright');
  if (!output) throw new Error('Set OFFICE_OUTPUT to an existing private evidence directory.');
  const fixtureRoot = path.join(output, 'fixture');
  const server = spawn(python, ['examples/office-demo.py', '--output', fixtureRoot, ...(remainingOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly ? ['--acceptance'] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
+ const serverErrors=[];server.stderr.on('data',chunk=>serverErrors.push(String(chunk)));
  let browser;
  try {
   const launch = await new Promise((resolve, reject) => {
@@ -1279,14 +1543,16 @@ async function browserAcceptance() {
    assert.equal(cli([...args, '--confirm', preview.confirmation]).id, done.id);
    return done;
   };
-  if (remainingOnly || reverseOnly || previewOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly) {
+  if (documentOnly || remainingOnly || reverseOnly || previewOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly) {
    browser = await chromium.launch({headless:true,channel:'chrome'});
    const page = await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
+   if(documentOnly)await fs.writeFile(path.join(output,'runtime.json'),JSON.stringify({node:process.version,chrome:browser.version(),channel:'chrome',python},null,2));
    await page.goto(launch.origin+'/#'+launch.token);
    await page.waitForFunction(() => document.getElementById('model').textContent === 'offline-fixture');
    let result,filename;
-   if(previewOnly){result=await reportPreviewAcceptance(page,cli,send);filename='report-preview-result.json';}
+   if(documentOnly){result=await reportDocumentAcceptance(page,cli,send);filename='report-document-result.json';}
+   else if(previewOnly){result=await reportPreviewAcceptance(page,cli,send);filename='report-preview-result.json';}
    else if(composerOnly){result=await composerAcceptance(page,cli,fixtureRoot);filename='composer-result.json';}
    else if(reviewOnly){result=await layoutReviewAcceptance(page);filename='layout-review-result.json';}
    else if(layoutOnly){result=await layoutAcceptance(page,cli);filename='layout-result.json';}
@@ -1432,13 +1698,14 @@ async function browserAcceptance() {
   if (browser) await browser.close();
   if (server.exitCode === null) {server.kill('SIGINT'); await Promise.race([once(server, 'exit'), new Promise(resolve => setTimeout(resolve, 5000))]);}
   if (server.exitCode === null) {server.kill('SIGTERM'); await once(server, 'exit');}
-  if(previewOnly){
+  if(documentOnly)await fs.writeFile(path.join(output,'fixture.stderr'),serverErrors.join(''));
+  if((previewOnly || documentOnly) && await fs.stat(path.join(fixtureRoot,'provider-requests.json')).then(()=>true,()=>false)){
    const requests=JSON.parse(await fs.readFile(path.join(fixtureRoot,'provider-requests.json'),'utf8'));
    assert.equal(requests.length,2,'Only the two explicit CLI setup sends may call the provider.');
-   const filename=path.join(output,'report-preview-result.json');
+   const filename=path.join(output,documentOnly?'report-document-result.json':'report-preview-result.json');
    const result=JSON.parse(await fs.readFile(filename,'utf8'));result.provider_requests=requests.length;
    await fs.writeFile(filename,JSON.stringify(result,null,2));
-   console.log(JSON.stringify({mode:'report-preview-provider-readback',requests:requests.length,expected:2}));
+   console.log(JSON.stringify({mode:documentOnly?'report-document-provider-readback':'report-preview-provider-readback',requests:requests.length,expected:2}));
   }
  }
 }

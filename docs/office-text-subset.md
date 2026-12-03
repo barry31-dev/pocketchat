@@ -207,3 +207,48 @@ failure/cancellation and receipt recovery keep their separate evidence. No
 source edit/delete, binary reading, real-provider quality or full P2/P3 outcome
 is claimed. Review and exact-candidate CI precede integration; publication
 status remains owned by [the release ledger](release-ledger.md).
+
+## Inspect structure and actual saved-version changes
+
+Open a report's **Preview**, then **Structure & changes**, or use
+`office report inspect --conversation CID --version VERSION_ID`. This read-only
+operation uses the same service in both clients and requires no model configuration
+or send consent. It returns the selected saved version, its content SHA-256,
+report-level source manifest, exact block text and comparison with its own saved
+predecessor. The first version has no predecessor. Historical and archived versions
+remain inspectable; this does not permit revising a stale or archived report.
+
+The versioned `pocketchat-report-document.v1` projection partitions the original
+body into heading, paragraph, list, simple pipe-table, fenced-code and separator
+blocks. Each has `id`, `kind`, `start`, `end` and literal `text`. Offsets count
+Unicode code points; concatenating all blocks reproduces the exact original body,
+including CRLF/LF, blank lines, citation markers and Unicode. Lists are opaque
+groups, tables are whole blocks, and escaped-pipe/inline-code tables and unsupported
+Markdown stay opaque paragraphs. This is a limited structure model, not a full
+CommonMark parser, Word layout model or per-paragraph citation verification.
+
+IDs are deterministic within this schema and the saved lineage. A whole unchanged
+block sequence retains every ID. Otherwise only a signature `(kind, exact text)`
+unique in both adjacent versions inherits its ID, even when moved. Changed blocks
+and ambiguous repeated text get new IDs; deleted identities do not resurrect.
+This conservative rule does not infer that two edited paragraphs are the same
+semantic object. Future targeted revision must bind the exact version and block
+identity/content, never an unqualified offset or a guessed correspondence.
+
+Comparison uses actual block text, independently of this identity policy. Its
+`equal`, `insert`, `delete` and `replace` spans contain complete before/after
+blocks; each side reconstructs its saved body. A move appears as removal plus
+addition, equal repeated text is not called an edit merely because its ID changed,
+and no-op revisions show no text changes. Changes are textual, not claims about
+improved prose, factual support or user approval.
+
+Reconstruction refuses more than 256 lineage records, 8 MiB cumulative UTF-8
+body text or 2048 blocks in any version, and refuses missing/foreign/cyclic
+lineage. It returns no partial model. Existing saved preview, Markdown and optional
+Word export remain available if structure is over budget. Browser errors stay in
+the owning preview; retry repeats only the local read, and close/navigation clears
+temporary structure. The local read may finish after close. No schema upgrade,
+backup change, saved-body rewrite or new report request is involved. Restart and
+restoration into a new workspace reproduce the same model. The
+[slice contract and evidence](review-report-document-v1.json) record this outcome
+and its limits; targeted revision and full P3 remain separate work.
