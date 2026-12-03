@@ -886,6 +886,8 @@ stderr 与退出码 2。输出不含发现令牌；预览与备份仍含用户�
 输入。备份含义和排除范围见[格式说明](formats.zh-CN.md)。
 Markdown 报告导出会在原样正文前附上所选不可变版本 ID 和会话来源映射（引用标签、来源
 ID、名称与 SHA-256）；CLI 与浏览器下载使用相同字节。
+Word 导出在文档 identifier 属性和可见的 `Report version:` 行中记录同一版本 ID；
+不承诺 Word ZIP 文件逐字节稳定。
 
 ### Office 日常会话操作
 

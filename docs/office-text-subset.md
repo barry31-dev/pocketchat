@@ -80,8 +80,9 @@ and its source map. Rollback is an ordinary revert of the implementation and
 contract files; private workspace data is preserved and is not downgraded in
 place.
 
-This contract is a planning and acceptance boundary. It does not claim that the
-slice is implemented, verified, integrated or released.
+This contract is the text-subset acceptance boundary. Implementation and bounded
+verification are recorded in [the delivery review](review-p3-text-delivery-v1.json);
+integration and formal publication are separate. It does not complete P2 or full P3.
 
 ## First implementation increment: Markdown export identity
 
@@ -147,3 +148,35 @@ in this checkpoint. Rollback: revert the guard, test and this checkpoint record;
 no workspace migration or user-data rewrite is involved.
 
 Evidence: docs/review-p3-stale-revision-v1.json and the exact local test output.
+
+## Delivery checkpoint: exact-version Markdown and Word
+
+The [delivery contract and evidence](review-p3-text-delivery-v1.json) combines
+the existing reviewed increments and adds saved-version identity to optional
+Word output. Markdown includes the exact version ID and source map before the
+unchanged body. Word records the same version ID in document properties and a
+visible version line; source names, citation labels and digests remain in its
+source manifest. Word is still an optional output, never an admitted input.
+
+The owned loopback browser fixture creates a sourced report, revises it from
+the CLI, revises again from the browser, reloads and downloads all three saved
+versions in both formats. It compares browser/CLI Markdown bytes and reopens
+actual Word files to verify version IDs, body changes and source manifests.
+This is deterministic adapter and file acceptance, not real-model quality or
+manual Word pagination acceptance.
+
+| Completion exit | Bounded behavior and evidence |
+|---|---|
+| Entry | Existing browser report cards and CLI report create/revise/export share one service; the cross-client fixture performs two revisions. |
+| Input and sending | Existing explicit text selection, disclosure, confirmation and eight-source/UTF-8 limits remain; service tests reject changed confirmation and foreign material before calling the adapter. Binary input stays disabled. |
+| Usable result | Three immutable versions can be previewed and exported; Markdown binds the source map and version, and Word carries the same version identity. Source manifests are not fact checks. |
+| Failure and cancellation | Existing focused tests cover failed/truncated/cancelled output, retained worker ownership, stale-target 409 refusal and definitive refusal preserving drafts without pending state. No partial output becomes a report. |
+| Recovery | CLI subprocesses reopen exact saved versions; receipt recovery avoids replay; browser reload retains three versions; store/service tests retain unknown receipts and stable Markdown bytes across restart. |
+| Data lifecycle | Existing archive/restore and new-directory backup recovery preserve source/version lineage. No new stored state, deletion mechanism or migration; exported copies remain the user's responsibility. |
+| Verification and help | Observed integration and missing-Word-identity failures precede correction. Matching tests, a real Chrome loopback run, lint and bilingual CLI/browser guidance are recorded with their exact scope. |
+| Integration and maintenance | Original source reviews are retained; the combined delivery requires its own incremental review and exact-candidate CI. Main integration is separately read back, never inferred from local tests or a branch push. Ordinary revert preserves workspace data. |
+
+The synthetic provider intentionally returns deterministic drafts; this does
+not verify semantic citation support, user approval of the prose, all five
+templates, PDF delivery, layout fidelity or full A10-A12. Those remain outside
+this text-only checkpoint.

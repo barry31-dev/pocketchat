@@ -16,7 +16,9 @@ pocketchat web --config ./pocketchat.json --data-dir ~/.pocketchat/office
 每份最多 12 KiB，一次最多八份、合计 48 KiB；当前模型上下文上限可能要求更少资料。
 上传只复制到本地；发送前确认框明确披露会话、当前选择和相关历史将传给所显示模型端点。
 
-完成后可预览、下载 Markdown/Word，或选择某一版本继续修订。旧版本不覆盖。停止操作先显示
+完成后可预览、下载 Markdown/Word；新修订须选择最新完成的版本，旧版仍可预览和导出。
+Markdown 在原样正文前附上所选版本 ID 与来源映射；Word 在文档属性及可见的
+`Report version:` 行中记录同一版本 ID。旧版本不覆盖。停止操作先显示
 Stopping，只有运行线程真正退出才释放工作槽；重启发现未完运行会显示 unknown，不自动再请求。
 重试之前回看错误和已有成果；网络回执未知不意味着原请求未执行。
 

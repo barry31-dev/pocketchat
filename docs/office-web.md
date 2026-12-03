@@ -63,6 +63,10 @@ call. Explicit retry after failure uses a new ID. A cancelled request retains
 its slot until its worker actually exits; no abrupt process kill or automatic
 resume. Restart classifies unfinished work as unknown. Confirmed old messages
 and report versions remain available; a report revision never overwrites them.
+Markdown downloads carry the selected report version and its source map before
+the unchanged body. Word downloads include the same version ID in document
+properties and a visible `Report version:` line. Select an older report card to
+export that version; a new revision must target the latest completed version.
 The root is a private operator-owned directory; this is not an OS sandbox against
 another process with the same account privileges.
 

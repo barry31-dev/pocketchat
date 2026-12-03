@@ -187,7 +187,7 @@ def dispatch(app, path, method, body=None):
             if parts[5] == 'view':
                 return result(artifact)
             if parts[5] == 'docx':
-                raw = render_docx(artifact['content'], artifact['sources'])
+                raw = render_docx(artifact['content'], artifact['sources'], parts[4])
                 mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
             elif parts[5] == 'md':
                 raw = render_markdown_report(artifact, parts[4])

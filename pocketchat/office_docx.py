@@ -5,7 +5,7 @@ import re
 from .office_store import MAX_REPLY_BYTES, OfficeError, text_value
 
 
-def render_docx(content, sources):
+def render_docx(content, sources, version_id=None):
     text_value(content, MAX_REPLY_BYTES, 'Report')
     try:
         from docx import Document
@@ -34,7 +34,7 @@ def render_docx(content, sources):
             p, text = doc.add_paragraph(style='List Bullet'), bullet[1]
         else:
             p, text = doc.add_paragraph(), line
-        for i, part in enumerate(text.split('**')):
+        for i, part in enumerate(re.split(r'\*\*(.*?)\*\*', text)):
             run = p.add_run(part)
             run.bold = bool(i % 2)
     if sources:
@@ -42,6 +42,9 @@ def render_docx(content, sources):
         doc.add_paragraph('These are the supplied source versions, not an independent fact check.')
         for i, source in enumerate(sources, 1):
             doc.add_paragraph('[%s] %s\nSHA-256: %s' % (source.get('citation', 'S%d' % i), source['name'], source['sha256']))
+    if version_id is not None:
+        doc.core_properties.identifier = version_id
+        doc.add_paragraph('Report version: ' + version_id)
     stream = io.BytesIO()
     doc.save(stream)
     return stream.getvalue()

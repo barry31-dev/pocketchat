@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased — version-bound text report delivery
+
+- Bind Markdown downloads to the selected immutable report version and its
+  conversation-scoped source map while preserving the report body.
+- Include the saved report version in Word document properties and a visible
+  version line, including historical versions after later revisions.
+- Refuse stale revision targets before sending; definitive refusals preserve
+  the draft without leaving a pending request.
+- Verify two browser/CLI revisions and all three versions' Markdown and optional
+  Word downloads with an owned loopback fixture; see the
+  [bounded text delivery contract](docs/office-text-subset.md).
+
+## Unreleased — DOCX literal text preservation
+
+- Preserve unmatched double-asterisk markers in exported report paragraphs,
+  headings and list items. Complete paired bold spans keep their formatting.
+- Add exact-version CLI export regressions for original and revised reports,
+  unchanged Markdown/source history and refusal to overwrite an existing file;
+  see the [bounded export contract](docs/office-docx-export.md).
+
 ## Unreleased — CLI setup navigation
 
 - Preserve credential-variable names when Keep is selected, including names

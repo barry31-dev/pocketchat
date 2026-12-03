@@ -1114,6 +1114,8 @@ bounded TXT/Markdown/CSV, not PDF/DOCX input. DOCX output needs the existing
 Markdown report downloads include the selected immutable version ID and its
 conversation-scoped source map (citation, source ID, name and SHA-256) before
 the unchanged report body. CLI and browser downloads use the same bytes.
+Word exports include that version ID in the document's identifier property and
+a visible `Report version:` line; Word ZIP bytes are not promised byte-stable.
 Native discovery and explicit file import/export/restore require no-follow,
 directory-descriptor I/O (currently macOS/Linux). They fail closed when unavailable;
 there is no insecure Windows fallback. Existing browser/legacy CLI behavior is

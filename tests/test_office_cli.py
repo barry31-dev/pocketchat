@@ -1,4 +1,6 @@
 """Process-boundary contracts for the additive office CLI."""
+import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -104,6 +106,62 @@ class OfficeCLITests(unittest.TestCase):
         code, result = self.cli('export', '--conversation', self.cid, '--version', version, '--format', 'md', '--out', str(out))
         self.assertEqual(code, 2)
         self.assertEqual(out.read_text(), exported)
+
+    @unittest.skipUnless(SECURE_IO and importlib.util.find_spec('docx'),
+                         'requires no-follow descriptor I/O and optional office extra')
+    def test_docx_export_preserves_literal_markers_in_exact_saved_versions(self):
+        from docx import Document
+        with self.open_store() as store:
+            source_id = store.get(self.cid)['sources'][0]['id']
+            versions = []
+            for index, content in enumerate(('# Original\nKeep **literal [S1]',
+                                             '# Revised\n**Bold** and **literal [S1]')):
+                run = store.begin(self.cid, 'literal-export-%d' % index,
+                                  dict(prompt='Report', intent='report', source_ids=[source_id],
+                                       revision_id=versions[0][0] if versions else None))
+                store.finish(run['id'], 'completed', content, None)
+                version = next(a['id'] for a in store.get(self.cid)['artifacts'] if a['run_id'] == run['id'])
+                versions.append((version, content))
+            saved = [store.artifact(self.cid, version) for version, _ in versions]
+            source = store.source(self.cid, source_id)
+        for index, (version, content) in enumerate(versions):
+            with self.subTest(version=index):
+                md_out = self.base / ('version-%d.md' % index)
+                code, result = self.cli('export', '--conversation', self.cid, '--version', version,
+                                        '--format', 'md', '--out', str(md_out))
+                self.assertEqual(code, 0, result)
+                markdown = md_out.read_text()
+                self.assertTrue(markdown.endswith('\n---\n\n' + content))
+                identity = json.loads(markdown.split('```json\n', 1)[1].split('\n```', 1)[0])
+                self.assertEqual(identity, {
+                    'version_id': version,
+                    'sources': [dict(id=source_id, citation='S1', name=source['name'],
+                                     sha256=source['sha256'])],
+                })
+                out = self.base / ('version-%d.docx' % index)
+                code, result = self.cli('export', '--conversation', self.cid, '--version', version,
+                                        '--format', 'docx', '--out', str(out))
+                self.assertEqual(code, 0, result)
+                data = out.read_bytes()
+                document = Document(io.BytesIO(data))
+                self.assertEqual(document.core_properties.identifier, version)
+                self.assertIn('Report version: ' + version,
+                              [p.text for p in document.paragraphs])
+                self.assertEqual(document.paragraphs[0].text, 'Original' if index == 0 else 'Revised')
+                self.assertEqual(document.paragraphs[1].text,
+                                 'Keep **literal [S1]' if index == 0 else 'Bold and **literal [S1]')
+                self.assertEqual([r.text for r in document.paragraphs[1].runs if r.bold],
+                                 [] if index == 0 else ['Bold'])
+                manifest = '\n'.join(p.text for p in document.paragraphs[2:])
+                self.assertIn(source['name'], manifest)
+                self.assertIn(source['sha256'], manifest)
+                code, result = self.cli('export', '--conversation', self.cid, '--version', version,
+                                        '--format', 'docx', '--out', str(out))
+                self.assertEqual(code, 2, result)
+                self.assertEqual(out.read_bytes(), data)
+        with self.open_store() as store:
+            self.assertEqual([store.artifact(self.cid, version) for version, _ in versions], saved)
+            self.assertEqual(store.source(self.cid, source_id), source)
 
     def test_offline_process_confirmation_and_recovery_disable_legacy_tools(self):
         from http.server import BaseHTTPRequestHandler

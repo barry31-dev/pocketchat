@@ -534,12 +534,21 @@ async function reverseExportAcceptance(page, cli) {
  const args=['report','revise','--conversation',c.id,'--version',old.id,'--prompt','Shorten it.','--request-id','reverse-export-revision'];
  const preview=cli(args),done=cli([...args,'--confirm',preview.confirmation]);assert.equal(done.status,'completed');
  await page.reload();await materialsPanel(page,true);await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===2);
+ const middle=cli(['conversations','show','--conversation',c.id]).artifacts[0];
+ assert.equal(middle.predecessor,old.id);
+ await page.locator('.artifact').first().getByRole('button',{name:'Revise',exact:true}).click();
+ await page.locator('#prompt').fill('Keep the next step and shorten the report again.');
+ await page.locator('#consent').check();await page.locator('#send').click();
+ await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===3 && !document.getElementById('prompt').disabled);
+ await page.reload();await materialsPanel(page,true);await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===3);
  const versions=cli(['conversations','show','--conversation',c.id]).artifacts;
- assert.equal(versions[1].id,old.id);assert.equal(versions[0].predecessor,old.id);
+ assert.equal(versions[2].id,old.id);assert.equal(versions[1].id,middle.id);
+ assert.equal(versions[0].predecessor,middle.id);
  const savedSources=cli(['conversations','show','--conversation',c.id]).sources;
  const expectedSources=materials.map(([name,text],i)=>({id:savedSources[i].id,name,citation:'S'+(i+1),sha256:createHash('sha256').update(text).digest('hex')}));
  const exports=[];
- for(const [index,label] of [[1,'old'],[0,'new']]){
+ const selectedVersions=[[2,'old'],[1,'first-revision'],[0,'new']];
+ for(const [index,label] of selectedVersions){
   const card=page.locator('.artifact').nth(index);
   // Open and dismiss the report preview with native keyboard activation.
   await card.getByRole('button',{name:'Preview',exact:true}).focus();await page.keyboard.press('Enter');
@@ -569,7 +578,7 @@ async function reverseExportAcceptance(page, cli) {
  for(const version of versions){
   const artifact=await page.evaluate(async ({cid,aid})=>(await fetch('/api/conversations/'+cid+'/artifacts/'+aid+'/view')).json(),{cid:c.id,aid:version.id});
   assert.deepEqual(artifact.sources.map(({id,name,citation,sha256})=>({id,name,citation,sha256})),expectedSources);
-  const label=version.id===old.id?'old':'new';
+  const label=selectedVersions.find(([index])=>versions[index].id===version.id)[1];
   const markdown=await fs.readFile(path.join(output,'reverse-'+label+'.md'),'utf8');
   assert.ok(markdown.endsWith(artifact.content));
   const fence=String.fromCharCode(96).repeat(3);
@@ -577,12 +586,16 @@ async function reverseExportAcceptance(page, cli) {
   assert.deepEqual(identity,{version_id:version.id,sources:expectedSources});
  }
  if(docxAvailable){
-  const docxRead=JSON.parse(execFileSync(python,['-c',"import json,sys; from docx import Document; print(json.dumps(['\\n'.join(p.text for p in Document(f).paragraphs) for f in sys.argv[1:]]))",...['old','new'].map(label=>path.join(output,'reverse-'+label+'.docx'))],{encoding:'utf8'}));
-  assert.notEqual(docxRead[0],docxRead[1]);assert.match(docxRead[0],/Risks/);assert.doesNotMatch(docxRead[1],/Risks/);
-  for(const text of docxRead)for(const source of expectedSources){assert.ok(text.includes('['+source.citation+'] '+source.name));assert.ok(text.includes(source.sha256));}
+  const docxRead=JSON.parse(execFileSync(python,['-c',"import json,sys; from docx import Document; docs=[Document(f) for f in sys.argv[1:]]; print(json.dumps([dict(text='\\n'.join(p.text for p in doc.paragraphs),version_id=doc.core_properties.identifier) for doc in docs]))",...selectedVersions.map(([,label])=>path.join(output,'reverse-'+label+'.docx'))],{encoding:'utf8'}));
+  assert.match(docxRead[0].text,/Risks/);assert.doesNotMatch(docxRead[1].text,/Risks/);
+  for(const [position,[index]] of selectedVersions.entries()){
+   const {text,version_id}=docxRead[position];
+   assert.equal(version_id,versions[index].id);assert.ok(text.includes('Report version: '+version_id));
+   for(const source of expectedSources){assert.ok(text.includes('['+source.citation+'] '+source.name));assert.ok(text.includes(source.sha256));}
+  }
  }
  await page.screenshot({path:path.join(output,'p1-reverse-exports.png')});
- return {two_browser_materials:true,cli_revision_preserves_predecessor:true,old_new_browser_markdown:true,exact_markdown_and_source_manifests:true,docx_readback:docxAvailable,docx_unavailable_named_refusal:!docxAvailable,keyboard_preview_escape:true,exports:exports.map(({filename,...row})=>({...row,file:path.basename(filename)}))};
+ return {two_browser_materials:true,two_cross_client_revisions:true,cli_revision_preserves_predecessor:true,old_new_browser_markdown:true,exact_markdown_and_source_manifests:true,docx_readback:docxAvailable,docx_version_identity:docxAvailable,docx_unavailable_named_refusal:!docxAvailable,keyboard_preview_escape:true,exports:exports.map(({filename,...row})=>({...row,file:path.basename(filename)}))};
 }
 
 async function usabilityAcceptance(page, cli) {
