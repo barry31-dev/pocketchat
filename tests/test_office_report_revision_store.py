@@ -494,7 +494,8 @@ class ReportRevisionStoreTests(unittest.TestCase):
         try:
             with self.assertRaises(sqlite3.DatabaseError): self._upgrade()
         finally:
-            self.store.db.set_authorizer(None)
+            # Python 3.9 needs a callable to restore unrestricted authorization.
+            self.store.db.set_authorizer(lambda *args: sqlite3.SQLITE_OK)
         self.assertFalse(self.store.db.in_transaction)
         self.assertEqual(office_backup.snapshot(self.store), before)
         run = self.store.begin(self.cid, 'upgrade-active', dict(

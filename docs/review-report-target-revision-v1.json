@@ -1,7 +1,7 @@
 {
   "schema": "pocketchat-review-record.v1",
   "candidate_base": "cd5a6c4824e499def3ed93f93cd2aa788ae23f93",
-  "review_status": "approved-technical-ci-pending",
+  "review_status": "approved-technical-final-ci-pending",
   "categories": [
     "docs",
     "python-tools",
@@ -9,8 +9,8 @@
   ],
   "tier": "high",
   "review_depth": "deep",
-  "rounds": 2,
-  "round_scope": "Full deep round one; new-diff-only remediation review in round two.",
+  "rounds": 3,
+  "round_scope": "Full deep round one; source-union/skip remediation new-diff round two; Python3.9 test cleanup new-diff round three.",
   "findings": [
     {
       "id": "R1-001",
@@ -27,6 +27,14 @@
       "fingerprint": "storage-foundation-six-memory-before-secure-io-skip",
       "reason": "Unsupported-host storage memory test mutates secure memory before capability skip; skip must precede setup.",
       "resolution": "Capability decorator skips before memory setup. Native full roundtrip passes and fresh unsupported import explicitly skips before mutations."
+    },
+    {
+      "id": "R3-001",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "python39-authorizer-none-test-cleanup",
+      "reason": "Candidate3ea0329 PR-context CI LinuxPython3.9.25 failed one of2104 tests after SQLite authorizer cleanup denied later reads. LocalPython3.9.6 reproduced identical traceback before fix.",
+      "resolution": "Test finally restores an allow-all callable instead of None. Actual denied upgrade, transaction rollback, exact snapshot and active-run refusal assertions remain intact. No runtime/product change."
     }
   ],
   "authority": {
@@ -89,7 +97,7 @@
     "failure_cancel": "Existing run/worker cancellation; invalid/oversized/stale operation never promotes, and old report/draft remain.",
     "restart_recovery": "Receipt replay reads original outcome; persisted browser draft and shared CLI status/export, explicit new-directory validated backup restore.",
     "data_lifecycle": "Original versions retained, explicit verified-backup v6 upgrade, source inheritance, archived reads and no in-place downgrade.",
-    "verification": "Local storage/request/CLI/authenticated HTTP/VM/Chrome and backup recovery verified in recorded fixtures. Full independent deep review plus bounded new-diff remediation review approved. Exact-candidate CI and main integration remain separate pending steps.",
+    "verification": "Local storage/request/CLI/authenticated HTTP/VM/Chrome and backup recovery verified in recorded fixtures. Full independent deep review and two bounded new-diff remediation reviews approved. Final candidate CI and main integration remain separate pending steps.",
     "documentation": "Paired CLI/browser manuals, formats, compatibility and text-subset limits updated with target operation, explicit opt-in upgrade, v3 backup, recovery and rollback."
   },
   "verification": [
@@ -168,9 +176,17 @@
       "status": "verified",
       "scope": "Final independent technical approval and parent process gates",
       "result": "Independent round two approved both finding closures and23 source hashes with no new findings. Parent16 process-document guards passed in0.031s;24 exact scoped paths,100 local Markdown links and23 hashes match; privacy/token/conflict and media/archive/.DS_Store checks clean. Final record edits describe approval/evidence only; source hashes remain identical to reviewed freeze."
+    },
+    {
+      "source_type": "external CI run and local run (V)",
+      "status": "verified",
+      "scope": "Candidate3ea0329, PR checkout8b049eaa; failed CI run47212405231 LinuxPython3.9.25 job144632985007; localPython3.9.6 and3.12.16",
+      "command": "python -m unittest tests.test_office_report_revision_store.ReportRevisionStoreTests.test_upgrade_write_transaction_and_active_run_failures_preserve_v5 -v",
+      "exit_code": 0,
+      "result": "CI found one error among2104 tests (20skips) in133.110s; local3.9 RED reproduced one not-authorized error after set_authorizer(None). With callable cleanup, the same complete test passes once on3.9.6 and once on3.12.16. Focused E9,F lint passes. Prior successful candidate jobs do not certify this new test-only commit; final candidate CI remains pending."
     }
   ],
-  "unverified_scope": "Exact-candidate CI pending at this source freeze. Main integration not performed; previous merge/PR-update/workflow-dispatch permission denials are not retried or bypassed. No tags/Releases/uploads. Real-provider quality, manual visual/Word typography acceptance, complete local suite/build/install and full P3 not run or incomplete as applicable. Actual Windows execution remains pending CI; local unsupported-host simulation is separate. Existing prior CJK renderer fidelity failure is unchanged.",
+  "unverified_scope": "Final candidate CI pending at source freeze. Prior candidate3ea0329 failed Python3.9 Linux/macOS on the same reproduced test authorizer cleanup; those results do not certify the new commit. Main integration not performed; previous merge/PR-update/workflow-dispatch permission denials are not retried or bypassed. No tags/Releases/uploads. Real-provider quality, manual visual/Word typography acceptance, complete local suite/build/install and full P3 not run or incomplete as applicable. Windows target-upgrade functionality is not implied by capability-skipped cases. Existing prior CJK renderer fidelity failure is unchanged.",
   "paths": [
     "pocketchat/office_report_revision.py",
     "pocketchat/office_store.py",
@@ -212,7 +228,7 @@
     "pocketchat/office_static/app.js": "68bfef3a8075bd3065d0c9d63a711f8e40c3603638a4b7271b4d27ce18ce671d",
     "pocketchat/office_static/index.html": "3c72538beef27587919e82bc8b13ca8b5f464f7f0793523d631411c08ba83fe7",
     "pocketchat/office_static/style.css": "fc48dc65b0d412df520b94d344f169aee2cb0ffa0454735a6fe07ae3e5fc4b81",
-    "tests/test_office_report_revision_store.py": "c2b6e056aaef643082c40ef0bba8c2d7fe8420a6857dfe77c8a875135c1202ec",
+    "tests/test_office_report_revision_store.py": "bfb8b754d056e28111daa894a606bb5d5d512be2e72f4a618f30a08733a7e13e",
     "tests/test_office_report_revision.py": "46379481016f2daa67046754fbaf444534a6909c39c84c004cb1111f8ab83233",
     "tests/test_office_report_revision_browser.py": "0d0831d490326fdfd44137b2cdc5ba361e3eed6b29a13e38915ec04b3e10ce59",
     "tests/office_p1_browser.cjs": "8087af144e784227448838757a7d83f1a2e3e9f1a4b4a43b1778dd918921b206",
@@ -249,6 +265,15 @@
       "decision": "approved",
       "findings": [],
       "result": "Both fingerprints independently verified fixed. Original browser archive with two completed historical targets validates. Retained coordinated tamper refuses before store/destination access. No broad suite repeated. Actual CI, Windows and final integration remain separate."
+    },
+    {
+      "reviewer_id": "01a23d28-64aa-7440-a714-a87e75f922d1",
+      "round": 3,
+      "depth": "deep",
+      "scope": "Two-line test cleanup plus relevant record/evidence; all23 final hashes verified; no runtime changes.",
+      "decision": "approved",
+      "findings": [],
+      "result": "Observed Linux3.9 CI and local3.9 RED; focused3.9/3.12 GREEN inspected. Denial injection, no-active-transaction, exact-snapshot and active-run/schema5 assertions all retained. No broad reruns."
     }
   ]
 }
