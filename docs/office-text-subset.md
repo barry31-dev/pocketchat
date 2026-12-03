@@ -180,3 +180,30 @@ The synthetic provider intentionally returns deterministic drafts; this does
 not verify semantic citation support, user approval of the prose, all five
 templates, PDF delivery, layout fidelity or full A10-A12. Those remain outside
 this text-only checkpoint.
+
+## Input checkpoint: inspect the saved text copy
+
+The [material delivery contract and evidence](review-p3-material-delivery-v1.json)
+adds readback of an existing immutable text source to the current report loop.
+Open **Materials & drafts**, then the source's separate **View** button, or run
+office CLI `materials show --conversation CID --source SID`. Both return the
+same saved text, full SHA-256, byte count and conversation-scoped S label.
+Viewing does not select the source or send a model request. The original host
+file is not reopened; importing changed text creates a distinct saved copy.
+
+The current-dialog Chrome fixture reads both uploaded sources through the CLI
+and browser before selecting them, creating a report, revising across clients
+twice and downloading all three exact versions. A separate viewer fixture
+checks literal HTML as inert text, keyboard open/close, old-copy retention and
+390-pixel phone bounds without a provider request. CLI subprocess coverage
+also reads archived sources and both copies after backup restoration into a
+new workspace; foreign ownership is refused without disclosing source text.
+
+ChatGPT's frozen-input/history findings and Claude's explicit admission and
+file-lineage findings are adapted as inspectable local snapshots. They do not
+establish citation truth or provider quality. Source IDs, storage and backup
+formats are unchanged. Existing source admission, send confirmation, report
+failure/cancellation and receipt recovery keep their separate evidence. No
+source edit/delete, binary reading, real-provider quality or full P2/P3 outcome
+is claimed. Review and exact-candidate CI precede integration; publication
+status remains owned by [the release ledger](release-ledger.md).

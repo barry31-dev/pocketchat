@@ -1,0 +1,202 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "bc84088cd90082d715e521f7c38478bd3d103c70",
+  "source_candidate": "89cb9a27fac3676708acceddcc4ab4cbb5ad188b",
+  "review_status": "approved-no-actionable-findings",
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 1,
+  "round_scope": "new-diff",
+  "findings": [],
+  "slice_contract": {
+    "goal": "Complete the existing text-report input loop by integrating immutable saved-material readback into the current browser materials dialog and office CLI, then exercise read/select/report/revision/export against the same selected snapshots.",
+    "not_doing": "Binary reading, source mutation/deletion, provider or credential changes, a new storage format, full P2/P3, formal publication or bypassing denied GitHub PR actions.",
+    "write_scope": [
+      "pocketchat/office_service.py",
+      "pocketchat/office_cli.py",
+      "pocketchat/office_static/app.js",
+      "pocketchat/office_static/index.html",
+      "pocketchat/office_static/style.css",
+      "tests/test_office_service.py",
+      "tests/test_office_cli.py",
+      "tests/test_office_web.py",
+      "tests/test_office_materials_browser.py",
+      "tests/test_office_material_delivery.py",
+      "tests/office_materials_browser.cjs",
+      "tests/office_p1_browser.cjs",
+      "docs/cli.md",
+      "docs/cli.zh-CN.md",
+      "docs/office-web.md",
+      "docs/office-web.zh-CN.md",
+      "docs/office-text-subset.md",
+      "docs/review-office-materials-readback-v1.json",
+      "docs/handovers/2026-11-16-office-materials-readback.md",
+      "docs/review-p3-material-delivery-v1.json",
+      "CHANGELOG.md"
+    ],
+    "done_when": "Observe the missing CLI readback regression before integration; show the exact immutable source copy, digest and label in both clients without selecting or sending; retain old copies across changed import, archive/restart/backup restore; refuse foreign/stale/asynchronous view results; run real Chrome on the current dialog layout and continue from viewed text through report revisions and exact-version exports. Review the new integration diff and bind all evidence to its actual candidate.",
+    "evidence_location": "This record, original source review, matching regression and browser fixtures, and private raw command/download artifacts.",
+    "budget_stop": "One input-loop integration package. Preserve existing source reviews and green checks; rerun only affected behavior. Stop conflicting writes or unavailable authority; do not duplicate the binary parser or change accounts.",
+    "rollback": "Ordinary revert of additive readback and integration changes; stored source/report history and backup formats stay unchanged. The reviewed parent remains a separately verified checkpoint."
+  },
+  "references": {
+    "source_type": "reverse-engineering finding (R)",
+    "status": "verified",
+    "scope": "Reuse of the versioned synthesis M01/M03/M05/M08: ChatGPT R-G-CTX/R-G-STORE/R-G-FLOW and Claude R-C-CTX/R-C-RESTORE/R-C-FLOW; no new original research or target run.",
+    "decision": "Adapt frozen input, durable history and explicit admission to a user-readable saved copy. Viewing is read-only and grants no source selection or provider send. Neither reference line proves source-view correctness, HTML safety or office-format quality; local boundary and browser tests supply those checks."
+  },
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27.0 arm64; system CPython 3.9.6; one real CLI subprocess lifecycle regression before source integration",
+      "command": "python3 -m unittest tests.test_office_material_delivery -v",
+      "exit_code": 1,
+      "result": "Observed RED: materials show refused as invalid argparse action (only add existed). One test executed; no dependency/import failure."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27.0 arm64; CPython 3.12.16, python-docx 1.2.0; shared service, HTTP ownership/auth, CLI subprocesses, immutable source lifecycle and viewer races",
+      "command": "python -m unittest tests.test_office_material_delivery tests.test_office_service tests.test_office_cli tests.test_office_web tests.test_office_materials_browser -v",
+      "exit_code": 0,
+      "result": "61 tests passed in 26.435 seconds; no skips. Includes deleted originals, changed reimport, archived read, new-directory backup restoration, foreign-source refusal, no-provider readback and four viewer async/identity races."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Original material browser fixture against current modal materials layout; owned loopback service",
+      "command": "node tests/office_materials_browser.cjs",
+      "exit_code": 1,
+      "result": "Observed integration RED: old fixture waited for hidden View while the current Materials & drafts dialog was closed. Adapted fixture opens that dialog on load and reload; no runtime layout rollback."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Node 24.22.3; real headless Chrome 158.0.8127.89; owned loopback fixture; same optional-office Python runtime",
+      "command": "OFFICE_PYTHON=<office-extra interpreter> OFFICE_OUTPUT=<private evidence directory> node tests/office_materials_browser.cjs",
+      "exit_code": 0,
+      "result": "Current materials dialog passed: full CLI/browser snapshot/digest after original deletion, literal HTML inert, View does not select, Enter/Escape, old copy after reimport/archive/restore/reload, phone 390-pixel viewport and dialog bounds, zero page errors and zero provider requests. Screenshots retained; visual rendering inspection unavailable in this client."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Same Node/Chrome/optional-office runtime; continuous input-to-output fixture",
+      "command": "OFFICE_REVERSE_EXPORT_ONLY=1 OFFICE_PYTHON=<office-extra interpreter> OFFICE_OUTPUT=<private evidence directory> node tests/office_p1_browser.cjs",
+      "exit_code": 0,
+      "result": "Read both saved sources through CLI and browser while unselected; View retained selection and keyboard focus and created no run. Explicit selection then browser report, CLI revision, browser revision and reload; six Markdown/Word downloads across three exact versions. Browser/CLI Markdown bytes, actual Word version identifiers and source manifests agree; zero page errors. The second revision fixture returns deterministic repeated prose, so only identity/lineage is verified for that step."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Node 24.22.3; real current app handlers in a controlled VM, not real provider or browser rendering",
+      "command": "OFFICE_RACE_ONLY=1 node tests/office_p1_browser.cjs",
+      "exit_code": 0,
+      "result": "23 existing app state-machine regressions passed after preserving both the event listener dispatch and current dialog open/close behavior in the merged test harness."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.12.16; public process/docs guards, Ruff 0.17.3 CI rules and current change whitespace",
+      "command": "python -m unittest tests.test_release_process_docs -v; ruff check --select E9,F pocketchat tests; git diff HEAD --check",
+      "exit_code": 0,
+      "result": "16 docs guards passed; all lint checks passed; no whitespace errors. No full local suite or build repeated."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Exact 21-path delta and non-self hashes; changed public content and documentation references",
+      "command": "python inline scope/hash/link/privacy assertions; git diff --cached --check",
+      "exit_code": 0,
+      "result": "21 changed paths and 20 non-self hashes agree; 56 local documentation links resolve; no conflict markers, private paths, token markers, control characters or whitespace defects. Staged file list contains no media, archives or .DS_Store."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Fresh-context independent standard integration review, source/artifact readback only",
+      "exit_code": 0,
+      "result": "No actionable findings. Reviewer independently checked the full incremental diff, all content hashes, all six saved exports, exact Markdown bytes, version/source manifests and lineage. Final metadata completed after approval; reviewed non-self content unchanged."
+    }
+  ],
+  "unverified_scope": "Exact final-candidate CI and main integration pending at source freeze; external receipts record later outcomes. Local full product suite/build not run for this additive adapter slice. Real-provider quality, human usability, screenshot visual inspection, manual Word layout, a second substantive revision transformation, other local platforms, binary reading and full P2/P3 not run. Formal publication not performed.",
+  "round_decision": "review",
+  "source_candidates": [
+    {
+      "sha": "89cb9a27fac3676708acceddcc4ab4cbb5ad188b",
+      "source_type": "current code/tests/schema (C)",
+      "status": "verified",
+      "scope": "Original 18-path immutable-material source candidate and its independent approved two-round review; base fdf823f6227ad000f3aae584a1db5fa0f94029eb is an ancestor of current main. Published identity verified. This evidence covers the original implementation, not this current-layout integration delta.",
+      "review_record": "docs/review-office-materials-readback-v1.json"
+    }
+  ],
+  "completion_exits": {
+    "entry": "Current browser Materials & drafts / separate View and native office materials show share one read-only source endpoint.",
+    "input": "Owned saved source IDs only. Existing TXT/Markdown/CSV admission and size limits remain; host paths are not reopened and binary reading stays closed.",
+    "usable_result": "Full text, source identity, digest, bytes and S label agree in both clients; viewed snapshots feed selected reports and exact-version exports.",
+    "failure_cancellation": "Foreign/mismatched IDs fail closed; closing, switching or newer viewing invalidates pending results. Named read errors remain visible; no provider operation or receipt needs cancellation.",
+    "recovery": "Fresh CLI processes and browser reload read saved copies. New-directory backup restore retains old/new copies and archived state.",
+    "data_lifecycle": "Existing immutable source and archive/backup lifecycle; no new stored state, migration, mutation or deletion. Temporary viewer text cleared on close.",
+    "verification_help": "Observed missing-action RED, old-layout fixture failure, focused checks and current-dialog Chrome acceptance; matching bilingual CLI/browser guidance.",
+    "integration_maintenance": "Original source review reused; fresh standard integration-diff review approved with no findings. Final candidate and exact CI receipts are external to the frozen source tree. Main integration remains separate under existing credential restrictions; ordinary revert retains source history."
+  },
+  "paths": [
+    "CHANGELOG.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/handovers/2026-11-16-office-materials-readback.md",
+    "docs/office-text-subset.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/review-office-materials-readback-v1.json",
+    "docs/review-p3-material-delivery-v1.json",
+    "pocketchat/office_cli.py",
+    "pocketchat/office_service.py",
+    "pocketchat/office_static/app.js",
+    "pocketchat/office_static/index.html",
+    "pocketchat/office_static/style.css",
+    "tests/office_materials_browser.cjs",
+    "tests/office_p1_browser.cjs",
+    "tests/test_office_cli.py",
+    "tests/test_office_material_delivery.py",
+    "tests/test_office_materials_browser.py",
+    "tests/test_office_service.py",
+    "tests/test_office_web.py"
+  ],
+  "file_hashes": {
+    "CHANGELOG.md": "0a006d06ed9ec90c3498bcb9d89eb7ddce653e1eaa481946ed3f3755f99e0074",
+    "docs/cli.md": "511ffc676dce93cb0df4b28976cfb4fe3251d78fddcdfd6c56ceae6b08e44f60",
+    "docs/cli.zh-CN.md": "2ab9581461e25b40c7db9c150bf42baa46026ad22f0313b62a965008e41189f8",
+    "docs/handovers/2026-11-16-office-materials-readback.md": "23223b47be2909bec6177822717af79195381efc58707d0bd65ef5fc3ab08cc3",
+    "docs/office-text-subset.md": "4b9d70567d6e7496075b133d2e6eabf2243618346bf97af3b6b9f6536acb9b4d",
+    "docs/office-web.md": "3f6397652e336776ea5d23a19b84a3e7a02845d66b7c78200bfddc15a0487612",
+    "docs/office-web.zh-CN.md": "043d84bdb77597869823a56be5b61b7afb3cd6613ec2b22bd471cd5f02d42bb9",
+    "docs/review-office-materials-readback-v1.json": "22f8c885af515a68a8e1f215f69c246548133f7bf2fe6c6ecfa36ea2da2072e8",
+    "pocketchat/office_cli.py": "9d9591bbcb74873eccf636991a1abeeaeb40fc756dcbdaab75e00d86e1b02cc9",
+    "pocketchat/office_service.py": "6b0b897617c3322de5335a4a902ed8dd0b4c8a62e13a7cdc91eb8d3acb24996c",
+    "pocketchat/office_static/app.js": "5d7ef13147a2a5abe744f8d42cb1ca288ef5e35ee193d8c237cff3d1fb143838",
+    "pocketchat/office_static/index.html": "d684d0e0ebf9bafce30819fca07a7e0e403ec8fc53e4653f6c27e3d4a26b0214",
+    "pocketchat/office_static/style.css": "c56e15bdd0b4d483d525ad1bb0d4b16aad3bb0249ca9b5e21b341d812b958735",
+    "tests/office_materials_browser.cjs": "ce2a1300c514aacb071aa9f1ac6afa4fd3a00633075f60f1e7b6477f1a897fb1",
+    "tests/office_p1_browser.cjs": "32e55683fd03a256a7c704ee668af4ac24687f8b54406d53aa287af37806edbc",
+    "tests/test_office_cli.py": "7ba24b19a9dc9fcb3eaccade9c06a17b95df8a5fe8018892ed27515a17f4f602",
+    "tests/test_office_material_delivery.py": "cfe8d04a1bfa8488ab9079cefa314dafa4f9d6ae2c08ce04281b83daab66f3d7",
+    "tests/test_office_materials_browser.py": "a2a916b4136a981c240b1efaf45e7ee407f4dccb082db5eeebb96ed35de347d2",
+    "tests/test_office_service.py": "ece04f95d0adeb404e553d33d1e46e1d6cd45bac370f1984f1a473011d06c725",
+    "tests/test_office_web.py": "42549b1be23b2d7ba4963cbbab9852b58ffb90c662593b8cc226cc8b50caf978"
+  },
+  "candidate_binding": "candidate_base plus exact paths and non-self file hashes; final Git SHA and CI receipts are retained outside the frozen source tree.",
+  "approval": "approved-bounded-text-material-integration",
+  "review_history": [
+    {
+      "reviewer_id": "01a23c01-1f01-7cb2-b40c-d2ae8663e5c5",
+      "phase": "independent-standard-integration-diff",
+      "status": "approved-no-actionable-findings",
+      "coverage": "All 21 paths and 20 non-self hashes independently verified against index/worktree; original source review reused. Static ownership, text rendering, selection/consent, close/switch/newer-view isolation, current stacked dialogs and preservation of current upload/navigation handlers inspected. Eight supplied logs inspected, six exports independently reopened and version/source/Markdown/predecessor assertions passed. Zero viewer provider calls and three synthetic report calls confirmed. No test or browser reruns; independent scope/hash/artifact assertions and cached diff check exited 0.",
+      "limits": "Screenshot appearance, real-provider semantics, second substantive prose transformation, manual Word layout, exact-candidate CI, main integration and publication are outside this approval."
+    }
+  ]
+}

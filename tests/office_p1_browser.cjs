@@ -43,7 +43,8 @@ async function raceAcceptance() {
   prepend(...children) {for (const c of children) if (typeof c !== 'string') c.parent = this; this.children.unshift(...children);}
   replaceChildren(...children) {this._text = ''; this.children = []; this.append(...children);}
   setAttribute(key, value) {this.attributes[key] = value;}
-  addEventListener(type, listener) {this.listeners ??= {};this.listeners[type]=listener;}
+  addEventListener(name, listener) {this.listeners ??= {}; (this.listeners[name] ??= []).push(listener);}
+  dispatchEvent(event) {for (const listener of this.listeners?.[event.type] || []) listener(event);}
   focus() {} scrollIntoView() {} close() {this.open=false;} show() {this.open=true;} showModal() {this.open=true;}
   remove() {if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this);}
   querySelectorAll(selector) {
@@ -526,10 +527,27 @@ async function reverseExportAcceptance(page, cli) {
  await materialsPanel(page,false);await page.locator('#new-chat').click();
  await page.locator('#upload').setInputFiles(materials.map(([name,text])=>({name,mimeType:'text/plain',buffer:Buffer.from(text)})));
  await page.waitForFunction(()=>document.querySelectorAll('.source').length===2 && !document.getElementById('prompt').disabled);
+ const c=cli(['conversations','list']).items[0];
+ const savedSources=cli(['conversations','show','--conversation',c.id]).sources;
+ // Review the same saved snapshots in both clients before explicitly selecting them.
+ for(const [index,[name,text]] of materials.entries()){
+  const saved=cli(['materials','show','--conversation',c.id,'--source',savedSources[index].id]);
+  assert.equal(saved.text,text);assert.equal(saved.sha256,createHash('sha256').update(text).digest('hex'));
+  const selected=page.locator('.source').nth(index).locator('input');await selected.uncheck();
+  const view=page.getByRole('button',{name:'View saved material '+name,exact:true});
+  await view.focus();await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.getElementById('material-text').textContent.length>0);
+  assert.equal(await page.locator('#material-text').textContent(),saved.text);
+  assert.ok((await page.locator('#material-meta').textContent()).includes(saved.sha256));
+  assert.equal(await selected.isChecked(),false,'Viewing must not select material.');
+  await page.keyboard.press('Escape');await page.locator('#material-preview').waitFor({state:'hidden'});
+  assert.equal(await view.evaluate(e=>document.activeElement===e),true);
+  await selected.check();
+ }
+ assert.equal(cli(['conversations','show','--conversation',c.id]).runs.length,0,'Viewing must not create a run.');
  await materialsPanel(page,false);await page.locator('#report-toggle').click();await page.locator('#prompt').fill('Make another report.');
  await page.locator('#consent').check();await page.locator('#send').click();
  await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===1 && !document.getElementById('prompt').disabled);
- const c=cli(['conversations','list']).items[0];
  const old=cli(['conversations','show','--conversation',c.id]).artifacts[0];
  const args=['report','revise','--conversation',c.id,'--version',old.id,'--prompt','Shorten it.','--request-id','reverse-export-revision'];
  const preview=cli(args),done=cli([...args,'--confirm',preview.confirmation]);assert.equal(done.status,'completed');
@@ -544,7 +562,6 @@ async function reverseExportAcceptance(page, cli) {
  const versions=cli(['conversations','show','--conversation',c.id]).artifacts;
  assert.equal(versions[2].id,old.id);assert.equal(versions[1].id,middle.id);
  assert.equal(versions[0].predecessor,middle.id);
- const savedSources=cli(['conversations','show','--conversation',c.id]).sources;
  const expectedSources=materials.map(([name,text],i)=>({id:savedSources[i].id,name,citation:'S'+(i+1),sha256:createHash('sha256').update(text).digest('hex')}));
  const exports=[];
  const selectedVersions=[[2,'old'],[1,'first-revision'],[0,'new']];
@@ -595,7 +612,7 @@ async function reverseExportAcceptance(page, cli) {
   }
  }
  await page.screenshot({path:path.join(output,'p1-reverse-exports.png')});
- return {two_browser_materials:true,two_cross_client_revisions:true,cli_revision_preserves_predecessor:true,old_new_browser_markdown:true,exact_markdown_and_source_manifests:true,docx_readback:docxAvailable,docx_version_identity:docxAvailable,docx_unavailable_named_refusal:!docxAvailable,keyboard_preview_escape:true,exports:exports.map(({filename,...row})=>({...row,file:path.basename(filename)}))};
+ return {two_browser_materials:true,cli_browser_readback_before_selection:true,view_does_not_select_or_send:true,view_keyboard_focus_return:true,two_cross_client_revisions:true,cli_revision_preserves_predecessor:true,old_new_browser_markdown:true,exact_markdown_and_source_manifests:true,docx_readback:docxAvailable,docx_version_identity:docxAvailable,docx_unavailable_named_refusal:!docxAvailable,keyboard_preview_escape:true,exports:exports.map(({filename,...row})=>({...row,file:path.basename(filename)}))};
 }
 
 async function usabilityAcceptance(page, cli) {

@@ -129,6 +129,13 @@
   OF01–OF10, and prioritize the bounded P2 document-reading dependency before
   writing/export and deterministic spreadsheet work. No runtime change or release.
 
+## Unreleased — text material readback
+
+- Added matching Web View and office CLI materials show for owned immutable
+  TXT/Markdown/CSV copies with full text/hash/S labels and no model call.
+- Reject foreign reads and discard stale browser viewer responses.
+
+
 ## Unreleased — DOCX package check
 
 - Add read-only bounded DOCX package checks to the office CLI, with explicit

@@ -313,3 +313,12 @@ or search match closes it and focuses the chosen content. New chat restores
 the welcome shortcuts. Panel visibility is temporary; saved content and tab
 drafts use the existing storage rules. See [layout contract](chat-layout.md)
 for the implementation, reference limits and recorded verification.
+
+### Inspect an existing text copy
+
+Open **Materials & drafts** to reach each material row and its separate **View** button. A keyboard-closeable dialog shows
+full immutable text, its S label, bytes and complete SHA-256. Enter opens and
+Escape/Close returns. Text is not HTML; viewing does not select it or send a
+request. Conversation switches/newer View discard pending old results. Matching
+CLI: `materials show`; see [the CLI contract](cli.md#read-a-saved-material-copy).
+This does not enable PDF/DOCX reading or turn S labels into verified citations.
