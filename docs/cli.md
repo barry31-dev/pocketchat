@@ -1117,6 +1117,12 @@ conversation-scoped source map (citation, source ID, name and SHA-256) before
 the unchanged report body. CLI and browser downloads use the same bytes.
 Word exports include that version ID in the document's identifier property and
 a visible `Report version:` line; Word ZIP bytes are not promised byte-stable.
+Word exports support native simple rectangular pipe tables (2-8 columns, at
+most 2048 cells), flat unindented bullet/decimal lists with explicit starts and
+restarts, six heading levels and literal fenced code. Unsupported, ragged or
+oversized tables stay complete literal text. This is a small presentation
+subset; Markdown retains exact original syntax. See
+[Word export details](office-docx-export.md#structured-word-export-increment).
 Native discovery and explicit file import/export/restore require no-follow,
 directory-descriptor I/O (currently macOS/Linux). They fail closed when unavailable;
 there is no insecure Windows fallback. Existing browser/legacy CLI behavior is

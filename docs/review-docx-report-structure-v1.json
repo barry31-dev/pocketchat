@@ -1,0 +1,265 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "aca6d18d9b1aaff24c759a39b317fbec06f2ea13",
+  "review_status": "approved-no-actionable-findings",
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 1,
+  "round_decision": "review",
+  "round_scope": "full",
+  "findings": [
+    {
+      "priority": 2,
+      "title": "Preserve unsupported table rows regardless of projected kind",
+      "status": "fixed-approved",
+      "resolution": "Export-only candidate grouping keeps adjacent unsupported pipe rows literal regardless of paragraph/list/heading/code classification; shared projection is unchanged."
+    },
+    {
+      "priority": 2,
+      "title": "Revalidate delimiter cells after exact boundary splitting",
+      "status": "fixed-approved",
+      "resolution": "Validate every delimiter cell after one optional boundary is stripped, refusing empty/malformed delimiter cells."
+    }
+  ],
+  "slice_contract": {
+    "goal": "Export an exact saved text report through both existing clients as an editable Word document with native simple tables, flat numbered/bulleted lists, headings and literal fenced code. Reuse the lossless report segmentation and preserve saved versions and source identity.",
+    "not_doing": "No report write, targeted model revision, workspace migration, binary input, provider request, PDF backend, full Markdown renderer, five-template completion, pixel-perfect layout, full A11 acceptance, release or GitHub permission bypass.",
+    "done_when": "Meaningful pre-implementation RED and matching GREEN prove native editable simple tables with repeated headers, real list numbering including explicit starts/restarts, closed fenced-code text without inline parsing, all six heading levels, lossless literal fallback for unsupported tables and unchanged source/version metadata. Real CLI and authenticated browser downloads select two distinct saved versions, survive archive/reopen/backup restore, and preserve original records without provider calls. Existing overwrite/ownership/missing-extra refusals remain. Inspect actual DOCX parts and render the bounded bilingual, long-table fixture with the bundled renderer when available; distinguish structural, rendered and human-quality evidence. Independent review, focused regression/lint, exact source scope, published identity commit and PR-context CI are recorded separately from main integration.",
+    "write_scope": [
+      "pocketchat/office_docx.py",
+      "pocketchat/office_report.py",
+      "tests/test_office_docx.py",
+      "tests/test_office_docx_delivery.py",
+      "tests/office_p1_browser.cjs",
+      "docs/office-text-subset.md",
+      "docs/office-docx-export.md",
+      "docs/office-web.md",
+      "docs/office-web.zh-CN.md",
+      "docs/cli.md",
+      "docs/cli.zh-CN.md",
+      "docs/review-docx-report-structure-v1.json",
+      "CHANGELOG.md"
+    ],
+    "evidence_location": "This record and matching tests; private RED/GREEN, downloaded DOCX, structural/render checks and CI receipts outside the repository.",
+    "budget_stop": "One bounded export outcome. Keep original raw report/Markdown authoritative. Unsupported or over-budget table syntax remains literal rather than partially dropping cells; do not widen into targeted revision or install a rendering backend. Record any unavailable visual/real-Word checks as not run.",
+    "rollback": "Revert only this exporter, shared segmentation refactor, matching tests and documentation. No stored report, receipt, source, database version or backup format changes."
+  },
+  "design": {
+    "alternatives": "A second Markdown parser can disagree with the saved structure model; a full external conversion engine adds dependencies and execution surface. Adapt the existing deterministic segmentation into a shared iterator, leaving its identity/diff semantics and inspection bounds unchanged. Word export consumes only that iterator, retaining the existing optional python-docx boundary.",
+    "tables": "Only simple rectangular pipe tables with 2-8 columns, matching separator cells and at most 2048 cells become native Word tables; alignment markers set cell paragraph alignment, the first row repeats across pages, and widths fit the existing margins. Escaped pipes, inline-code pipes, ragged rows and over-budget tables remain exact literal lines. No cells are silently padded or discarded. Adjacent boundary pipes are counted as empty cells by the exporter, while projection classification remains unchanged; unsupported classification remains literal. Export-only candidate grouping includes adjacent unsupported pipe rows across projected list/heading/code kinds, preserving each whole rejected candidate literally; separator cells are revalidated after exact boundary splitting.",
+    "lists": "Flat unindented bullet/decimal items use native Word numbering. Decimal starts and explicit discontinuities/restarts retain their displayed values and dot/parenthesis suffix. Indented/nested and continuation lines remain literal paragraphs; no nested-list semantics are inferred.",
+    "code": "Closed backtick/tilde fences become literal monospaced code paragraphs; fence markers and optional language labels are presentation syntax. Unclosed fences remain literal including the opening marker. Code content never becomes a heading/list/table/bold span, field, external relationship or executable content.",
+    "compatibility": "Keep current font/margins, complete-bold-span behavior, source manifest, visible version marker, core-property version ID and existing export endpoints. Markdown and all persistence remain unchanged; render-only conversion may normalize line endings and remove supported Markdown presentation syntax. Unsupported constructs remain literal. Export remains available independently of the report-lineage inspection budget."
+  },
+  "references": {
+    "source_type": "reverse-engineering finding (R) and project interpretation",
+    "status": "verified",
+    "scope": "Versioned synthesis M03/M04/M08: ChatGPT R-G-STORE/R-G-FLOW studied desktop/Codex host and Claude R-C-RESTORE/R-C-FLOW Code CLI 2.1.316. Reuse the already consumed snapshot; no new target execution.",
+    "decision": "Adopt immutable version/source identity and independently accepted deliverables. Both reference lines leave Word syntax, native numbering, pagination and citation correctness unproved; local package/readback/render evidence must carry those claims. No consumer-web equivalence or proprietary source copying."
+  },
+  "implementation_plan": [
+    "Write discriminating core structure/fallback tests and real-client export checks; observe native-table/list/code RED before runtime edits.",
+    "Extract the unchanged lossless segmentation iterator and render its limited supported blocks using native Word structures, retaining literal fallback and existing optional dependency refusal.",
+    "Run matching core/client/model regressions, validate downloaded OOXML, render owned bilingual and multipage fixtures, update paired documentation and record actual limits.",
+    "Freeze source hashes, obtain independent standard review, commit/push with published identity and observe the actual PR-context CI checkout; do not bypass denied integration permissions."
+  ],
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS; CPython 3.12.16, python-docx 1.2.0; before runtime edits",
+      "command": "python -m unittest tests.test_office_docx.StructuredDocxTests -v",
+      "exit_code": 1,
+      "result": "7 tests ran: 6 expected failures for missing native tables/numbering/headings4-6 and interpreted fenced code; existing inert-content negative passed. A separate real CLI RED exported successfully but had zero required native tables. No dependency/import failure."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Same runtime; structured exporter and unchanged projection contract",
+      "command": "python -m unittest tests.test_office_docx tests.test_office_report_document -v",
+      "exit_code": 0,
+      "result": "25 tests passed in 2.791 seconds. Native tables/alignments/repeated header, real decimal starts/restarts and suffixes, code literals, six heading levels, unsupported/budget fallback, inert text/source identity and all 14 saved-projection tests."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Additional empty-edge-cell discriminating regression after first green",
+      "command": "python -m unittest tests.test_office_docx.StructuredDocxTests.test_edge_empty_cells_are_counted_without_silently_dropping_extra_cells -v; python -m unittest tests.test_office_docx -v",
+      "exit_code": 0,
+      "result": "Observed expected RED first (valid empty edge cells were refused). Corrected exporter-only row splitting, leaving the projection classifier unchanged. All final 12 core tests passed in 1.676 seconds, including exact 2048-cell and over-budget literal fallback. Ragged extra empty columns are preserved rather than dropped."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Matching existing CLI/shared service/web/process docs",
+      "command": "python -m unittest tests.test_office_cli tests.test_office_service tests.test_office_web tests.test_release_process_docs -v",
+      "exit_code": 0,
+      "result": "75 tests passed in 25.720 seconds. Existing literal emphasis, exact version/source/Markdown, overwrite refusal and missing-extra behavior retained. Run preceded exporter-only empty-edge-cell refinement; final core suite covers that refinement, and client fixture subsequently uses final runtime hashes."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Real CLI processes, authenticated HTTP owner; CPython 3.12.16; zero provider calls",
+      "command": "python -m unittest tests.test_office_docx_delivery -v",
+      "exit_code": 0,
+      "result": "5 tests passed in 2.939 seconds; 18 CLI commands. Both old/new exact saved versions, frozen one/two-source manifests, actual DOCX parts/numbering/code/headings, unchanged Markdown/records, unauthenticated/foreign-origin/version refusals, archive/reopen and new-directory backup restore. Initial test fixture incorrectly required no traces directory; corrected to require zero trace files without a runtime fix."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Chrome 158.0.8127.89 headless, Node 24.22.3, Python 3.12.16; real owned store/server, no provider server",
+      "command": "OFFICE_DOCX_STRUCTURE_ONLY=1 node tests/office_p1_browser.cjs; OFFICE_RACE_ONLY=1 node tests/office_p1_browser.cjs",
+      "exit_code": 0,
+      "result": "Two real Word downloads and two live CLI exports passed identical semantic OOXML readback. Old/new version/source manifests, digested download bytes, editor/draft/selection/consent preservation, foreign/missing refusal and archive/reload/restore with byte-identical backup checked. Zero provider attempts and page errors. Existing 46 VM cases passed. Browser RED not run: earlier real CLI RED is the discriminating pre-runtime evidence. Other browser modes not rerun."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Owned synthetic bilingual/65-row report; bundled headless LibreOffice and pdfplumber",
+      "command": "python render_docx.py bilingual.docx --output_dir pages --emit_pdf; owned PDF text/geometry readback",
+      "exit_code": 0,
+      "result": "Converted 6 pages and created 6 PNGs. English text/explicit numbering/code/version/digests, all 65 task labels and repeated table header on actual table pages1-5 verified; no extracted glyph outside page bounds. Exporter edge-cell refinement left document.xml, numbering.xml and styles.xml byte-identical to rendered fixture. This is conversion/text/geometry evidence only, not visual acceptance."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "unverified",
+      "scope": "CJK glyph fidelity in the bundled renderer",
+      "result": "Bilingual rendering acceptance failed: original DOCX text is exact, but bundled fallback fonts yield corrupted Chinese PDF text (for example 周报 becomes 周周). No font/backend installation, product PDF output or cross-platform glyph claim."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "Every-page visual inspection, real Microsoft Word and human usability",
+      "command": "view_image on owned page-1.png",
+      "result": "Image display returned Unsupported Image. No page appearance/Word pagination acceptance. No full local suite or local build repeated; no real-provider, PDF export, targeted revision or full P3 claim."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Ruff 0.17.3 and final source whitespace",
+      "command": "ruff check --select E9,F pocketchat tests; git diff --check",
+      "exit_code": 0,
+      "result": "Passed; browser fixture syntax also passed. Independent review/source scope/privacy/links and candidate CI are separate following checks."
+    },
+    {
+      "source_type": "current code/tests/schema (C)",
+      "status": "verified",
+      "scope": "Frozen 13-path candidate before independent review",
+      "command": "exact scope/hash/link/added-content scan",
+      "exit_code": 0,
+      "result": "All 12 non-self hashes matched, all 13 paths matched exclusive scope, 83 local Markdown links resolved, and added-content private-path/token/conflict/media scan was clean. Published author identity confirmed; commit staging is checked separately."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Independent review fixes only; final14 core tests",
+      "command": "python -m unittest tests.test_office_docx.StructuredDocxTests.test_unsupported_table_tail_preserves_literal_rows_of_every_block_kind tests.test_office_docx.StructuredDocxTests.test_delimiter_cells_are_revalidated_after_exact_boundary_splitting -v; python -m unittest tests.test_office_docx -v",
+      "exit_code": 0,
+      "result": "Observed RED:2 tests/6 failures for both reviewer findings. Final14 core tests passed in1.872s; list/heading/number/code-shaped invalid rows and delimiter cells preserve literal content, separate following headings/list items retain semantics. Ruff and diff passed after fixes."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Bind existing real-client and rendered fixture evidence to final fallback-only runtime",
+      "command": "OOXML readback against final render_docx for four actual client packages plus rendered fixture",
+      "exit_code": 0,
+      "result": "Actual four browser/CLI downloads and six-page fixture retain byte-identical document.xml, numbering.xml and styles.xml. No repeated browser/VM/client/render runs; prior actual evidence remains applicable to these unchanged outputs."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Independent delta review after fallback-only fixes",
+      "result": "Reviewer approved with no actionable findings. CJK fidelity failure, visual inspection, Microsoft Word, provider quality and full A11 limits remain explicit."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Unqualified broad lint attempt and baseline comparison; not the selected CI gate",
+      "command": "ruff check pocketchat tests; ruff check pocketchat tests --output-format json on candidate and archived base",
+      "exit_code": 1,
+      "result": "Unqualified lint failed: baseline3195 and candidate3227 diagnostics, including additional style suggestions in new code/tests. This is not a lint pass. CI pins Ruff0.17.3 and explicitly selects E9,F; that matching gate passed. No broad style rewrite. Initial comparison used system Python3.9 whose tarfile lacks filter; corrected fixture-only comparison to bundled Python3.12."
+    }
+  ],
+  "completion_exits": {
+    "entry": "Existing CLI export --format docx and browser Word action; no new entry point.",
+    "inputs": "Exact completed saved report and its frozen source manifest; existing 128 KiB report limit and explicit supported syntax.",
+    "usable_result": "Editable native Word structure, visible/core version identity and original source digest labels.",
+    "failure_cancel": "Export is synchronous and makes no provider request; missing dependency, foreign version and output overwrite refusal preserve saved versions and existing files. Browser download failure keeps the report available.",
+    "restart_recovery": "Reopening, archive and new-directory backup restore retain exact original bodies and reproduce semantic Word structure. ZIP timestamps are not a byte-stability promise.",
+    "data_lifecycle": "Only an operator-requested external export is created; existing archives/backups and raw sources are unchanged. No new persisted projection.",
+    "verification": "Focused core/client/projection and 75 existing regressions passed; real Chrome plus 46 VM cases passed. Six-page conversion/English geometry verified. CJK renderer fidelity failed and every-page image inspection/Microsoft Word/human acceptance not run. Independent review and candidate CI pending.",
+    "documentation": "Paired CLI/office manuals and text-subset contract explain supported syntax, literal fallback, optional dependency and remaining A11 limits."
+  },
+  "unverified_scope": "CJK renderer glyph fidelity failed; every-page visual inspection unavailable, Microsoft Word/human acceptance and real-provider quality not run. No full local suite/build repeated after this docs/fallback-only delta; no PDF export, binary input, targeted revision, full P3 or formal publication. PR-context CI and main integration remain separate. Unqualified broad Ruff remains failed (3195 base/3227 candidate); only repository CI E9,F lint is passed.",
+  "implementation_status": "implemented-focused-verification-complete",
+  "paths": [
+    "pocketchat/office_docx.py",
+    "pocketchat/office_report.py",
+    "tests/test_office_docx.py",
+    "tests/test_office_docx_delivery.py",
+    "tests/office_p1_browser.cjs",
+    "docs/office-text-subset.md",
+    "docs/office-docx-export.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/review-docx-report-structure-v1.json",
+    "CHANGELOG.md"
+  ],
+  "changed_paths": [
+    "pocketchat/office_docx.py",
+    "pocketchat/office_report.py",
+    "tests/test_office_docx.py",
+    "tests/test_office_docx_delivery.py",
+    "tests/office_p1_browser.cjs",
+    "docs/office-text-subset.md",
+    "docs/office-docx-export.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/review-docx-report-structure-v1.json",
+    "CHANGELOG.md"
+  ],
+  "commit_or_candidate_sha": "self",
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "Maintainer goal and standing routine-development authorization; approved P3 text-only export roadmap. No new product direction or binary reading."
+  },
+  "source_hashes": {
+    "pocketchat/office_docx.py": "4768076cb0e94f8c4ef7c4518c0e6f100733a5516a3600dc47a857f0db9c4ad2",
+    "pocketchat/office_report.py": "3a37dc4a1e6293c0efba1b0cee3b666d93c6a1799a0613efa8a32481ff42554f",
+    "tests/test_office_docx.py": "3bb9e7c1cf67ed343689a6025fa9611b1605f9324c59c545ff4de03771f071f8",
+    "tests/test_office_docx_delivery.py": "72faed1a398f5e06e362f8cb2a184c87adedc2768e9d923cb304cd62f22be3e9",
+    "tests/office_p1_browser.cjs": "867bedef053b4c55851c67da46828413ad08820a857cc5197e70e2eb80219972",
+    "docs/office-text-subset.md": "ef8a8835d9423a5473c253e4f52d3d7781551b7ff8c63c5b78189bd96cce34b9",
+    "docs/office-docx-export.md": "1d16e71059cc8d11c9288ea903ae2df5d5e6dcc128bec9eb9135a8c8e5a389fc",
+    "docs/office-web.md": "a5cbf44d622fd05dda87daa9d6bb69431fa555c4998a31095b0bc35c3ef198e9",
+    "docs/office-web.zh-CN.md": "b9fcc1f1c3814418b2744f73510731937d06a3196f4ffe44038abcc020216992",
+    "docs/cli.md": "e4ee468414d11ef9e3e9742eb1ff896f80d0ff6e783cef3a1624d40c093b7899",
+    "docs/cli.zh-CN.md": "07776897a73993471bb75b5e8a9c65a13ec7472f5b5ea5ef6c11baf11c43fce5",
+    "CHANGELOG.md": "3a777b078ae768c1b6f36474136c3a18178e59fc8ebe2e1626ce7d9f423ffc73"
+  },
+  "review_history": [
+    {
+      "reviewer_id": "01a23cfa-f2ee-7bc1-b0b5-ca68daf04ffe",
+      "depth": "standard",
+      "scope": "full13 paths/12 hashes",
+      "status": "changes-requested-two-P2",
+      "evidence": "Initial review reproduced two narrow literal-fallback defects; no files changed."
+    },
+    {
+      "reviewer_id": "01a23cfa-f2ee-7bc1-b0b5-ca68daf04ffe",
+      "depth": "delta",
+      "scope": "review-fix delta only",
+      "status": "approved-no-actionable-findings",
+      "evidence": "Verified unsupported table tails remain literal across list/heading/numbered/code-shaped rows and empty delimiter cells are revalidated. Confirmed RED2tests/6failures to14 core tests passing; artifact binding preserved four client packages and six-page fixture substantive OOXML."
+    }
+  ],
+  "ready_for_integration": true
+}

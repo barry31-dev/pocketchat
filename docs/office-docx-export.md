@@ -69,3 +69,46 @@ cross-platform acceptance are not claimed by these local checks. Existing
 browser download coverage is reused only as source evidence that the clients
 share this route. Ordinary revert restores the prior renderer; stored original
 content needs no migration.
+
+## Structured Word export increment
+
+The [structure export review](review-docx-report-structure-v1.json) records the
+next bounded increment. Both existing clients still export the exact selected
+completed version. The exporter now consumes the same lossless block boundaries
+as report inspection; it does not replay ancestry or inherit inspection's
+2048-block limit. Original saved text and Markdown remain authoritative.
+
+Supported presentation syntax becomes editable native Word structure:
+
+- ATX headings at levels one through six become heading paragraphs.
+- Unindented flat bullet and decimal items use real Word numbering. Decimal
+  starts, explicit discontinuities/restarts, and dot/parenthesis suffixes keep
+  their visible values. Indented items and continuation lines remain literal;
+  nested-list structure is not inferred.
+- Simple rectangular pipe tables with two through eight columns and at most
+  2048 cells become native tables within the existing page margins. Alignment
+  markers align cell paragraphs; the first row repeats across pages. Separator
+  syntax is omitted. Ragged rows, escaped pipes, inline-code pipes, excessive
+  columns or excessive cells remain complete literal lines. No row is silently
+  truncated, padded or partially converted. An adjacent unsupported pipe row
+  keeps the whole candidate literal, including rows that resemble headings or
+  lists. The delimiter cells are validated after counting empty edge cells.
+- Closed backtick/tilde fences become monospaced code paragraphs, preserving
+  their inner text and indentation. Delimiters and language labels are syntax;
+  code never becomes headings, lists, tables or bold spans. An unclosed fence
+  remains literal, including its opening marker.
+
+Complete supported bold spans outside literal/code blocks keep the prior
+behavior; unmatched markers remain text. HTML, links, images, fields and
+arbitrary OOXML are never activated from report text. The source manifest and
+visible/core-property version identity remain unchanged. DOCX is a presentation
+conversion, not a byte-for-byte Markdown representation or full Markdown
+implementation. Keep the Markdown export when exact original syntax is needed.
+
+The existing optional `office` extra, create-only CLI file output and ownership
+checks remain. Rendering makes no provider request and creates no workspace
+state; failures leave the saved report available. Archive, reopen and backup
+restore do not change which version is exported. No binary document import,
+storage upgrade, PDF output, targeted model revision or complete A11 claim is
+introduced. Native-part checks, actual client downloads, bounded rendering and
+remaining unverified scope are recorded separately in the review.

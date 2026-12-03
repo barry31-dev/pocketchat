@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — structured Word report export
+
+- Export supported saved report tables and flat lists as native editable Word
+  structures, preserving explicit decimal starts/restarts and repeating table
+  headers across pages.
+- Keep fenced code literal, support heading levels one through six, and retain
+  unsupported or oversized tables as complete literal text.
+- Reuse the same lossless segmentation as report inspection; preserve exact
+  version/source metadata, raw Markdown, history and optional-extra refusals.
+
 ## Unreleased — saved report structure and comparison
 
 - Inspect an exact saved report's lossless text blocks and actual changes from

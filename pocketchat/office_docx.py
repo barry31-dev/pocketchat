@@ -2,7 +2,204 @@
 import io
 import re
 
+from .office_report import FENCE, iter_blocks, table_cells
 from .office_store import MAX_REPLY_BYTES, OfficeError, text_value
+
+MAX_TABLE_COLUMNS = 8
+MAX_TABLE_CELLS = 2048
+ITEM = re.compile(r'^([-+*]|([0-9]{1,9})([.)]))[ \t]+(.*)$')
+
+
+def _inline(paragraph, text):
+    for i, part in enumerate(re.split(r'\*\*(.*?)\*\*', text)):
+        run = paragraph.add_run(part)
+        run.bold = bool(i % 2)
+
+
+class _Lists:
+    """Native one-level numbering; explicit discontinuities start a new series."""
+    def __init__(self, doc):
+        self.numbering = doc.part.numbering_part.element
+        self.abstracts = {}
+        self.reset()
+
+    def reset(self):
+        self.current = self.previous = self.suffix = None
+
+    def apply(self, paragraph, value, suffix):
+        from docx.oxml import OxmlElement
+        from docx.oxml.ns import qn
+        key = suffix if value is not None else 'bullet'
+        if key not in self.abstracts:
+            aid = max((int(e.get(qn('w:abstractNumId'))) for e in
+                       self.numbering.findall(qn('w:abstractNum'))), default=-1) + 1
+            abstract = OxmlElement('w:abstractNum')
+            abstract.set(qn('w:abstractNumId'), str(aid))
+            multi = OxmlElement('w:multiLevelType')
+            multi.set(qn('w:val'), 'singleLevel')
+            abstract.append(multi)
+            level = OxmlElement('w:lvl')
+            level.set(qn('w:ilvl'), '0')
+            for name, val in [('start', '1'), ('numFmt', 'decimal' if value is not None else 'bullet'),
+                              ('lvlText', '%1' + suffix if value is not None else '•'),
+                              ('lvlJc', 'left')]:
+                child = OxmlElement('w:' + name)
+                child.set(qn('w:val'), val)
+                level.append(child)
+            props = OxmlElement('w:pPr')
+            indent = OxmlElement('w:ind')
+            indent.set(qn('w:left'), '720')
+            indent.set(qn('w:hanging'), '360')
+            props.append(indent)
+            level.append(props)
+            abstract.append(level)
+            self.numbering.insert_element_before(abstract, 'w:num')
+            self.abstracts[key] = aid
+        if (self.current is None or self.suffix != key or
+                (value is not None and value != self.previous + 1)):
+            num = self.numbering.add_num(self.abstracts[key])
+            if value is not None:
+                num.add_lvlOverride(0).add_startOverride(value)
+            self.current = num.numId
+        props = paragraph._p.get_or_add_pPr().get_or_add_numPr()
+        props.get_or_add_ilvl().val = 0
+        props.get_or_add_numId().val = self.current
+        self.previous, self.suffix = value, key
+
+
+def _table(doc, lines):
+    """Validate the whole candidate before creating any Word table cells."""
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import Pt
+    rows = []
+    for line in lines:
+        if not table_cells(line):
+            return False
+        # Strip one optional boundary on each side; adjacent pipes are empty cells.
+        raw = line.strip()
+        if raw.startswith('|'):
+            raw = raw[1:]
+        if raw.endswith('|'):
+            raw = raw[:-1]
+        rows.append([cell.strip() for cell in raw.split('|')])
+    columns = len(rows[0])
+    if (not 2 <= columns <= MAX_TABLE_COLUMNS or
+            any(len(row) != columns for row in rows) or
+            (len(rows) - 1) * columns > MAX_TABLE_CELLS or
+            any(not re.fullmatch(r':?-{3,}:?', cell) for cell in rows[1])):
+        return False
+    rule = rows.pop(1)
+    alignments = [WD_ALIGN_PARAGRAPH.CENTER if c.startswith(':') and c.endswith(':')
+                  else WD_ALIGN_PARAGRAPH.RIGHT if c.endswith(':')
+                  else WD_ALIGN_PARAGRAPH.LEFT for c in rule]
+    table = doc.add_table(rows=len(rows), cols=columns)
+    table.autofit = False
+    usable = doc.sections[0].page_width - doc.sections[0].left_margin - doc.sections[0].right_margin
+    width = int(usable / columns)
+    for column in table.columns:
+        column.width = width
+    total = table._tbl.tblPr.find(qn('w:tblW'))
+    total.set(qn('w:type'), 'dxa')
+    total.set(qn('w:w'), str(round(usable / 635)))
+    borders = OxmlElement('w:tblBorders')
+    for edge in ('top', 'left', 'bottom', 'right', 'insideH', 'insideV'):
+        border = OxmlElement('w:' + edge)
+        for name, val in [('val', 'single'), ('sz', '4'), ('color', 'D9D9D9')]:
+            border.set(qn('w:' + name), val)
+        borders.append(border)
+    table._tbl.tblPr.append(borders)
+    for index, (row, values) in enumerate(zip(table.rows, rows)):
+        if index == 0:
+            row._tr.get_or_add_trPr().append(OxmlElement('w:tblHeader'))
+        for cell, text, alignment in zip(row.cells, values, alignments):
+            cell.width = width
+            paragraph = cell.paragraphs[0]
+            paragraph.alignment = alignment
+            paragraph.paragraph_format.space_before = Pt(3)
+            paragraph.paragraph_format.space_after = Pt(3)
+            paragraph.paragraph_format.keep_with_next = index == 0
+            _inline(paragraph, text)
+            if index == 0:
+                for run in paragraph.runs:
+                    run.bold = True
+                shading = OxmlElement('w:shd')
+                shading.set(qn('w:fill'), 'F2F2F2')
+                cell._tc.get_or_add_tcPr().append(shading)
+    return True
+
+
+def _export_blocks(content):
+    """Keep an adjacent unsupported pipe row with its entire rejected table."""
+    blocks = iter(iter_blocks(content))
+    pending = next(blocks, None)
+    while pending is not None:
+        block, pending = pending, next(blocks, None)
+        if block['kind'] == 'table':
+            while pending is not None and '|' in pending['text'].splitlines()[0]:
+                lines = pending['text'].splitlines(keepends=True)
+                count = 0
+                for line in lines:
+                    if '|' not in line:
+                        break
+                    count += 1
+                # Never reinterpret the remainder of a fence whose opener was a row.
+                if pending['kind'] == 'code':
+                    count = len(lines)
+                block = dict(kind='literal', text=block['text'] + ''.join(lines[:count]))
+                if count < len(lines):
+                    pending = dict(pending, text=''.join(lines[count:]))
+                    break
+                pending = next(blocks, None)
+        yield block
+
+
+def _body(doc, content):
+    from docx.enum.style import WD_STYLE_TYPE
+    from docx.shared import Pt
+    code = doc.styles.add_style('Report Code', WD_STYLE_TYPE.PARAGRAPH)
+    code.base_style = doc.styles['Normal']
+    code.font.name = 'Courier New'
+    code.font.size = Pt(10)
+    code.paragraph_format.space_after = Pt(0)
+    lists = _Lists(doc)
+    for block in _export_blocks(content):
+        kind, lines = block['kind'], block['text'].splitlines()
+        if kind != 'list':
+            lists.reset()
+        if kind == 'table':
+            if _table(doc, lines):
+                continue
+            for line in lines:
+                doc.add_paragraph().add_run(line)
+        elif kind == 'literal':
+            for line in lines:
+                doc.add_paragraph().add_run(line)
+        elif kind == 'code':
+            marker = FENCE.match(lines[0]).group(1)
+            closing = re.compile(r' {0,3}' + re.escape(marker[0]) + '{%d,}[ \t]*' % len(marker))
+            closed = len(lines) > 1 and closing.fullmatch(lines[-1])
+            for line in lines[1:-1] if closed else lines:
+                doc.add_paragraph(style='Report Code').add_run(line)
+        else:
+            for line in lines:
+                heading = re.match(r' {0,3}(#{1,6})(?:[ \t]+(.*)|$)', line) if kind == 'heading' else None
+                item = ITEM.match(line) if kind == 'list' else None
+                if heading:
+                    paragraph, text = doc.add_heading(level=len(heading[1])), heading[2] or ''
+                elif item:
+                    number = int(item[2]) if item[2] is not None else None
+                    paragraph = doc.add_paragraph(style='List Number' if number is not None else 'List Bullet')
+                    lists.apply(paragraph, number, item[3])
+                    text = item[4]
+                else:
+                    lists.reset()
+                    paragraph, text = doc.add_paragraph(), line
+                    if kind == 'list' or '|' in line:
+                        paragraph.add_run(text)
+                        continue
+                _inline(paragraph, text)
 
 
 def render_docx(content, sources, version_id=None):
@@ -16,7 +213,7 @@ def render_docx(content, sources, version_id=None):
     section = doc.sections[0]
     section.top_margin = section.bottom_margin = Inches(0.8)
     section.left_margin = section.right_margin = Inches(0.9)
-    for name in ('Normal', 'Title', 'Heading 1', 'Heading 2', 'Heading 3'):
+    for name in ('Normal', 'Title', *('Heading ' + str(n) for n in range(1, 7))):
         style = doc.styles[name]
         style.font.name = 'Calibri'
         style.font.color.rgb = RGBColor(0, 0, 0)
@@ -24,19 +221,7 @@ def render_docx(content, sources, version_id=None):
     doc.styles['Normal'].paragraph_format.space_after = Pt(6)
     doc.core_properties.author = 'PocketChat'
     doc.core_properties.title = 'Office report'
-    for line in content.splitlines():
-        heading = re.match(r'^(#{1,3})\s+(.+)$', line)
-        bullet = re.match(r'^[-*]\s+(.+)$', line)
-        if heading:
-            p = doc.add_heading(level=len(heading[1]))
-            text = heading[2]
-        elif bullet:
-            p, text = doc.add_paragraph(style='List Bullet'), bullet[1]
-        else:
-            p, text = doc.add_paragraph(), line
-        for i, part in enumerate(re.split(r'\*\*(.*?)\*\*', text)):
-            run = p.add_run(part)
-            run.bold = bool(i % 2)
+    _body(doc, content)
     if sources:
         doc.add_heading('Source manifest', level=2)
         doc.add_paragraph('These are the supplied source versions, not an independent fact check.')

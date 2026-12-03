@@ -21,6 +21,8 @@ Markdown 在原样正文前附上所选版本 ID 与来源映射；Word 在文�
 `Report version:` 行中记录同一版本 ID。旧版本不覆盖。停止操作先显示
 Stopping，只有运行线程真正退出才释放工作槽；重启发现未完运行会显示 unknown，不自动再请求。
 重试之前回看错误和已有成果；网络回执未知不意味着原请求未执行。
+原生简单表格、平面列表、六级标题和字面围栏代码支持见 [Word 导出说明](office-docx-export.md#structured-word-export-increment)；
+不支持的表格完整保留为文本，保存的 Markdown 不变。
 
 这是同一用户的本地入口，不是公网服务器或同账号恶意进程的沙箱。没有自由 shell、复杂代码
 执行、多 Agent、定时任务、PDF/DOCX 输入、OCR、Excel/PPT 输出或账号云同步。

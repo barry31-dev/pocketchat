@@ -1507,6 +1507,102 @@ async function composerAcceptance(page, cli, fixtureRoot) {
  assert.deepEqual(failures,[]);return result;
 }
 
+async function docxStructureAcceptance(page, cli, fixtureRoot) {
+ const {createHash}=require('node:crypto');
+ const seeded=JSON.parse(await fs.readFile(path.join(fixtureRoot,'seeded.json'),'utf8'));
+ const cid=seeded.conversation_id;
+ await page.getByRole('button',{name:'Saved Word structures',exact:true}).click();
+ await materialsPanel(page,true);await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===2);
+ const original=cli(['conversations','show','--conversation',cid]);
+ assert.equal(original.runs.length,2,'Only the two directly seeded completed records exist.');
+ assert.equal(original.sources.length,2);
+ const state=()=>page.evaluate(()=>({
+  prompt:document.getElementById('prompt').value,
+  consent:document.getElementById('consent').checked,
+  selection:[...document.querySelectorAll('.source input')].map(input=>input.checked),
+  sources:[...document.querySelectorAll('.source')].map(element=>element.textContent),
+  drafts:Object.entries(sessionStorage).filter(([key])=>key.startsWith('pocketchat.draft.')).sort(),
+ }));
+ await page.locator('.source').nth(0).locator('input').check();
+ await page.locator('.source').nth(1).locator('input').uncheck();
+ for(const source of seeded.sources){
+  const prior=(await state()).selection;
+  await page.getByRole('button',{name:'View saved material '+source.name,exact:true}).click();
+  await page.waitForFunction(text=>document.getElementById('material-text').textContent===text,source.text);
+  assert.ok((await page.locator('#material-meta').textContent()).includes(source.sha256));
+  await page.locator('#close-material').click();
+  assert.deepEqual((await state()).selection,prior,'Reading a source must not change its selection.');
+  assert.equal(cli(['materials','show','--conversation',cid,'--source',source.id]).text,source.text);
+ }
+ await materialsPanel(page,false);
+ await page.locator('#prompt').fill('Unsent draft retained while downloading Word.');
+ await page.locator('#consent').check();
+ await materialsPanel(page,true);
+ const before=await state();assert.deepEqual(before.selection,[true,false]);assert.equal(before.consent,true);
+ const exports=[];
+ for(const [position,artifact] of seeded.versions.entries()){
+  const index=original.artifacts.findIndex(item=>item.id===artifact.id);assert.ok(index>=0);
+  const card=page.locator('.artifact').nth(index);
+  const endpoint='/api/conversations/'+cid+'/artifacts/'+artifact.id+'/docx';
+  const responsePromise=page.waitForResponse(response=>new URL(response.url()).pathname===endpoint);
+  const downloadPromise=page.waitForEvent('download');
+  await card.getByRole('button',{name:'Word',exact:true}).click();
+  const response=await responsePromise;assert.equal(response.status(),200);assert.equal(response.request().method(),'GET');
+  const download=await downloadPromise;assert.equal(await download.failure(),null);
+  assert.equal(download.suggestedFilename(),'report-'+artifact.id.slice(0,8)+'.docx');
+  const filename=path.join(output,'structure-'+position+'-browser.docx');await download.saveAs(filename);
+  const bytes=await fs.readFile(filename),hash=createHash('sha256').update(bytes).digest('hex');
+  const headers=await response.allHeaders();assert.equal(headers['x-content-sha256'],hash);
+  assert.equal(headers['content-type'],'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  const cliFile=path.join(output,'structure-'+position+'-cli.docx');
+  const receipt=cli(['export','--conversation',cid,'--version',artifact.id,'--format','docx','--out',cliFile]);
+  assert.equal(receipt.version,artifact.id);assert.equal(receipt.format,'docx');
+  assert.deepEqual(await state(),before,'Word download must preserve source, selection, draft and consent state.');
+  const saved=await page.evaluate(async ({cid,aid})=>(await fetch('/api/conversations/'+cid+'/artifacts/'+aid+'/view')).json(),{cid,aid:artifact.id});
+  assert.deepEqual(saved,artifact,'A download must not replace an immutable saved report.');
+  exports.push({artifact,browser:filename,cli:cliFile,sha256:hash,bytes:bytes.length});
+ }
+ const readback=JSON.parse(execFileSync(python,['-c',
+  "import json,sys; from pathlib import Path; from tests.test_office_docx_delivery import inspect_docx_delivery; rows=json.load(sys.stdin); results=[]\nfor row in rows:\n browser=inspect_docx_delivery(Path(row['browser']).read_bytes(),row['artifact']); cli=inspect_docx_delivery(Path(row['cli']).read_bytes(),row['artifact']); assert {k:v for k,v in browser.items() if k not in ('sha256','bytes')}=={k:v for k,v in cli.items() if k not in ('sha256','bytes')}; results.append(dict(browser=browser,cli=cli))\nprint(json.dumps(results))"],
+  {cwd:root,input:JSON.stringify(exports),encoding:'utf8',timeout:15000}));
+ assert.equal(readback.length,2);assert.notEqual(readback[0].browser.version_id,readback[1].browser.version_id);
+ assert.notDeepEqual(readback[0].browser.tables,readback[1].browser.tables);
+ assert.equal(readback[0].browser.source_manifest.length,1);assert.equal(readback[1].browser.source_manifest.length,2);
+ await fs.writeFile(path.join(output,'docx-package-readback.json'),JSON.stringify(readback,null,2));
+ assert.deepEqual(cli(['conversations','show','--conversation',cid]),original);
+ const refusals=await page.evaluate(async ({cid,foreign,aid})=>{
+  const results=[];
+  for(const [owner,version] of [[foreign,aid],[cid,'f'.repeat(32)]]){
+   const response=await fetch('/api/conversations/'+owner+'/artifacts/'+version+'/docx');
+   results.push({status:response.status,body:await response.text()});
+  }return results;
+ },{cid,foreign:seeded.foreign_id,aid:seeded.versions[0].id});
+ for(const refusal of refusals){assert.equal(refusal.status,404);assert.doesNotMatch(refusal.body,/Original report|Owned evidence/);}
+ await materialsPanel(page,false);await page.locator('#archive').click();
+ await page.waitForFunction(()=>document.getElementById('archive').textContent==='Restore');
+ assert.equal(await page.locator('#consent').isChecked(),false,'Archiving intentionally clears consent.');
+ await page.reload();await page.waitForFunction(()=>document.getElementById('archive').textContent==='Restore');
+ assert.equal(await page.locator('#prompt').inputValue(),before.prompt);
+ await materialsPanel(page,true);await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===2);
+ assert.deepEqual((await state()).selection,before.selection);
+ assert.deepEqual((await state()).sources,before.sources);
+ assert.equal(await page.locator('#consent').isChecked(),false,'Reload must not restore sending consent.');
+ const archived=cli(['conversations','show','--conversation',cid]);
+ assert.deepEqual(archived,{...original,archived:true});
+ await materialsPanel(page,false);await page.locator('#archive').click();
+ await page.waitForFunction(()=>document.getElementById('archive').textContent==='Archive');
+ assert.deepEqual(cli(['conversations','show','--conversation',cid]),original);
+ const backup=path.join(output,'browser-readonly-backup.json');cli(['backup','--out',backup]);
+ assert.deepEqual(await fs.readFile(backup),await fs.readFile(path.join(fixtureRoot,'baseline.json')),
+  'Downloads and an archive/restore round trip must leave original records unchanged.');
+ await fs.writeFile(path.join(output,'browser-state-receipt.json'),JSON.stringify({before,after:await state(),refusals},null,2));
+ return {mode:'docx-structure',real_word_downloads:2,real_live_cli_exports:2,exact_old_new_saved_versions:true,
+  frozen_source_manifests:true,native_tables_numbering_headings_literal_code:true,download_state_preserved:true,
+  archive_reopen_restore:true,source_readback_unchanged:true,foreign_missing_refused:true,records_unchanged:true,
+  seeded_completed_records:2,model_requests_for_setup:0,manual_word_visual_acceptance:'not run',
+  exports:exports.map(({artifact,browser,cli,sha256,bytes})=>({version_id:artifact.id,browser:path.basename(browser),cli:path.basename(cli),sha256,bytes}))};
+}
+
 async function browserAcceptance() {
  const composerOnly=process.env.OFFICE_COMPOSER_ONLY==='1';
  const layoutOnly=process.env.OFFICE_LAYOUT_ONLY==='1';
@@ -1516,10 +1612,35 @@ async function browserAcceptance() {
  const reverseOnly=process.env.OFFICE_REVERSE_EXPORT_ONLY==='1';
  const previewOnly=process.env.OFFICE_REPORT_PREVIEW_ONLY==='1';
  const documentOnly=process.env.OFFICE_REPORT_DOCUMENT_ONLY==='1';
+ const docxOnly=process.env.OFFICE_DOCX_STRUCTURE_ONLY==='1';
  const {chromium} = require('playwright');
  if (!output) throw new Error('Set OFFICE_OUTPUT to an existing private evidence directory.');
  const fixtureRoot = path.join(output, 'fixture');
- const server = spawn(python, ['examples/office-demo.py', '--output', fixtureRoot, ...(remainingOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly ? ['--acceptance'] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
+ // This fixture owns real records/server but never starts or calls a provider.
+ const docxServer=[
+  'import json,sys',
+  'from pathlib import Path',
+  'from pocketchat.office import OfficeWorkspace',
+  'from pocketchat.office_backup import snapshot',
+  'from pocketchat.office_web import create_server',
+  'from tests.test_office_docx_delivery import NoProvider,seed_docx_store',
+  'root=Path(sys.argv[1]).resolve(); root.mkdir(mode=0o700)',
+  'adapter=NoProvider()',
+  "app=OfficeWorkspace(root/'workspace',dict(model='offline-fixture',base_url='http://127.0.0.1:9/v1',requires_api_key=False,provider_adapter=adapter))",
+  'fixture=seed_docx_store(app.store)',
+  "(root/'seeded.json').write_text(json.dumps(fixture))",
+  "(root/'baseline.json').write_bytes(snapshot(app.store))",
+  'server=create_server(app)',
+  'print(json.dumps(dict(origin=server.origin,token=server.bootstrap_token,fixture=True)),flush=True)',
+  'try:',
+  ' server.serve_forever(poll_interval=0.01)',
+  'except KeyboardInterrupt:',
+  ' pass',
+  'finally:',
+  ' server.server_close(); app.close()',
+  " (root/'provider-attempts.json').write_text(json.dumps(adapter.calls))",
+ ].join('\n');
+ const server = spawn(python, docxOnly ? ['-u','-c',docxServer,fixtureRoot] : ['examples/office-demo.py', '--output', fixtureRoot, ...(remainingOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly ? ['--acceptance'] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
  const serverErrors=[];server.stderr.on('data',chunk=>serverErrors.push(String(chunk)));
  let browser;
  try {
@@ -1543,15 +1664,16 @@ async function browserAcceptance() {
    assert.equal(cli([...args, '--confirm', preview.confirmation]).id, done.id);
    return done;
   };
-  if (documentOnly || remainingOnly || reverseOnly || previewOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly) {
+  if (docxOnly || documentOnly || remainingOnly || reverseOnly || previewOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly) {
    browser = await chromium.launch({headless:true,channel:'chrome'});
    const page = await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
-   if(documentOnly)await fs.writeFile(path.join(output,'runtime.json'),JSON.stringify({node:process.version,chrome:browser.version(),channel:'chrome',python},null,2));
+   if(documentOnly || docxOnly)await fs.writeFile(path.join(output,'runtime.json'),JSON.stringify({node:process.version,chrome:browser.version(),channel:'chrome',python},null,2));
    await page.goto(launch.origin+'/#'+launch.token);
    await page.waitForFunction(() => document.getElementById('model').textContent === 'offline-fixture');
    let result,filename;
-   if(documentOnly){result=await reportDocumentAcceptance(page,cli,send);filename='report-document-result.json';}
+   if(docxOnly){result=await docxStructureAcceptance(page,cli,fixtureRoot);filename='docx-structure-result.json';}
+   else if(documentOnly){result=await reportDocumentAcceptance(page,cli,send);filename='report-document-result.json';}
    else if(previewOnly){result=await reportPreviewAcceptance(page,cli,send);filename='report-preview-result.json';}
    else if(composerOnly){result=await composerAcceptance(page,cli,fixtureRoot);filename='composer-result.json';}
    else if(reviewOnly){result=await layoutReviewAcceptance(page);filename='layout-review-result.json';}
@@ -1698,7 +1820,15 @@ async function browserAcceptance() {
   if (browser) await browser.close();
   if (server.exitCode === null) {server.kill('SIGINT'); await Promise.race([once(server, 'exit'), new Promise(resolve => setTimeout(resolve, 5000))]);}
   if (server.exitCode === null) {server.kill('SIGTERM'); await once(server, 'exit');}
-  if(documentOnly)await fs.writeFile(path.join(output,'fixture.stderr'),serverErrors.join(''));
+  if(documentOnly || docxOnly)await fs.writeFile(path.join(output,'fixture.stderr'),serverErrors.join(''));
+  if(docxOnly){
+   const attempts=JSON.parse(await fs.readFile(path.join(fixtureRoot,'provider-attempts.json'),'utf8'));
+   assert.deepEqual(attempts,[],'No provider request, including synthetic setup, is allowed.');
+   const filename=path.join(output,'docx-structure-result.json');
+   const result=await fs.readFile(filename,'utf8').then(JSON.parse,()=>null);
+   if(result){result.provider_requests=attempts.length;await fs.writeFile(filename,JSON.stringify(result,null,2));}
+   console.log(JSON.stringify({mode:'docx-structure-provider-readback',requests:attempts.length,expected:0}));
+  }
   if((previewOnly || documentOnly) && await fs.stat(path.join(fixtureRoot,'provider-requests.json')).then(()=>true,()=>false)){
    const requests=JSON.parse(await fs.readFile(path.join(fixtureRoot,'provider-requests.json'),'utf8'));
    assert.equal(requests.length,2,'Only the two explicit CLI setup sends may call the provider.');

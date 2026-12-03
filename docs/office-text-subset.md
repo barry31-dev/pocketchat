@@ -49,6 +49,13 @@ entry points where the current route applies:
 
 ## Reference decisions and limits
 
+Word output's later [structured export increment](office-docx-export.md#structured-word-export-increment)
+uses the saved-report segmentation for a limited native table/list/heading/code
+subset. It preserves raw bodies, source/version metadata and the existing
+optional dependency. Its client, structure and rendering evidence is recorded
+in [its own review](review-docx-report-structure-v1.json), separately from full
+A11, PDF and targeted revision.
+
 Use the versioned synthesis' two lines together. ChatGPT R-G-CTX/R-G-STORE and
 R-G-FLOW support frozen input, durable receipts, historical identity and separate
 completion layers. Claude R-C-CTX/R-C-RESTORE and R-C-FLOW support explicit

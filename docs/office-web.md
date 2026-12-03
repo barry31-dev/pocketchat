@@ -67,6 +67,10 @@ Markdown downloads carry the selected report version and its source map before
 the unchanged body. Word downloads include the same version ID in document
 properties and a visible `Report version:` line. Select an older report card to
 export that version; a new revision must target the latest completed version.
+Word export uses the shared saved-report block boundaries for native simple
+tables, flat lists, six heading levels and literal fenced code. Unsupported
+tables remain complete literal text; the original Markdown is unchanged.
+See [the supported subset and limits](office-docx-export.md#structured-word-export-increment).
 The root is a private operator-owned directory; this is not an OS sandbox against
 another process with the same account privileges.
 

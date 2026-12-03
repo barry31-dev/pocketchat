@@ -17,7 +17,7 @@ HEADING = re.compile(r' {0,3}#{1,6}(?:[ \t]|$)')
 LIST = re.compile(r' {0,3}(?:[-+*]|[0-9]{1,9}[.)])[ \t]')
 
 
-def _cells(line):
+def table_cells(line):
     # Deliberately recognize only simple pipe tables; keep all other text opaque.
     line = line.strip()
     if '|' not in line or '\\|' in line or '`' in line:
@@ -28,7 +28,7 @@ def _cells(line):
 def _table_start(lines, index):
     if index + 1 >= len(lines):
         return False
-    header, rule = _cells(lines[index]), _cells(lines[index + 1])
+    header, rule = table_cells(lines[index]), table_cells(lines[index + 1])
     return (len(header) >= 2 and len(rule) == len(header) and
             all(re.fullmatch(r':?-{3,}:?', cell) for cell in rule))
 
@@ -48,11 +48,10 @@ def _kind(lines, index):
     return 'paragraph'
 
 
-def _blocks(content, cid, aid):
-    """Partition without normalizing whitespace, newline spelling or Unicode."""
+def iter_blocks(content):
+    """Partition raw text for inspection/export without imposing lineage budgets."""
     text_value(content, MAX_REPLY_BYTES, 'Saved report')
     lines = content.splitlines(keepends=True)
-    blocks = []
     index = cursor = 0
     while index < len(lines):
         start = index
@@ -69,7 +68,7 @@ def _blocks(content, cid, aid):
                     break
         elif kind == 'table':
             index += 1  # Header rule is part of this one immutable table block.
-            while index < len(lines) and _cells(lines[index]):
+            while index < len(lines) and table_cells(lines[index]):
                 index += 1
         elif kind != 'heading':
             while index < len(lines):
@@ -78,10 +77,15 @@ def _blocks(content, cid, aid):
                     break
                 index += 1
         text = ''.join(lines[start:index])
-        bid = hashlib.sha256(encoded([SCHEMA, cid, aid, len(blocks)]).encode('utf-8')).hexdigest()
-        blocks.append(dict(id='b_' + bid, kind=kind, start=cursor,
-                           end=cursor + len(text), text=text))
+        yield dict(kind=kind, start=cursor, end=cursor + len(text), text=text)
         cursor += len(text)
+
+
+def _blocks(content, cid, aid):
+    blocks = []
+    for block in iter_blocks(content):
+        bid = hashlib.sha256(encoded([SCHEMA, cid, aid, len(blocks)]).encode('utf-8')).hexdigest()
+        blocks.append(dict(id='b_' + bid, **block))
         if len(blocks) > MAX_BLOCKS:
             raise OfficeError('Report structure budget exceeded; use the saved preview or export.', 413)
     return blocks
