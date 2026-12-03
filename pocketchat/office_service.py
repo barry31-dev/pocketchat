@@ -93,6 +93,9 @@ def dispatch(app, path, method, body=None):
     mime = 'application/json'
     def result(value, status=200, content_type=mime, extra=None):
         return status, value, content_type, extra or headers
+    if path == '/api/writing-briefs' and method in ('GET', 'POST'):
+        from .office_writing import catalog, compose
+        return result(catalog() if method == 'GET' else compose(body))
     if path == '/api/bootstrap' and method == 'GET':
         return result(dict(model=app.config.get('model'), provider=app.config.get('base_url'),
                            max_source_bytes=12 * 1024, workspace_id=workspace_id(app.root),

@@ -395,3 +395,33 @@ See [the CLI equivalent](cli.md#revise-one-exact-saved-report-block) and
 [the contract and evidence](review-report-target-revision-v1.json). This does not
 claim semantic matching, multi-range editing, verified prose/citations, binary
 reading or completion of full P3.
+
+
+### Create a document with a writing template
+
+Choose **Writing templates** beside the composer. The dialog offers Email draft,
+Weekly report, Meeting minutes, Project report and Proposal, with a visible
+outline, audience and neutral/concise/formal/friendly tone. Edit your brief, then
+choose **Use editable writing brief**. Nothing is sent by this action. The
+complete generated prompt replaces the composer only after that explicit action;
+the original brief remains inside it. Selected materials stay selected. Edit the
+result, use **Preview request**, then confirm sending.
+
+The dialog is for a new document. Leave an active revision or branch, or start a
+new conversation, to choose another template. Pending, running and archived
+conversations cannot apply templates. Cancel/error leaves the original draft;
+delayed results cannot overwrite changed text or another conversation. Applied
+text survives refresh in the existing tab-local draft; unapplied dialog fields
+are temporary. Browser drafts stay outside workspace backups. Once sent, the
+ordinary request/receipt, immutable versions, exact-version revisions, historical
+MD/optional DOCX exports and backup/recovery rules apply.
+
+Audience is at most 160 UTF-8 bytes and the user brief 10,000; composed prompts
+retain the ordinary 12,000-byte limit. Missing dates, owners and figures are
+requested as explicit gaps, not validated facts. Email remains a draft; no
+message is sent to a recipient. This is a lightweight writing aid; real-provider
+quality, PDF and full P3 acceptance remain separate. See
+[the writing contract](office-writing-briefs.md) and
+[review evidence](review-office-writing-briefs-v1.json).
+
+If tab storage cannot save the applied writing brief, copy the text before refreshing or leaving. The composer retains an explicit save-failure warning.

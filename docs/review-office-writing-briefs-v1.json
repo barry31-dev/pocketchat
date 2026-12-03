@@ -1,0 +1,189 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "8c5bdcc703f0b5e190ae6ce985495a96c2709ba8",
+  "review_status": "approved-technical-candidate-ci-not-run",
+  "slice_contract": "docs/office-writing-briefs.md",
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 2,
+  "findings": [
+    {
+      "id": "R1-001",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "writing-brief-success-hides-draft-storage-failure",
+      "reason": "Success notice overwrote saveDraft storage warning; dialog-only writing could be lost on refresh without visible recovery guidance.",
+      "resolution": "saveDraft and changedDraft propagate the actual save outcome. Writing application retains explicit copy-before-refresh warning on failure; original persisted draft and unsent consent state are verified by meaningful RED then GREEN."
+    }
+  ],
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS; CPython3.9.6; owned fixtures",
+      "command": "python -m unittest tests.test_office_writing.WritingBriefTests -v (before implementation)",
+      "exit_code": 1,
+      "result": "Four meaningful assertion failures: /api/writing-briefs unavailable. No import/dependency errors."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Node22.23.4; actual app handlers in VM; before UI implementation",
+      "command": "OFFICE_RACE_ONLY=1 OFFICE_RACE_FILTER=\"writing brief\" node tests/office_p1_browser.cjs",
+      "exit_code": 1,
+      "result": "Seven meaningful failures: explicit writing-dialog handler missing. No network/provider access."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS CPython3.9.6; current implementation and process/HTTP tests",
+      "command": "python -m unittest tests.test_office_writing tests.test_office_service tests.test_office_cli tests.test_office_web tests.test_release_process_docs -v",
+      "exit_code": 0,
+      "result": "81 tests in58.206s:80 passed and1 explicitly skipped optional DOCX process test on this interpreter. Five first drafts and two revisions each, UTF-8 limits, no-state composition, actual CLI confirmation and same-request recovery, failed/empty and cancelled revisions retaining original versions, authenticated office regressions and document guards. Earlier fixture assertion was corrected to read the established report envelope."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Node22.23.4; complete existing VM handler regression entry",
+      "command": "OFFICE_RACE_ONLY=1 node tests/office_p1_browser.cjs",
+      "exit_code": 0,
+      "result": "68/68 passed, including7 writing-dialog cases. Cross-conversation/changed-text/changed-fields/cancelled responses cannot replace drafts. Existing report/branch/source/recovery handlers remain covered."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Chrome158.0.8127.89 channel chrome; Node24.22.3; CPython3.12.16; owned loopback demo provider",
+      "command": "OFFICE_WRITING_ONLY=1 OFFICE_OUTPUT=<private-evidence> OFFICE_PYTHON=<python3.12> node tests/office_p1_browser.cjs",
+      "exit_code": 0,
+      "result": "All five browser choices compose, refresh, preview exact payload and confirm a first report, then complete two CLI revisions and three historical MD exports each.15 real local HTTP provider requests;0 page errors.320/390px modal bounds and no document horizontal overflow measured. Initial fixture launch used symlinked /tmp and correctly refused before startup; rerun used the resolved private path. Demo returns fixed weekly-report prose for every choice: this proves selection/prompt/lifecycle, not five-template prose quality."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Same accepted browser workspace reopened offline; CPython3.12.16; python-docx1.2.0",
+      "command": "Read15 exact-version MD exports; export and reopen15 DOCX files; snapshot, restore to new directory and compare snapshots",
+      "exit_code": 0,
+      "result": "15 MD bodies byte-match browser-run CLI outputs.15 actual DOCX files reopen with exact core identifier, visible version, quantity and source label. Verified backup restores all5 conversations/15 versions with byte-identical snapshot;15 provider request bodies independently match selected writing prompts. This does not prove Word pagination or prose quality."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Repository CI lint selection and whitespace",
+      "command": "ruff check --select E9,F pocketchat tests; git diff --check",
+      "exit_code": 0,
+      "result": "All checks passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "Full local suite/build/install, real-provider quality, manual Word pagination/visual acceptance, other operating systems and formal publication",
+      "result": "No release claim. Existing unsupported native descriptor-I/O platforms remain unsupported; no binary reading, PDF or full P3 completion."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Final shared saveDraft/changedDraft outcome propagation; Node22.23.4",
+      "command": "OFFICE_RACE_ONLY=1 OFFICE_RACE_FILTER=\"writing brief storage failure\" node tests/office_p1_browser.cjs (RED); OFFICE_RACE_ONLY=1 node tests/office_p1_browser.cjs (GREEN)",
+      "exit_code": 0,
+      "result": "Before remediation,1 meaningful failure showed the success notice hiding unsaved dialog text; retained old draft confirmed. Final69/69 handler cases pass including8 writing cases, original persistence/consent and explicit copy-before-refresh warning. Common helper return-value change does not change successful save behavior. Focused lint and whitespace pass. Accepted prior Chrome/export/restore evidence is reused; no broad Python or Chrome repeat for this bounded warning fix."
+    }
+  ],
+  "changed_paths": [
+    "CHANGELOG.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/office-writing-briefs.md",
+    "docs/review-office-writing-briefs-v1.json",
+    "pocketchat/office_cli.py",
+    "pocketchat/office_service.py",
+    "pocketchat/office_static/app.js",
+    "pocketchat/office_static/index.html",
+    "pocketchat/office_static/style.css",
+    "pocketchat/office_writing.py",
+    "tests/office_p1_browser.cjs",
+    "tests/test_office_writing.py"
+  ],
+  "paths": [
+    "CHANGELOG.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/office-writing-briefs.md",
+    "docs/review-office-writing-briefs-v1.json",
+    "pocketchat/office_cli.py",
+    "pocketchat/office_service.py",
+    "pocketchat/office_static/app.js",
+    "pocketchat/office_static/index.html",
+    "pocketchat/office_static/style.css",
+    "pocketchat/office_writing.py",
+    "tests/office_p1_browser.cjs",
+    "tests/test_office_writing.py"
+  ],
+  "commit_or_candidate_sha": "self",
+  "scope": "Five deterministic editable writing briefs through the existing CLI and browser report flow.",
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "Standing routine-development authorization and approved P3 A10 roadmap; routine slice decision under AGENTS.md sections3.1 and6."
+  },
+  "source_hashes": {
+    "CHANGELOG.md": "81188b57d23b4bed2d74e8a330f267e7458f5d4489f831ff0a7a1815e737d7bf",
+    "docs/cli.md": "6f7dccc92ab0743742cf3c140fcb4db4b57c4b891347161e4cf66bdb64c8e789",
+    "docs/cli.zh-CN.md": "0de8896b9e90a3dc913d2ee0d6b1899621f6b5a9f6bf7c83b979a106334f7e83",
+    "docs/office-web.md": "c46a87b4f186bd92ed768e2c931460efdfac349e093a423f46fa06b5c534e604",
+    "docs/office-web.zh-CN.md": "d9c01e18aa9241b8399e9f4d83de8a66e63194b6b3563177f21f846bf171a040",
+    "docs/office-writing-briefs.md": "58054dc95bdf2f08590542b85bc9c5675d7faafd7d8ed567bff56ab15169a6cb",
+    "pocketchat/office_cli.py": "057976689228455ec4d163f25cd95b61a1bdc0671f56d339b4dc8c0565906d52",
+    "pocketchat/office_service.py": "c28e4571d3fe77828ae8bac1850b5b84f31923aab8740123fd26a52a7969396b",
+    "pocketchat/office_static/app.js": "8e92c71f87f01771f41c30b7f8c38b1152405b9c9d2190ab4c7ad53ee2e5df39",
+    "pocketchat/office_static/index.html": "fd5eaffbf4f8784fb172c1b4b88fda9c5b42de598a49acd42da9fbb9ab08cf93",
+    "pocketchat/office_static/style.css": "f1af9be6a2c02e7726739dcf768855e1e18d69072d1d7ef3567222178211887e",
+    "pocketchat/office_writing.py": "7ac6eb5cc5cabdd0588b7f94e5a866e00d4956136575747fae69f4427e75a84b",
+    "tests/office_p1_browser.cjs": "2c80854b2f649859c6909ad179771a960c0b49780c65fbd916b356391ca8e20f",
+    "tests/test_office_writing.py": "c334f08b5bbda6f3f93dc928822c4291e15b858bd80aa0db513b85a0c1331ef1"
+  },
+  "baseline_dependency": {
+    "candidate": "8c5bdcc703f0b5e190ae6ce985495a96c2709ba8",
+    "pr": 87,
+    "ci_run": 47214331968,
+    "observed": "2026-12-04 Asia/Shanghai",
+    "status": "All7 candidate CI jobs succeeded; parent main integration not performed. Earlier recorded merge/PR-update/workflow-dispatch denials are not retried by this slice."
+  },
+  "delivery": {
+    "implementation": "verified-with-stated-limits",
+    "independent_review": "approved-two-rounds",
+    "integration": "not performed",
+    "candidate_ci": "not run; dependent PR base is outside current main-only PR workflow filter",
+    "formal_publication": "not performed",
+    "scope": "Source-freeze status. Parent PR87 integration remains pending; this slice is prepared as a dependent development branch."
+  },
+  "review_history": [
+    {
+      "reviewer_id": "01a23e28-7939-7a71-8ea5-9582c27eb0a4",
+      "round": 1,
+      "depth": "standard",
+      "scope": "Full15-path implementation/test/contract/manual/evidence review",
+      "decision": "changes-requested",
+      "findings": [
+        "R1-001"
+      ],
+      "result": "Independent7-case handler and bounded composer/CLI probes; original81-test,Chrome/export/restore receipts inspected. No full suite repeated."
+    },
+    {
+      "reviewer_id": "01a23e28-7939-7a71-8ea5-9582c27eb0a4",
+      "round": 2,
+      "depth": "standard",
+      "scope": "Draft save outcome propagation, regression, paired web manuals, contract and updated evidence",
+      "decision": "approved",
+      "result": "R1-001 independently verified closed;1/1 bounded storage regression passed. Reviewer inspected meaningful RED and69/69 GREEN against source hashes; all14 final hashes and15 paths match. No new findings; no broad suite/Chrome repeat."
+    }
+  ],
+  "approval": "approved-routine-development",
+  "security_and_rollback": "No auth/CSRF/origin/storage schema/provider/dependency expansion. Composition is bounded and unsent; user-confirmed ordinary report requests remain authoritative. Ordinary revert; saved prompts/versions and workspace data need no downgrade."
+}

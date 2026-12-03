@@ -1358,3 +1358,30 @@ Schema 6 uses `pocketchat-office-backup.v3`, retaining project instructions, mem
 and summaries. Restore only to a new directory. Returning to an older writer
 requires restoring the verified pre-upgrade v5 backup to another directory; there
 is no in-place downgrade. See [the feature contract](review-report-target-revision-v1.json).
+
+
+### Five writing templates
+
+Use the shared writing composer for a new report:
+
+```sh
+pocketchat office --data-dir PRIVATE_DIR report templates
+pocketchat office --data-dir PRIVATE_DIR report create --conversation CID --request-id draft-1 --template weekly-report --audience "Team leads" --tone concise --prompt "Summarize the selected material." --source SOURCE_ID
+```
+
+The template IDs are `email`, `weekly-report`, `meeting-minutes`, `project-report`
+and `proposal`. Tones are `neutral`, `concise`, `formal` and `friendly`; defaults
+are a general reader and neutral tone. Audience/tone require `--template` and
+are create-only. `report templates` lists outlines without contacting the model.
+Audience is bounded to 160 UTF-8 bytes, the user brief to 10,000, and the composed
+request to the existing 12,000. Unknown choices and invalid text refuse.
+
+Creation first returns the exact composed prompt inside the ordinary request
+preview. Reuse the same arguments/request ID and add `--confirm HASH` to send.
+To edit the generated prompt itself, pass its edited text to a free-form create
+request and obtain a new confirmation. Revisions use `report revise --version`
+and the existing exact-version source/history rules. The interactive office CLI
+can continue and export these reports; template composition uses the explicit
+single-command entrance. Missing facts are model instructions to retain gaps,
+not proof of factual correctness. Email output is a draft only. See
+[writing brief contract and limits](office-writing-briefs.md).
