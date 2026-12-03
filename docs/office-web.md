@@ -322,3 +322,17 @@ Escape/Close returns. Text is not HTML; viewing does not select it or send a
 request. Conversation switches/newer View discard pending old results. Matching
 CLI: `materials show`; see [the CLI contract](cli.md#read-a-saved-material-copy).
 This does not enable PDF/DOCX reading or turn S labels into verified citations.
+
+### Preview an exact saved report version
+
+Open **Materials & drafts** and choose **Preview** on the desired report card.
+The dialog shows loading, then the exact saved version ID and report body.
+Historical versions remain readable. Close or Escape works during loading and
+after readback, returning to the card; reopening retries only the local read.
+Read errors appear in that preview. Closing, switching conversations or opening
+another preview discards older responses, and a mismatched conversation/version
+is refused before rendering. Temporary body and version metadata are cleared on
+close or navigation; saved reports and exports are retained. Viewing does not
+send, select sources, alter the draft or grant consent. Reload restores the
+existing tab draft under its usual rules and requires an explicit preview.
+See [the repair contract and evidence](review-report-preview-isolation-v1.json).

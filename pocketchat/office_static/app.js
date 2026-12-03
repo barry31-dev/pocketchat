@@ -4,6 +4,7 @@ let csrf = '', current = null, selected = new Set(), report = false, revision = 
 let conversations = [], lastSubmission = null, displayedModelRevision = null;
 let receiptKey = '', draftPrefix = '', viewKey = '', draftReady = false, opening = false, searchSequence = 0;
 let materialSequence = 0;
+let reportPreviewSequence = 0;
 let projectState = null, memoryState = null, summaryState = null, contextReview = null;
 let searchTimer = null, mutation = false, legacyPending = false, branchFrom = null, branchReview = null;
 let renameTarget = null, renameSaving = false;
@@ -123,6 +124,7 @@ function busy(value) {
   for (const button of document.querySelectorAll('[data-branch-run]')) button.disabled = readOnly;
   for (const input of $('sources').querySelectorAll('input')) input.disabled = readOnly;
   for (const button of $('sources').querySelectorAll('.source-view')) button.disabled = opening;
+  for (const button of $('artifacts').querySelectorAll('.report-preview-action')) button.disabled = opening;
   const weekly = $('weekly'); if(weekly)weekly.disabled = readOnly;
   for (const button of document.querySelectorAll('[data-prompt]')) button.disabled = readOnly;
   resizePrompt();
@@ -145,6 +147,7 @@ function saveDraft() {
 }
 function restoreDraft() {
   closeMaterial();
+  closeReportPreview();
   contextReview=null;summaryState=null;
   if($('summary-originals'))$('summary-originals').replaceChildren();
   if($('summary-content'))$('summary-content').value='';
@@ -248,8 +251,8 @@ function renderConversation(c) {
   for (const [index,a] of c.artifacts.entries()) {
     const card=node('div',undefined,'artifact');card.append(node('strong','Report · version '+(c.artifacts.length-index)),node('small',new Date(a.created*1000).toLocaleString()));
     const actions=node('div',undefined,'artifact-actions');
-    for (const [label,action] of [['Preview',async()=>{const d=await api(`/api/conversations/${c.id}/artifacts/${a.id}/view`);markdown($('preview-content'),d.content);$('report-preview').showModal();}],['Revise',async()=>{if(editingBlocked()||current.archived)return;setReport(true,a.id);changedDraft();closeMaterials();$('prompt').focus();}],['Word',()=>download(c.id,a.id,'docx')],['Markdown',()=>download(c.id,a.id,'md')]]) {
-      const b=node('button',label);b.onclick=()=>{documentNotice();return Promise.resolve(action()).catch(e=>documentNotice(e.message));};actions.append(b);
+    for (const [label,action] of [['Preview',()=>viewReport(c.id,a.id)],['Revise',async()=>{if(editingBlocked()||current.archived)return;setReport(true,a.id);changedDraft();closeMaterials();$('prompt').focus();}],['Word',()=>download(c.id,a.id,'docx')],['Markdown',()=>download(c.id,a.id,'md')]]) {
+      const b=node('button',label);if(label==='Preview')b.className='report-preview-action';b.onclick=()=>{documentNotice();return Promise.resolve(action()).catch(e=>documentNotice(e.message));};actions.append(b);
     }card.append(actions);$('artifacts').append(card);
   }
   updateDocumentCount();
@@ -259,6 +262,33 @@ async function download(cid,aid,format) {
   const response=await fetch(`/api/conversations/${cid}/artifacts/${aid}/${format}`);
   if(!response.ok)throw new Error((await response.json()).error);
   const url=URL.createObjectURL(await response.blob()),a=node('a');a.href=url;a.download=`report-${aid.slice(0,8)}.${format}`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function closeReportPreview() {
+  reportPreviewSequence++;
+  const dialog=$('report-preview');
+  if(dialog.open)dialog.close();
+  $('preview-content').replaceChildren();
+  $('report-preview-meta').textContent='';
+  $('report-preview-status').textContent='';
+}
+async function viewReport(cid, aid) {
+  if(opening || current?.id!==cid)return;
+  closeReportPreview();
+  const sequence=reportPreviewSequence,dialog=$('report-preview');
+  const ownsView=()=>!opening && sequence===reportPreviewSequence && current?.id===cid && dialog.open;
+  $('report-preview-status').textContent='Loading saved report…';
+  dialog.showModal();
+  try {
+    const artifact=await api(`/api/conversations/${cid}/artifacts/${aid}/view`);
+    if(!ownsView())return;
+    if(artifact.cid!==cid || artifact.id!==aid)throw new Error('Report identity mismatch.');
+    markdown($('preview-content'),artifact.content);
+    $('report-preview-meta').textContent='Report version: '+artifact.id;
+    $('report-preview-status').textContent='Saved version. Viewing does not send a request.';
+  } catch(e) {
+    if(!ownsView())return;
+    $('report-preview-status').textContent='Report could not be read: '+e.message;
+  }
 }
 function closeMaterial() {
   materialSequence++;
@@ -291,6 +321,7 @@ async function viewMaterial(cid, sid) {
 }
 async function openConversation(cid) {
   closeMaterial();
+  closeReportPreview();
   if(opening||mutation||legacyPending)throw new Error('Wait for the current action or resolve the saved receipt before switching.');
   if((activeRun||lastSubmission) && current?.id!==cid)throw new Error('Wait for this request to finish before switching conversations.');
   saveDraft(); opening=true; busy(true);
@@ -600,7 +631,8 @@ $('upload').onchange=async()=>{
 };
 $('close-material').onclick=closeMaterial;
 $('material-preview').addEventListener('cancel',closeMaterial);
-$('close-preview').onclick=()=>$('report-preview').close();
+$('close-preview').onclick=closeReportPreview;
+$('report-preview').addEventListener('cancel',closeReportPreview);
 function showLegacyReceipt() {
   busy(true);notice('An older unbound request record is saved in this tab. Check its receipt before sending anything else. It will not be replayed.');
   const recover=node('button','Check saved receipt');

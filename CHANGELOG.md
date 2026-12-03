@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — exact report preview isolation
+
+- Keep browser report previews bound to the selected saved conversation and
+  version; discard delayed success or errors after close, switching or a newer
+  preview. Refuse mismatched report identity before rendering.
+- Show a closeable loading state, exact version identity and local read errors.
+  Clear temporary preview content on Close/Escape or navigation, preserving
+  drafts, source selection, send consent and historical read-only access.
+
 ## Unreleased — version-bound text report delivery
 
 - Bind Markdown downloads to the selected immutable report version and its

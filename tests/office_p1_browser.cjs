@@ -98,6 +98,85 @@ async function raceAcceptance() {
  }
  const tests = [];
  const test = (name, action) => tests.push({name, action});
+ const AID='1'.repeat(32), NEW_AID='2'.repeat(32);
+ const reportCopy=(id=AID,content='Saved report',cid=A)=>({id,cid,content,sources:[]});
+ const previewButton=(h,index=0)=>h.el('artifacts').children[index].querySelectorAll('button').find(b=>b.textContent==='Preview');
+ const reportHarness=()=>{
+  const h=harness(),a=conversation(A);a.artifacts=[{id:AID,created:1},{id:NEW_AID,created:2}];h.init(a);return h;
+ };
+ test('report preview shows an exact historical version without changing the draft',async()=>{
+  const h=reportHarness();h.run('current.archived=true');h.edit('Keep my unsent question');h.el('consent').checked=true;
+  h.route=()=>reportCopy();await previewButton(h).onclick();
+  assert.equal(h.el('report-preview').open,true);assert.equal(h.el('preview-content').textContent,'Saved report');
+  assert.ok(h.el('report-preview-meta').textContent.includes(AID),'Show the exact saved version identity.');
+  assert.equal(h.el('prompt').value,'Keep my unsent question');assert.equal(h.el('consent').checked,true);
+  assert.deepEqual(h.read('[...selected]'),[]);h.noPosts();
+ });
+ test('report preview discards delayed success and error after switching conversations',async()=>{
+  for(const fails of [false,true]){
+   const h=reportHarness(),pending=deferred();
+   h.route=call=>call.path.endsWith('/view')?pending.promise.then(()=>{if(fails)throw new Error('Old preview failed');return reportCopy();}):conversation(B);
+   const old=previewButton(h).onclick();await h.run("openConversation('"+B+"')");
+   h.el('document-notice').textContent='Current conversation notice';pending.resolve();await old;
+   assert.equal(h.el('report-preview').open,false,'An old response must not open over another conversation.');
+   assert.equal(h.el('preview-content').textContent,'');
+   assert.equal(h.el('document-notice').textContent,'Current conversation notice');h.noPosts();
+  }
+ });
+ test('report preview rejects an old card click while conversation opening is pending',async()=>{
+  const h=reportHarness(),pending=deferred(),button=previewButton(h);
+  h.route=call=>call.path.endsWith('/view')?reportCopy():pending.promise;
+  const opening=h.run("openConversation('"+B+"')");await button.onclick();
+  assert.equal(h.calls.filter(c=>c.path.endsWith('/view')).length,0);
+  pending.resolve(conversation(B));await opening;h.noPosts();
+ });
+ test('report preview keeps the newer version when an older success arrives last',async()=>{
+  const h=reportHarness(),first=deferred(),latest=deferred();
+  h.route=call=>call.path.includes(AID)?first.promise:latest.promise;
+  const old=previewButton(h).onclick(),next=previewButton(h,1).onclick();
+  latest.resolve(reportCopy(NEW_AID,'Newer saved report'));await next;
+  first.resolve(reportCopy(AID,'Stale report body'));await old;
+  assert.equal(h.el('preview-content').textContent,'Newer saved report');
+  assert.ok(h.el('report-preview-meta').textContent.includes(NEW_AID));h.noPosts();
+ });
+ test('report preview ignores an old error after close and same-version reopen',async()=>{
+  const h=reportHarness(),pending=deferred();let calls=0;
+  h.route=()=>++calls===1?pending.promise.then(()=>{throw new Error('Old request failed');}):reportCopy();
+  const old=previewButton(h).onclick();h.el('close-preview').onclick();await previewButton(h).onclick();
+  h.el('document-notice').textContent='Keep this notice';pending.resolve();await old;
+  assert.equal(h.el('preview-content').textContent,'Saved report');assert.equal(h.el('report-preview').open,true);
+  assert.equal(h.el('document-notice').textContent,'Keep this notice');h.noPosts();
+ });
+ test('report preview loading can be closed with Close or Escape without late reopening',async()=>{
+  for(const escape of [false,true]){
+   const h=reportHarness(),pending=deferred();h.route=()=>pending.promise;
+   const old=previewButton(h).onclick();
+   assert.equal(h.el('report-preview').open,true,'Expose a closeable loading dialog.');
+   assert.match(h.el('report-preview-status').textContent,/loading/i);
+   if(escape)h.el('report-preview').dispatchEvent({type:'cancel'});else h.el('close-preview').onclick();
+   pending.resolve(reportCopy());await old;
+   assert.equal(h.el('report-preview').open,false);assert.equal(h.el('preview-content').textContent,'');h.noPosts();
+  }
+ });
+ test('report preview refuses a mismatched conversation or version before rendering',async()=>{
+  for(const response of [reportCopy(NEW_AID,'Wrong private version'),reportCopy(AID,'Foreign private body',B)]){
+   const h=reportHarness();h.route=()=>response;await previewButton(h).onclick();
+   assert.equal(h.el('preview-content').textContent,'');assert.equal(h.el('report-preview-meta').textContent,'');
+   assert.match(h.el('report-preview-status').textContent,/identity mismatch/i);h.noPosts();
+  }
+ });
+ test('report preview shows its live read error and reopens successfully without sending',async()=>{
+  const h=reportHarness();h.route=()=>{throw new Error('Fixture read failure');};await previewButton(h).onclick();
+  assert.equal(h.el('report-preview').open,true);assert.match(h.el('report-preview-status').textContent,/Fixture read failure/);
+  assert.equal(h.el('preview-content').textContent,'');h.el('close-preview').onclick();
+  h.route=()=>reportCopy();await previewButton(h).onclick();assert.equal(h.el('preview-content').textContent,'Saved report');h.noPosts();
+ });
+ test('report preview clears temporary content and identity when closed or a new chat starts',async()=>{
+  const h=reportHarness();h.route=()=>reportCopy();await previewButton(h).onclick();h.el('close-preview').onclick();
+  assert.equal(h.el('preview-content').textContent,'');assert.equal(h.el('report-preview-meta').textContent,'');
+  await previewButton(h).onclick();h.el('new-chat').onclick();assert.equal(h.el('report-preview').open,false);
+  assert.equal(h.el('preview-content').textContent,'');h.noPosts();
+ });
  test('oversized unsent drafts survive restore without consent or dispatch', async () => {
   for(const text of ['x'.repeat(12001), '界'.repeat(12001), '🙂'.repeat(6001)]){
    for(const existing of [false,true]){
@@ -519,6 +598,105 @@ async function searchEntry(page) {
  if(!await page.locator('#search').isVisible())await page.locator('#search-toggle').click();
 }
 
+async function reportPreviewAcceptance(page,cli,send) {
+ const c=cli(['conversations','create','--title','Report preview isolation']);
+ send(['report','create','--conversation',c.id,'--prompt','Create a report.','--request-id','preview-first']);
+ const old=cli(['conversations','show','--conversation',c.id]).artifacts[0];
+ send(['report','revise','--conversation',c.id,'--version',old.id,'--prompt','Shorten it.','--request-id','preview-revision']);
+ const latest=cli(['conversations','show','--conversation',c.id]).artifacts[0];
+ const foreign=cli(['conversations','create','--title','Other preview conversation']);
+ const checks=[],failures=[];
+ const close=async()=>{if(await page.locator('#report-preview').evaluate(e=>e.open))await page.locator('#close-preview').click();};
+ const open=async()=>{
+  await close();await materialsPanel(page,false);
+  await page.locator('#conversations').getByRole('button',{name:c.title,exact:true}).click();
+  await page.waitForFunction(title=>document.getElementById('rename').textContent===title,c.title);
+  await materialsPanel(page,true);
+ };
+ const card=index=>page.locator('.artifact').nth(index).getByRole('button',{name:'Preview',exact:true});
+ const check=async(name,action)=>{
+  try{await action();checks.push(name);}catch(error){failures.push({name,error:error.message});}
+  finally{await close();}
+ };
+ const delayed=async(fails=false)=>{
+  let release,reached;const gate=new Promise(r=>release=r),started=new Promise(r=>reached=r);
+  await page.route('**/api/conversations/*/artifacts/*/view',async route=>{
+   const response=fails?null:await route.fetch();reached();await gate;
+   if(fails)await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Old preview read failed'})});
+   else await route.fulfill({response});
+  },{times:1});
+  return {started,release};
+ };
+ await page.reload();await open();
+ await check('historical exact version, keyboard return and draft isolation',async()=>{
+  await materialsPanel(page,false);await page.locator('#prompt').fill('Retain this unsent preview question');await page.locator('#consent').check();
+  await materialsPanel(page,true);await card(1).focus();await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.getElementById('preview-content').textContent.includes('Risks'));
+  assert.ok((await page.evaluate(()=>document.getElementById('report-preview-meta')?.textContent || '')).includes(old.id));
+  await page.keyboard.press('Escape');assert.equal(await card(1).evaluate(e=>document.activeElement===e),true);
+  assert.equal(await page.locator('#preview-content').textContent(),'');
+  assert.equal(await page.locator('#prompt').inputValue(),'Retain this unsent preview question');
+  assert.equal(await page.locator('#consent').isChecked(),true);
+ });
+ await check('phone report preview stays inside 320 and 390 pixel viewports',async()=>{
+  await card(0).click();await page.waitForFunction(()=>document.getElementById('preview-content').textContent.length>0);
+  for(const width of [320,390]){
+   await page.setViewportSize({width,height:844});
+   const box=await page.locator('#report-preview').boundingBox();
+   assert.ok(box.x>=0 && box.x+box.width<=width,'Report dialog must fit the viewport: '+JSON.stringify({width,box}));
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   await page.screenshot({path:path.join(output,'report-preview-'+width+'.png')});
+  }
+ });
+ await page.setViewportSize({width:1440,height:1000});
+ await check('close during loading and newer version reject an older success',async()=>{
+  const held=await delayed();
+  try{
+   await card(1).click();await held.started;
+   const loading=await page.locator('#report-preview').evaluate(e=>e.open);
+   if(loading)await page.keyboard.press('Escape');
+   await card(0).click();await page.waitForFunction(()=>document.getElementById('preview-content').textContent.length>0);
+   held.release();await page.waitForLoadState('networkidle');
+   assert.equal(loading,true,'Loading must be visible and closeable.');
+   assert.ok((await page.evaluate(()=>document.getElementById('report-preview-meta')?.textContent || '')).includes(latest.id));
+   assert.doesNotMatch(await page.locator('#preview-content').textContent(),/Risks/);
+  }finally{held.release();}
+ });
+ await check('late failure after close and conversation switch stays discarded',async()=>{
+  const held=await delayed(true);
+  try{
+   await card(1).click();await held.started;await close();await materialsPanel(page,false);
+   await page.locator('#conversations').getByRole('button',{name:foreign.title,exact:true}).click();
+   await page.waitForFunction(title=>document.getElementById('rename').textContent===title,foreign.title);
+   held.release();await page.waitForLoadState('networkidle');
+   assert.equal(await page.locator('#report-preview').evaluate(e=>e.open),false);
+   assert.equal(await page.locator('#preview-content').textContent(),'');
+   assert.equal(await page.locator('#document-notice').textContent(),'');
+  }finally{held.release();}
+ });
+ await open();
+ await check('mismatched identity refuses content and explicit reopen recovers',async()=>{
+  await page.route('**/api/conversations/*/artifacts/*/view',route=>route.fulfill({contentType:'application/json',body:JSON.stringify({id:old.id,cid:foreign.id,content:'Foreign fixture body',sources:[]})}),{times:1});
+  await card(1).click();
+  await page.waitForFunction(()=>/identity mismatch/i.test(document.getElementById('report-preview-status')?.textContent || ''));
+  assert.equal(await page.locator('#preview-content').textContent(),'');
+  assert.match(await page.evaluate(()=>document.getElementById('report-preview-status')?.textContent || ''),/identity mismatch/i);
+  await close();await card(1).click();await page.waitForFunction(()=>document.getElementById('preview-content').textContent.includes('Risks'));
+  assert.ok((await page.evaluate(()=>document.getElementById('report-preview-meta')?.textContent || '')).includes(old.id));
+ });
+ await check('reload restores the draft and exact saved preview without replay',async()=>{
+  await page.reload();await open();
+  assert.equal(await page.locator('#prompt').inputValue(),'Retain this unsent preview question');
+  assert.equal(await page.locator('#consent').isChecked(),false);
+  await card(0).click();await page.waitForFunction(()=>document.getElementById('preview-content').textContent.length>0);
+  assert.ok((await page.evaluate(()=>document.getElementById('report-preview-meta')?.textContent || '')).includes(latest.id));
+  assert.equal(cli(['conversations','show','--conversation',c.id]).runs.length,2);
+ });
+ const result={checks,failures,browser_version:page.context().browser().version(),node_version:process.version};
+ await fs.writeFile(path.join(output,'report-preview-result.json'),JSON.stringify(result,null,2));
+ assert.deepEqual(failures,[]);return result;
+}
+
 async function reverseExportAcceptance(page, cli) {
  const {createHash}=require('node:crypto');
  let docxAvailable=true;
@@ -570,6 +748,7 @@ async function reverseExportAcceptance(page, cli) {
   // Open and dismiss the report preview with native keyboard activation.
   await card.getByRole('button',{name:'Preview',exact:true}).focus();await page.keyboard.press('Enter');
   await page.locator('#report-preview').waitFor();
+  await page.waitForFunction(aid=>document.getElementById('report-preview-meta').textContent.includes(aid),versions[index].id);
   assert.match(await page.locator('#preview-content').innerText(),/12/);
   await page.keyboard.press('Escape');await page.locator('#report-preview').waitFor({state:'hidden'});
   for(const [format,button] of (docxAvailable?[['md','Markdown'],['docx','Word']]:[['md','Markdown']])){
@@ -1073,6 +1252,7 @@ async function browserAcceptance() {
  const usabilityOnly=process.env.OFFICE_USABILITY_ONLY==='1';
  const remainingOnly=process.env.OFFICE_REMAINING_ONLY==='1';
  const reverseOnly=process.env.OFFICE_REVERSE_EXPORT_ONLY==='1';
+ const previewOnly=process.env.OFFICE_REPORT_PREVIEW_ONLY==='1';
  const {chromium} = require('playwright');
  if (!output) throw new Error('Set OFFICE_OUTPUT to an existing private evidence directory.');
  const fixtureRoot = path.join(output, 'fixture');
@@ -1099,14 +1279,15 @@ async function browserAcceptance() {
    assert.equal(cli([...args, '--confirm', preview.confirmation]).id, done.id);
    return done;
   };
-  if (remainingOnly || reverseOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly) {
+  if (remainingOnly || reverseOnly || previewOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly) {
    browser = await chromium.launch({headless:true,channel:'chrome'});
    const page = await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
    await page.goto(launch.origin+'/#'+launch.token);
    await page.waitForFunction(() => document.getElementById('model').textContent === 'offline-fixture');
    let result,filename;
-   if(composerOnly){result=await composerAcceptance(page,cli,fixtureRoot);filename='composer-result.json';}
+   if(previewOnly){result=await reportPreviewAcceptance(page,cli,send);filename='report-preview-result.json';}
+   else if(composerOnly){result=await composerAcceptance(page,cli,fixtureRoot);filename='composer-result.json';}
    else if(reviewOnly){result=await layoutReviewAcceptance(page);filename='layout-review-result.json';}
    else if(layoutOnly){result=await layoutAcceptance(page,cli);filename='layout-result.json';}
    else if(usabilityOnly){result=await usabilityAcceptance(page,cli);filename='usability-result.json';}
@@ -1251,6 +1432,14 @@ async function browserAcceptance() {
   if (browser) await browser.close();
   if (server.exitCode === null) {server.kill('SIGINT'); await Promise.race([once(server, 'exit'), new Promise(resolve => setTimeout(resolve, 5000))]);}
   if (server.exitCode === null) {server.kill('SIGTERM'); await once(server, 'exit');}
+  if(previewOnly){
+   const requests=JSON.parse(await fs.readFile(path.join(fixtureRoot,'provider-requests.json'),'utf8'));
+   assert.equal(requests.length,2,'Only the two explicit CLI setup sends may call the provider.');
+   const filename=path.join(output,'report-preview-result.json');
+   const result=JSON.parse(await fs.readFile(filename,'utf8'));result.provider_requests=requests.length;
+   await fs.writeFile(filename,JSON.stringify(result,null,2));
+   console.log(JSON.stringify({mode:'report-preview-provider-readback',requests:requests.length,expected:2}));
+  }
  }
 }
 
