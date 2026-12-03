@@ -114,6 +114,123 @@ async function raceAcceptance() {
   requireDocument(h);h.route=call=>call.path.endsWith('/view')?reportCopy(id,text):documentCopy(id,text);
   await previewButton(h,id===AID?0:1).onclick();
  };
+ const targetHash=text=>createHash('sha256').update(text).digest('hex');
+ const targetHarness=async()=>{
+  const h=harness(),c=conversation(A);c.artifacts=[{id:AID,created:2}];c.sources=[{id:SID,name:'source',bytes:1,sha256:'1'.repeat(64)}];
+  h.init(c);h.run('databaseVersion=6');h.edit('Replace only this block');h.run("selected.add('"+SID+"')");
+  await readyDocument(h);await documentButton(h).onclick();return h;
+ };
+ const targetButton=h=>h.el('report-document').querySelectorAll('.report-target-action')[0];
+ const pickTarget=async h=>{assert.ok(targetButton(h),'Each current non-separator block needs a Revise this block action.');await targetButton(h).onclick();};
+ const targetRoute=(h,extra=()=>undefined)=>call=>{
+  const result=extra(call);if(result!==undefined)return result;
+  if(call.path==='/api/conversations/'+A)return h.read('current');
+  if(call.path.endsWith('/view'))return reportCopy();
+  if(call.path.endsWith('/document'))return documentCopy();
+  if(call.path.endsWith('/preview'))return {confirmation:'c'.repeat(64),model_revision:null,prepared_payload:{messages:[{role:'user',content:'Exact target envelope'}]},context_manifest:{sources:[]}};
+  throw new Error('Unexpected target request: '+call.path);
+ };
+ test('report target exact selection persists digest and text without changing sources',async()=>{
+  const h=await targetHarness();h.el('consent').checked=true;await pickTarget(h);
+  const target=h.read('reportTarget');assert.deepEqual(target,{schema_version:'pocketchat-report-target.v1',version_id:AID,block_id:'block-1',content_sha256:targetHash('Saved report'),block_sha256:targetHash('Saved report')});
+  assert.equal(h.el('report-target-text').textContent,'Saved report');assert.ok(h.el('report-target-meta').textContent.includes(target.block_sha256));
+  assert.equal(h.el('report-target').hidden,false);assert.equal(h.el('consent').checked,false);
+  assert.deepEqual(h.read('[...selected]'),[SID]);assert.deepEqual(h.draft(A).report_target,target);assert.equal(h.draft(A).report_target_text,'Saved report');
+  assert.equal(h.el('report-preview').open,false);h.noPosts();
+ });
+ test('report target send must preview then explicitly confirm the exact descriptor',async()=>{
+  const h=await targetHarness();await pickTarget(h);h.route=targetRoute(h,call=>{if(call.path.endsWith('/confirmed')){const e=new Error('Captured dispatch');e.status=400;throw e;}});
+  h.el('consent').checked=true;await h.run("$('composer').onsubmit({preventDefault(){}})");
+  assert.equal(h.calls.filter(c=>c.path.endsWith('/confirmed')).length,0);assert.equal(h.el('context-preview').open,true);assert.equal(h.el('consent').checked,false);
+  assert.ok(h.el('context-payload').textContent.includes('Exact target envelope'));
+  h.el('consent').checked=true;await h.run("$('composer').onsubmit({preventDefault(){}})");
+  const sends=h.calls.filter(c=>c.path.endsWith('/confirmed'));assert.equal(sends.length,1);assert.deepEqual(sends[0].body.message.report_target,h.read('reportTarget'));
+ });
+ test('report target changes invalidate preview and consent while preserving source selection',async()=>{
+  const h=await targetHarness();await pickTarget(h);h.route=targetRoute(h);await h.run('previewRequest()');h.el('consent').checked=true;
+  h.edit('Changed instructions');assert.equal(h.read('contextReview'),null);assert.equal(h.el('consent').checked,false);assert.equal(h.el('context-preview').open,false);
+  assert.deepEqual(h.read('[...selected]'),[SID]);assert.ok(h.read('reportTarget'));
+ });
+ test('report target identity participates in request key and retry original body',async()=>{
+  const h=await targetHarness();await pickTarget(h);const target=h.read('reportTarget');
+  const first=h.run('requestKey(current.id,requestBody())');h.run("reportTarget={...reportTarget,block_sha256:'0'.repeat(64)}");
+  assert.notEqual(h.run('requestKey(current.id,requestBody())'),first);
+  h.run('fixtureRetry='+JSON.stringify({request:{prompt:'Retry fragment',intent:'report',source_ids:[SID],revision_id:AID,report_target:target},error:'Failed'}));
+  h.run('showFailure(fixtureRetry)');await h.el('notice').querySelectorAll('button')[0].onclick();
+  assert.deepEqual(h.read('reportTarget'),target);assert.equal(h.el('consent').checked,false);assert.deepEqual(h.read('requestBody().report_target'),target);h.noPosts();
+ });
+ test('report target stale reload remains visible clearable and refuses whole report send',async()=>{
+  const h=await targetHarness();await pickTarget(h);h.run("current.artifacts=[{id:'"+NEW_AID+"',created:3},{id:'"+AID+"',created:2}];restoreDraft()");
+  assert.equal(h.el('report-target').hidden,false);assert.ok(h.el('report-target-meta').textContent.includes(AID));
+  h.el('consent').checked=true;h.route=targetRoute(h);await h.run("$('composer').onsubmit({preventDefault(){}})");
+  assert.equal(h.calls.filter(c=>c.method==='POST').length,0);assert.match(h.el('notice').textContent,/stale|latest|target/i);
+  await h.el('leave-report-target').onclick();assert.equal(h.read('reportTarget'),null);assert.equal(h.el('report-target').hidden,true);assert.equal(h.el('prompt').value,'Replace only this block');assert.deepEqual(h.read('[...selected]'),[SID]);
+ });
+ test('report target read only history archive pending and separator have no selectable action',async()=>{
+  for(const condition of ['old','archive','pending','busy','separator']){
+   const h=await targetHarness();
+   if(condition==='old')h.run("current.artifacts.unshift({id:'"+NEW_AID+"',created:3})");
+   if(condition==='archive')h.run('current.archived=true');
+   if(condition==='pending')h.run("current.runs=[{status:'running'}]");
+   if(condition==='busy')h.run('mutation=true');
+   const model=documentCopy();if(condition==='separator')model.blocks[0].kind='separator';h.route=()=>model;
+   await documentButton(h).onclick();assert.equal(h.el('report-document').querySelectorAll('.report-target-action').filter(b=>!b.disabled).length,0,condition);h.noPosts();
+  }
+ });
+ test('report target delayed selection hash cannot cross close or navigation',async()=>{
+  const h=await targetHarness();const button=targetButton(h);assert.ok(button);
+  const pending=button.onclick();h.el('close-preview').onclick();await pending;assert.equal(h.read('reportTarget'),null);h.noPosts();
+ });
+ test('report target delayed preview cannot confirm a replaced target or model',async()=>{
+  for(const change of ['target','model']){
+   const h=await targetHarness();await pickTarget(h);const held=deferred();h.route=targetRoute(h,call=>call.path.endsWith('/preview')?held.promise:undefined);
+   const pending=h.run('previewRequest()');await settle();
+   if(change==='target')h.run("reportTarget={...reportTarget,block_sha256:'0'.repeat(64)}");else h.run('displayedModelRevision=42');
+   held.resolve({confirmation:'a'.repeat(64),model_revision:null});await pending;
+   assert.equal(h.read('contextReview'),null);assert.equal(h.el('consent').checked,false);assert.notEqual(h.el('context-preview').open,true);
+  }
+ });
+ test('report target upgrade is explicit and failures preserve target draft and old mode',async()=>{
+  const h=await targetHarness();await pickTarget(h);h.run('databaseVersion=5;renderReportTarget()');const draft=h.draft(A);
+  assert.equal(h.el('report-upgrade').hidden,false);h.route=()=>{throw new Error('Backup readback failed');};
+  await h.el('report-upgrade').onclick();assert.equal(h.read('databaseVersion'),5);assert.deepEqual(h.draft(A),draft);
+  assert.match(h.el('notice').textContent,/Backup readback failed/);assert.deepEqual(h.calls.filter(c=>c.method==='POST').map(c=>[c.path,c.body]),[['/api/report-upgrade',{}]]);
+  h.route=call=>{assert.equal(call.path,'/api/report-upgrade');return {database_version:6,upgraded:true};};
+  await h.el('report-upgrade').onclick();assert.equal(h.read('databaseVersion'),6);assert.equal(h.el('report-upgrade').hidden,true);assert.deepEqual(h.draft(A),draft);
+ });
+ test('report target uncertain submission preserves original target receipt across recovery',async()=>{
+  const h=await targetHarness();await pickTarget(h);h.route=targetRoute(h,call=>{if(call.path.endsWith('/confirmed'))throw new Error('Lost response');});
+  await h.run('previewRequest()');h.el('consent').checked=true;await h.run("$('composer').onsubmit({preventDefault(){}})");
+  const saved=JSON.parse(h.storage.get(pendingKey));assert.deepEqual(saved.body.report_target,h.read('reportTarget'));
+  await h.el('notice').querySelectorAll('button')[0].onclick();
+  const sends=h.calls.filter(c=>c.path.endsWith('/confirmed'));assert.equal(sends.length,2);assert.deepEqual(sends[1].body,sends[0].body);
+ });
+ test('report target missing original confirmation can never recover via plain runs',async()=>{
+  const h=await targetHarness();await pickTarget(h);h.run('lastSubmission={cid:current.id,body:requestBody()}');h.route=()=>{throw new Error('Must not post');};
+  await h.run('dispatchPending()');assert.equal(h.calls.filter(c=>c.method==='POST').length,0);assert.equal(h.read('lastSubmission'),null);assert.ok(h.read('reportTarget'));
+ });
+ test('report target malformed restored descriptor is visible and cannot dispatch',async()=>{
+  const h=await targetHarness();await pickTarget(h);const draft=h.draft(A);draft.report_target.extra_offset=12;
+  h.storage.set('pocketchat.draft.v1:'+workspace+':browser:'+A,JSON.stringify(draft));h.run('restoreDraft()');
+  h.route=targetRoute(h);await h.run('previewRequest()');assert.equal(h.calls.filter(c=>c.method==='POST').length,0);assert.equal(h.el('report-target').hidden,false);assert.equal(h.read('contextReview'),null);
+ });
+ test('report target actual model fragment is labeled separately from full saved report',async()=>{
+  const h=harness(),c=conversation(A);c.artifacts=[{id:AID,run_id:RID,created:2}];c.messages=[{id:'1',role:'assistant',content:'Just the replacement',run_id:RID}];
+  h.route=()=>({conversation_id:A,request:{report_target:{version_id:AID}}});h.init(c);await settle();
+  assert.match(h.el('messages').textContent,/Just the replacement/);assert.match(h.el('messages').textContent,/Replacement text.*one selected block/);
+  assert.match(h.el('messages').textContent,/View full saved report/);h.noPosts();
+ });
+ test('report target restored conversation clears previous request preview content',async()=>{
+  const h=await targetHarness();await pickTarget(h);h.route=targetRoute(h);await h.run('previewRequest()');
+  assert.equal(h.el('context-preview').open,true);h.run('restoreDraft()');
+  assert.equal(h.el('context-preview').open,false);assert.equal(h.el('context-payload').textContent,'');assert.equal(h.el('context-manifest').textContent,'');assert.equal(h.read('contextReview'),null);
+ });
+ test('report target retry preserves the already verified exact original selected text',async()=>{
+  const h=await targetHarness();await pickTarget(h);const target=h.read('reportTarget');
+  h.run('fixtureRetry='+JSON.stringify({request:{prompt:'Retry fragment',intent:'report',source_ids:[SID],revision_id:AID,report_target:target},error:'Failed'}));
+  h.run('showFailure(fixtureRetry)');await h.el('notice').querySelectorAll('button')[0].onclick();
+  assert.equal(h.el('report-target-text').textContent,'Saved report');assert.equal(h.draft(A).report_target_text,'Saved report');h.noPosts();
+ });
  test('report document is lazy and unavailable until the exact body is read',async()=>{
   const h=reportHarness(),held=deferred();requireDocument(h);h.route=()=>held.promise;
   const pending=previewButton(h).onclick();
@@ -1603,6 +1720,128 @@ async function docxStructureAcceptance(page, cli, fixtureRoot) {
   exports:exports.map(({artifact,browser,cli,sha256,bytes})=>({version_id:artifact.id,browser:path.basename(browser),cli:path.basename(cli),sha256,bytes}))};
 }
 
+async function reportTargetAcceptance(page,cli,send,fixtureRoot) {
+ const {createHash}=require('node:crypto'),hash=text=>createHash('sha256').update(text).digest('hex');
+ const seeded=JSON.parse(await fs.readFile(path.join(fixtureRoot,'seeded.json'),'utf8'));
+ const cid=seeded.conversation_id,original=seeded.artifact,checks=[],exports=[],receipts=[];
+ const result={mode:'report-target',checks,exports,receipts,versions:[original.id],provider_requests:null};
+ const save=()=>fs.writeFile(path.join(output,'report-target-result.json'),JSON.stringify(result,null,2));
+ const read=endpoint=>page.evaluate(async endpoint=>{const r=await fetch(endpoint);if(!r.ok)throw new Error('Read failed '+r.status);return r.json();},endpoint);
+ const artifact=aid=>read('/api/conversations/'+cid+'/artifacts/'+aid+'/view');
+ const inspect=aid=>cli(['report','inspect','--conversation',cid,'--version',aid]);
+ const show=()=>cli(['conversations','show','--conversation',cid]);
+ const card=index=>page.locator('.artifact').nth(index);
+ const select=async(aid,starts)=>{
+  await materialsPanel(page,true);const c=show(),index=c.artifacts.findIndex(a=>a.id===aid);assert.ok(index>=0);
+  await card(index).getByRole('button',{name:'Preview',exact:true}).click();
+  await page.locator('#report-document-open').click();await page.locator('#report-document').waitFor({state:'visible'});
+  const model=inspect(aid),block=model.blocks.find(b=>b.text.startsWith(starts));assert.ok(block,starts);
+  const row=page.locator('.report-current .report-block').filter({has:page.locator('pre').filter({hasText:starts})});
+  await row.getByRole('button',{name:'Revise this block '+block.id+' in report version '+aid,exact:true}).click();
+  await page.locator('#report-target').waitFor({state:'visible'});
+  assert.equal(await page.locator('#report-target-text').textContent(),block.text);
+  assert.ok((await page.locator('#report-target-meta').textContent()).includes(hash(block.text)));
+  return block;
+ };
+ const compose=async prompt=>{await materialsPanel(page,false);await page.locator('#prompt').fill(prompt);};
+ const preview=async prompt=>{
+  await compose(prompt);await page.locator('#send').click();await page.locator('#context-preview').waitFor({state:'visible'});
+  const payload=JSON.parse(await page.locator('#context-payload').textContent());
+  const envelope=JSON.parse(payload.messages.at(-1).content.split('\n').slice(1).join('\n'));
+  assert.ok(envelope.report_target);assert.equal(envelope.report_target.block,await page.locator('#report-target-text').textContent());
+  assert.equal(await page.locator('#consent').isChecked(),false);await page.locator('#close-context-preview').click();
+  await page.locator('#consent').check();return envelope;
+ };
+ const waitFinished=async()=>{
+  await page.waitForFunction(()=>!document.getElementById('prompt').disabled && document.getElementById('stop').hidden,{},{timeout:20000});
+ };
+ const splice=(before,block,fragment)=>Array.from(before).slice(0,block.start).join('')+fragment+Array.from(before).slice(block.end).join('');
+ await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===1);
+ assert.equal((await read('/api/bootstrap')).database_version,5);
+ await materialsPanel(page,true);await page.locator('.source input').check();await materialsPanel(page,false);
+ const originalBlock=await select(original.id,'Change this block.');
+ await compose('Retained before upgrade');await page.locator('#send').click();
+ assert.match(await page.locator('#notice').textContent(),/upgrade|enable/i);
+ assert.equal((await read('/api/bootstrap')).database_version,5);
+ const upgraded=page.waitForResponse(r=>r.url().endsWith('/api/report-upgrade') && r.request().method()==='POST');
+ await page.locator('#report-upgrade').click();const upgrade=await (await upgraded).json();assert.equal(upgrade.database_version,6);
+ const upgradeBytes=await fs.readFile(path.join(fixtureRoot,'workspace',upgrade.backup));assert.equal(hash(upgradeBytes),upgrade.sha256);
+ assert.deepEqual(upgradeBytes,await fs.readFile(path.join(fixtureRoot,'baseline.json')));checks.push('deliberate v5 verified-backup upgrade preserves draft and target');
+ assert.equal(await page.locator('#prompt').inputValue(),'Retained before upgrade');
+ await page.reload();await page.locator('#report-target').waitFor({state:'visible'});assert.equal(await page.locator('#report-target-text').textContent(),originalBlock.text);
+ assert.equal(await page.locator('#consent').isChecked(),false);checks.push('reload retains exact selected identity and raw original text without sending');
+ const cliArgs=['report','revise','--conversation',cid,'--version',original.id,'--block',originalBlock.id,'--prompt','CLI targeted','--request-id','target-cli'];
+ const firstRun=send(cliArgs);assert.equal(firstRun.reply,'CLI replacement 周报 [S1].\r\n');receipts.push(firstRun);
+ const first=await artifact(show().artifacts[0].id);result.versions.push(first.id);
+ assert.equal(first.content,splice(original.content,originalBlock,firstRun.reply));assert.notEqual(first.content,firstRun.reply);assert.deepEqual(first.sources,original.sources);
+ assert.deepEqual(await artifact(original.id),original);checks.push('actual CLI targeted fragment creates immutable report with exact untouched CRLF Unicode citations');
+ await page.reload();await page.locator('#report-target').waitFor({state:'visible'});await compose('Do not silently rewrite report');
+ const refusedPosts=[];const watchRequest=r=>{if(r.method()==='POST' && /\/(preview|runs|confirmed)$/.test(r.url()))refusedPosts.push(r.url());};page.on('request',watchRequest);
+ await page.locator('#send').click();assert.match(await page.locator('#notice').textContent(),/stale|latest/i);page.off('request',watchRequest);assert.deepEqual(refusedPosts,[]);
+ assert.ok((await page.locator('#report-target-meta').textContent()).includes(original.id));await page.locator('#leave-report-target').click();
+ const firstBlock=await select(first.id,'CLI replacement');
+ await page.reload();await page.locator('#report-target').waitFor({state:'visible'});assert.equal(await page.locator('#report-target-text').textContent(),firstBlock.text);
+ await materialsPanel(page,true);assert.equal(await page.locator('.source input').isChecked(),true);await materialsPanel(page,false);
+ checks.push('stale restored target refuses without POST and explicit leave preserves selected source');
+ let originalWire,originalConfirmation,dropped=false;
+ await page.route('**/api/conversations/'+cid+'/confirmed',async route=>{
+  if(dropped){await route.continue();return;}
+  dropped=true;const body=route.request().postDataJSON();originalWire=body.message;originalConfirmation=body.confirmation;
+  await route.fetch({maxRetries:0});await route.abort('failed');
+ });
+ const envelope=await preview('Browser targeted');assert.equal(envelope.report_target.descriptor.version_id,first.id);
+ await page.locator('#send').click();await page.getByRole('button',{name:'Recover request',exact:true}).waitFor();
+ assert.equal(originalWire.report_target.block_id,firstBlock.id);
+ await page.reload();await page.getByRole('button',{name:'Recover request',exact:true}).waitFor();
+ assert.equal(await page.locator('#prompt').inputValue(),'Browser targeted');
+ await page.getByRole('button',{name:'Recover request',exact:true}).click();await waitFinished();await page.unroute('**/api/conversations/'+cid+'/confirmed');
+ const second=await artifact(show().artifacts[0].id);result.versions.push(second.id);
+ const secondRun=cli(['runs','show','--run',second.run_id]);receipts.push(secondRun);
+ assert.equal(secondRun.reply,'Browser replacement 🙂 [S1].\r\n');assert.equal(second.content,splice(first.content,firstBlock,secondRun.reply));assert.deepEqual(second.sources,first.sources);
+ const normalizedWire={...originalWire};delete normalizedWire.consent;delete normalizedWire.request_id;assert.deepEqual(secondRun.request.wire,normalizedWire);assert.equal(secondRun.request_id,originalWire.request_id);assert.notEqual(second.content,secondRun.reply);assert.deepEqual(await artifact(first.id),first);
+ await materialsPanel(page,false);await page.waitForFunction(()=>document.getElementById('messages').textContent.includes('Replacement text · one selected block'));
+ const responseText=await page.locator('#messages').textContent();assert.ok(responseText.includes(secondRun.reply.trim()));
+ checks.push('actual browser confirmed target response loss and reload recover the original wire without resending provider');
+ // A new preview cannot reuse consent after draft or model changes; backend confirms the context hash.
+ await select(second.id,'Browser replacement');await preview('Target failure');await compose('Changed target instructions');
+ assert.equal(await page.locator('#consent').isChecked(),false);await preview('Target failure');await page.locator('#send').click();await waitFinished();
+ const failure=cli(['runs','show','--run',show().runs[0].id]);receipts.push(failure);assert.equal(failure.status,'failed');assert.equal(show().artifacts.length,3);
+ await materialsPanel(page,false);await page.getByRole('button',{name:'Review & retry',exact:true}).click();
+ assert.ok((await page.locator('#report-target-meta').textContent()).includes(second.id));assert.equal(await page.locator('#consent').isChecked(),false);
+ await preview('Target cancel');await page.locator('#send').click();
+ for(let i=0;i<100;i++){if(await fs.stat(path.join(fixtureRoot,'cancel.started')).then(()=>true,()=>false))break;await page.waitForTimeout(30);}
+ assert.ok(await fs.stat(path.join(fixtureRoot,'cancel.started')).then(()=>true,()=>false));
+ const cancelId=show().runs[0].id;await page.locator('#stop').click();await fs.writeFile(path.join(fixtureRoot,'cancel.release'),'release');await waitFinished();
+ const cancelled=cli(['runs','show','--run',cancelId]);receipts.push(cancelled);assert.equal(cancelled.status,'cancelled');assert.equal(show().artifacts.length,3);
+ assert.equal(show().messages.length,6);checks.push('actual provider failure and cancellation retain latest report and retry original target with consent cleared');
+ for(const saved of [original,first,second]){
+  const model=inspect(saved.id);assert.equal(model.blocks.map(b=>b.text).join(''),saved.content);assert.equal(model.content_sha256,hash(saved.content));
+  await materialsPanel(page,true);const index=show().artifacts.findIndex(a=>a.id===saved.id);
+  for(const [label,format] of [['Markdown','md'],['Word','docx']]){
+   const downloadEvent=page.waitForEvent('download');await card(index).getByRole('button',{name:label,exact:true}).click();const download=await downloadEvent;
+   const browserFile=path.join(output,saved.id+'-browser.'+format),cliFile=path.join(output,saved.id+'-cli.'+format);await download.saveAs(browserFile);
+   const exported=cli(['export','--conversation',cid,'--version',saved.id,'--format',format,'--out',cliFile]);assert.equal(exported.version,saved.id);
+   const browserBytes=await fs.readFile(browserFile),cliBytes=await fs.readFile(cliFile);
+   if(format==='md'){assert.deepEqual(browserBytes,cliBytes);assert.ok(browserBytes.toString('utf8').endsWith(saved.content));}
+   else execFileSync(python,['-c',"import sys,zipfile; a=zipfile.ZipFile(sys.argv[1]);b=zipfile.ZipFile(sys.argv[2]);assert a.namelist()==b.namelist();assert all(a.read(n)==b.read(n) for n in a.namelist())",browserFile,cliFile],{cwd:root,timeout:15000});
+   exports.push({version_id:saved.id,format,browser_sha256:hash(browserBytes),cli_sha256:hash(cliBytes),bytes:browserBytes.length});
+  }
+ }
+ checks.push('three exact versions inspected and six real browser downloads cross-check live CLI exports');
+ await materialsPanel(page,false);await page.locator('#archive').click();await materialsPanel(page,true);
+ await card(0).getByRole('button',{name:'Preview',exact:true}).click();await page.locator('#report-document-open').click();await page.locator('#report-document').waitFor();
+ assert.equal(await page.locator('.report-target-action:enabled').count(),0);await page.locator('#close-preview').click();await materialsPanel(page,false);
+ await page.locator('#archive').click();
+ const backupFile=path.join(output,'target-backup.json'),restored=path.join(output,'restored');cli(['backup','--out',backupFile]);cli(['restore','--from',backupFile],restored);
+ assert.deepEqual(cli(['report','inspect','--conversation',cid,'--version',second.id],restored),inspect(second.id));checks.push('archive remains read only and v6 backup restores exact report identity in a new directory');
+ const metrics=[];
+ await materialsPanel(page,false);await page.getByRole('button',{name:'Review & retry',exact:true}).click();
+ for(const width of [320,390]){await page.setViewportSize({width,height:860});const m=await page.evaluate(()=>({width:innerWidth,document:document.documentElement.scrollWidth,target:document.getElementById('report-target').getBoundingClientRect().toJSON(),pre:document.getElementById('report-target-text').getBoundingClientRect().toJSON()}));assert.ok(m.document<=width+1);assert.ok(m.pre.x>=0 && m.pre.right<=width+1);metrics.push(m);}
+ result.phone_metrics=metrics;result.original_wire=originalWire;result.original_confirmation=originalConfirmation;
+ await fs.writeFile(path.join(output,'target-records.json'),JSON.stringify({original,first,second,firstRun,secondRun,failure,cancelled,upgrade},null,2));
+ await save();return result;
+}
+
 async function browserAcceptance() {
  const composerOnly=process.env.OFFICE_COMPOSER_ONLY==='1';
  const layoutOnly=process.env.OFFICE_LAYOUT_ONLY==='1';
@@ -1613,6 +1852,8 @@ async function browserAcceptance() {
  const previewOnly=process.env.OFFICE_REPORT_PREVIEW_ONLY==='1';
  const documentOnly=process.env.OFFICE_REPORT_DOCUMENT_ONLY==='1';
  const docxOnly=process.env.OFFICE_DOCX_STRUCTURE_ONLY==='1';
+ const targetOnly=process.env.OFFICE_REPORT_TARGET_ONLY==='1';
+ const targetServer="import json,sys,threading,time\nfrom pathlib import Path\nfrom http.server import BaseHTTPRequestHandler,ThreadingHTTPServer\nfrom pocketchat.config import load_config,profile_config\nfrom pocketchat.office import OfficeWorkspace\nfrom pocketchat.office_web import create_server\nfrom pocketchat.office_backup import snapshot\nroot=Path(sys.argv[1]).resolve();root.mkdir(mode=0o700)\nclass Provider(BaseHTTPRequestHandler):\n def log_message(self,*args): pass\n def do_POST(self):\n  data=json.loads(self.rfile.read(int(self.headers['Content-Length'])))\n  provider.requests.append(data)\n  envelope=json.loads(data['messages'][-1]['content'].split('\\n',1)[1]);prompt=envelope['request']\n  if prompt=='Target cancel':\n   (root/'cancel.started').touch()\n   deadline=time.monotonic()+12\n   while not (root/'cancel.release').exists() and time.monotonic()<deadline: time.sleep(.02)\n  if prompt=='Target failure':\n   self.send_response(500);self.send_header('Content-Length','0');self.end_headers();return\n  fragments={'CLI targeted':'CLI replacement \u5468\u62a5 [S1].\\r\\n','Browser targeted':'Browser replacement \ud83d\ude42 [S1].\\r\\n','Target cancel':'Cancelled fragment [S1].\\r\\n'}\n  if prompt not in fragments: raise AssertionError('Unexpected provider call: '+prompt)\n  text=fragments[prompt]\n  body=json.dumps({'choices':[{'message':{'role':'assistant','content':text},'finish_reason':'stop'}],'model':'offline-fixture','usage':{'prompt_tokens':50,'completion_tokens':8}}).encode()\n  self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(body)));self.end_headers()\n  try:self.wfile.write(body)\n  except (BrokenPipeError,ConnectionResetError):pass\nprovider=ThreadingHTTPServer(('127.0.0.1',0),Provider);provider.requests=[]\nthreading.Thread(target=provider.serve_forever,daemon=True).start()\nconfig=profile_config(load_config(Path('examples/config.json')))\nconfig.update(model='offline-fixture',base_url='http://127.0.0.1:%d/v1'%provider.server_port,requires_api_key=False,timeout_seconds=15,max_context_chars=60000)\napp=OfficeWorkspace(root/'workspace',config)\ncid=app.store.create('Targeted report fixture')['id']\nsource=app.store.add_source(cid,'evidence.md','Owned evidence citation remains [S1].')\noriginal='# Original \u5468\u62a5\\r\\n\\r\\nKeep \ud83d\udc4b [S1].\\r\\n\\r\\nChange this block.\\r\\n\\r\\nKeep final citation [S1].\\r\\n'\npayload=dict(prompt='Seed report',intent='report',source_ids=[source['id']],revision_id=None)\npayload['wire']=dict(payload)\nrun=app.store.begin(cid,'target-seed',payload);app.store.finish(run['id'],'completed',original,None)\naid=app.store.get(cid)['artifacts'][0]['id']\n(root/'seeded.json').write_text(json.dumps(dict(conversation_id=cid,source_id=source['id'],artifact=app.store.artifact(cid,aid))))\n(root/'baseline.json').write_bytes(snapshot(app.store))\nserver=create_server(app)\nprint(json.dumps(dict(origin=server.origin,token=server.bootstrap_token,fixture=True)),flush=True)\ntry:server.serve_forever(poll_interval=.01)\nexcept KeyboardInterrupt:pass\nfinally:\n server.server_close();app.close();provider.shutdown();provider.server_close()\n (root/'provider-requests.json').write_text(json.dumps(provider.requests,indent=2))\n";
  const {chromium} = require('playwright');
  if (!output) throw new Error('Set OFFICE_OUTPUT to an existing private evidence directory.');
  const fixtureRoot = path.join(output, 'fixture');
@@ -1640,7 +1881,7 @@ async function browserAcceptance() {
   ' server.server_close(); app.close()',
   " (root/'provider-attempts.json').write_text(json.dumps(adapter.calls))",
  ].join('\n');
- const server = spawn(python, docxOnly ? ['-u','-c',docxServer,fixtureRoot] : ['examples/office-demo.py', '--output', fixtureRoot, ...(remainingOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly ? ['--acceptance'] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
+ const server = spawn(python, targetOnly ? ['-u','-c',targetServer,fixtureRoot] : docxOnly ? ['-u','-c',docxServer,fixtureRoot] : ['examples/office-demo.py', '--output', fixtureRoot, ...(remainingOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly ? ['--acceptance'] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
  const serverErrors=[];server.stderr.on('data',chunk=>serverErrors.push(String(chunk)));
  let browser;
  try {
@@ -1664,15 +1905,16 @@ async function browserAcceptance() {
    assert.equal(cli([...args, '--confirm', preview.confirmation]).id, done.id);
    return done;
   };
-  if (docxOnly || documentOnly || remainingOnly || reverseOnly || previewOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly) {
+  if (targetOnly || docxOnly || documentOnly || remainingOnly || reverseOnly || previewOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly) {
    browser = await chromium.launch({headless:true,channel:'chrome'});
    const page = await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
-   if(documentOnly || docxOnly)await fs.writeFile(path.join(output,'runtime.json'),JSON.stringify({node:process.version,chrome:browser.version(),channel:'chrome',python},null,2));
+   if(targetOnly || documentOnly || docxOnly)await fs.writeFile(path.join(output,'runtime.json'),JSON.stringify({node:process.version,chrome:browser.version(),channel:'chrome',python},null,2));
    await page.goto(launch.origin+'/#'+launch.token);
    await page.waitForFunction(() => document.getElementById('model').textContent === 'offline-fixture');
    let result,filename;
-   if(docxOnly){result=await docxStructureAcceptance(page,cli,fixtureRoot);filename='docx-structure-result.json';}
+   if(targetOnly){result=await reportTargetAcceptance(page,cli,send,fixtureRoot);filename='report-target-result.json';}
+   else if(docxOnly){result=await docxStructureAcceptance(page,cli,fixtureRoot);filename='docx-structure-result.json';}
    else if(documentOnly){result=await reportDocumentAcceptance(page,cli,send);filename='report-document-result.json';}
    else if(previewOnly){result=await reportPreviewAcceptance(page,cli,send);filename='report-preview-result.json';}
    else if(composerOnly){result=await composerAcceptance(page,cli,fixtureRoot);filename='composer-result.json';}
@@ -1820,7 +2062,14 @@ async function browserAcceptance() {
   if (browser) await browser.close();
   if (server.exitCode === null) {server.kill('SIGINT'); await Promise.race([once(server, 'exit'), new Promise(resolve => setTimeout(resolve, 5000))]);}
   if (server.exitCode === null) {server.kill('SIGTERM'); await once(server, 'exit');}
-  if(documentOnly || docxOnly)await fs.writeFile(path.join(output,'fixture.stderr'),serverErrors.join(''));
+  if(targetOnly || documentOnly || docxOnly)await fs.writeFile(path.join(output,'fixture.stderr'),serverErrors.join(''));
+  if(targetOnly && await fs.stat(path.join(fixtureRoot,'provider-requests.json')).then(()=>true,()=>false)){
+   const requests=JSON.parse(await fs.readFile(path.join(fixtureRoot,'provider-requests.json'),'utf8'));
+   const prompts=requests.map(r=>JSON.parse(r.messages.at(-1).content.split('\n').slice(1).join('\n')).request);
+   const filename=path.join(output,'report-target-result.json'),result=await fs.readFile(filename,'utf8').then(JSON.parse,()=>null);
+   if(result){assert.deepEqual(prompts,['CLI targeted','Browser targeted','Target failure','Target cancel'],'Exactly two replacement calls and two explicit failure/cancel calls.');result.provider_requests=requests.length;await fs.writeFile(filename,JSON.stringify(result,null,2));}
+   console.log(JSON.stringify({mode:'report-target-provider-readback',requests:requests.length,expected:4}));
+  }
   if(docxOnly){
    const attempts=JSON.parse(await fs.readFile(path.join(fixtureRoot,'provider-attempts.json'),'utf8'));
    assert.deepEqual(attempts,[],'No provider request, including synthetic setup, is allowed.');

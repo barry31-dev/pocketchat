@@ -195,3 +195,11 @@ input[type=file] { width: 1px; height: 1px; position: absolute; opacity: 0; }
 #material-meta, #material-text { overflow-wrap: anywhere; word-break: break-word; }
 #material-text { white-space: pre-wrap; max-height: 55vh; overflow: auto; padding: 12px; background: var(--paper); border-radius: 8px; }
 #material-preview :focus-visible, .source-view:focus-visible { outline: 3px solid #5976a1; outline-offset: 2px; }
+
+#report-target { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 8px 0; min-width: 0; }
+#report-target h3 { font-size: .9rem; margin: 0 0 8px; }
+#report-target p, #report-target pre { white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; max-width: 100%; font-size: 12px; line-height: 1.5; }
+#report-target-text { max-height: 180px; overflow: auto; }
+#report-target button, .report-target-action, .report-response-action { min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+#report-target :focus-visible { outline: 3px solid #5976a1; outline-offset: 2px; }
+.report-response-label { color: var(--muted); font-size: 12px; }

@@ -476,3 +476,42 @@ in one locked v2 write. Store digest and record revisions guard mutations. Forge
 removes an active record but does not erase historical traces, exports or backups.
 Project controls and memory actions exist at shared service/CLI boundaries;
 frozen request context is now wired; browser controls remain pending this checkpoint.
+
+### Office exact-block revision (database schema 6)
+
+Fresh workspaces remain v5. Explicit `office upgrade --report-revisions` or
+`POST /api/report-upgrade {}` admits v5 only after snapshot validation, exclusive
+durable backup write, byte-exact readback and parent-directory fsync, then changes
+user_version to 6 in one transaction. No table or column changes. Ordinary upgrade
+retains 2/3/4 → 5 and is a no-op at 5 or 6. Unsupported secure-I/O hosts refuse
+the explicit upgrade. Never downgrade a v6 database in place.
+
+Optional `report_target` in original wire and durable report payload is closed:
+`schema_version: pocketchat-report-target.v1`, `version_id`, `block_id`,
+`content_sha256`, `block_sha256`. The digests are 64 lowercase hexadecimal
+characters; block IDs use the existing `b_` plus 64 lowercase hexadecimal form.
+It requires report intent, matching non-null revision_id, v6 and no branch.
+Resolve against the exact owned report-document.v1 projection. Caller offsets,
+separators, unknown fields and mismatched digests refuse. The shared office
+envelope adds `report_target: {descriptor: TARGET, block: EXACT_TEXT}` alongside
+the full previous report/source context. Confirmed prepared requests bind both
+original bytes and descriptor to current configuration, project, memory and
+summary. Original-wire receipt lookup still precedes new admission.
+
+For this operation, run.reply and assistant message content/context are the
+actual provider fragment. The artifact independently recomputes exact predecessor
+prefix + fragment + suffix using resolved Unicode-code-point spans, then checks
+the 128 KiB UTF-8 report limit. No whitespace changes are implicit. Ordinary
+reports retain reply == artifact-content. Completed identical replacements retain
+a new version; failed/cancelled/unknown runs have no artifact. Empty replacement
+refuses. Source lineage remains conversation-owned and inherited; digests do not
+verify citation truth.
+
+`pocketchat-office-backup.v3` is the closed v6 envelope, retaining v2 project,
+summaries, memory and five-table logical data. Validation reconstructs targets,
+prepared context, original fragment messages and assembled artifacts from saved
+predecessors. Recomputing an outer digest cannot legalize forged content, foreign
+or missing targets or unknown fields. V1/v2 keep their strict original database
+version ranges. Restore preserves v6 logical identity to a new directory without
+transport credentials or page-tab drafts. To return to an older writer, restore
+the verified pre-upgrade v5 backup to a separate directory.

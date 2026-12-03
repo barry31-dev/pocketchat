@@ -133,6 +133,11 @@ def dispatch(app, path, method, body=None):
         exact(body, [])
         with app.guard:
             return result(upgrade(app.store))
+    if path == '/api/report-upgrade' and method == 'POST':
+        from .office_backup import upgrade_report_revisions
+        exact(body, [])
+        with app.guard:
+            return result(upgrade_report_revisions(app.store))
     if path == '/api/search' and method == 'POST':
         exact(body, ['query', 'archived'])
         return result(app.store.search(body['query'], body['archived']))

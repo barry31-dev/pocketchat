@@ -11,6 +11,8 @@ let searchTimer = null, mutation = false, legacyPending = false, branchFrom = nu
 let renameTarget = null, renameSaving = false;
 let composing = false, restoreComposerFocus = false;
 let watchSequence = 0;
+let databaseVersion = null, reportTarget = null, reportTargetText = '', reportTargetSequence = 0;
+const reportReceiptLabels = new Map();
 // Native dialogs keep narrow-screen navigation and document controls keyboard reachable.
 const narrowLayout = window.matchMedia('(max-width: 767px)');
 function closeNavigation() { if(narrowLayout.matches && $('sidebar-panel').open)$('sidebar-panel').close(); }
@@ -111,7 +113,10 @@ function busy(value) {
   for (const id of ['send','upload','prompt','consent','report-toggle','leave-branch']) $(id).disabled = readOnly;
   for (const e of $('project-settings')?.querySelectorAll('button, input, textarea') || []) e.disabled = value;
   if ($('preview-request')) $('preview-request').disabled = readOnly;
-  $('consent').disabled=readOnly || Boolean(branchFrom && !branchReview && !contextReview);
+  $('leave-report-target').disabled=readOnly;
+  $('report-upgrade').disabled=readOnly || databaseVersion!==5;
+  for(const button of $('report-document').querySelectorAll('.report-target-action'))button.disabled=readOnly || !canTargetVersion(button.dataset.versionId);
+  $('consent').disabled=readOnly || Boolean((branchFrom && !branchReview || reportTarget) && !contextReview);
   const reviewBranch=Boolean(branchFrom && !branchReview && !contextReview);
   $('send').disabled=readOnly || !$('prompt').value.trim();
   $('send').textContent=reviewBranch ? 'Review branch' : '↑';
@@ -140,7 +145,7 @@ function focusComposer() {
   if(restoreComposerFocus && (!focused || focused.tagName==='BODY' || [$('prompt'),$('send'),$('stop'),$('consent')].includes(focused)))$('prompt').focus();
   restoreComposerFocus=false;
 }
-function draftValue() { return {prompt:$('prompt').value, report, revision, sources:[...selected], branch_from:branchFrom}; }
+function draftValue() { return {prompt:$('prompt').value, report, revision, sources:[...selected], branch_from:branchFrom, ...(reportTarget ? {report_target:reportTarget,report_target_text:reportTargetText} : {})}; }
 function saveDraft() {
   if (!draftPrefix || !draftReady) return;
   try { sessionStorage.setItem(draftPrefix + (current?.id || 'new'), JSON.stringify(draftValue())); }
@@ -150,6 +155,8 @@ function restoreDraft() {
   closeMaterial();
   closeReportPreview();
   contextReview=null;summaryState=null;
+  if($('context-preview').open)$('context-preview').close();
+  $('context-payload').textContent='';$('context-manifest').textContent='';
   if($('summary-originals'))$('summary-originals').replaceChildren();
   if($('summary-content'))$('summary-content').value='';
   if($('summary-accept'))$('summary-accept').checked=false;
@@ -162,10 +169,13 @@ function restoreDraft() {
   selected = new Set(draft.sources.filter(id => current?.sources.some(source => source.id === id)));
   setReport(draft.report, current?.artifacts.some(a => a.id === draft.revision) ? draft.revision : null);
   setBranch(typeof draft.branch_from === 'string' && current?.chat_run_ids?.includes(draft.branch_from) ? draft.branch_from : null);
+  reportTarget=draft.report_target || null;reportTargetText=typeof draft.report_target_text==='string' ? draft.report_target_text : '';
+  if(reportTarget){report=true;revision=reportTarget.version_id;branchFrom=null;}
+  reportTargetSequence++;renderReportTarget();
   $('consent').checked = false; draftReady = true;
   try { sessionStorage.setItem(viewKey, current?.id || 'new'); } catch { /* Draft save reports unavailable storage. */ }
 }
-function changedDraft() { contextReview=null; $('consent').checked = false; $('composer').classList.remove('needs-consent'); branchReview=null; $('branch-preview').hidden=true; saveDraft(); busy(false); }
+function changedDraft() { contextReview=null; if($('context-preview').open)$('context-preview').close(); $('context-payload').textContent='';$('context-manifest').textContent=''; $('consent').checked = false; $('composer').classList.remove('needs-consent'); branchReview=null; $('branch-preview').hidden=true; saveDraft(); busy(false); }
 async function searchMessages({throwOnError = false} = {}) {
   const sequence = ++searchSequence, query = $('search').value.trim();
   $('search-results').replaceChildren(); renderList();
@@ -189,7 +199,7 @@ async function searchMessages({throwOnError = false} = {}) {
     }
   } catch(e) { if (sequence === searchSequence) { if(throwOnError)throw e; notice(e.message); } }
 }
-function setReport(value, old = null) { if(value)setBranch(null); report = value; revision = old; $('report-toggle').setAttribute('aria-pressed', String(value)); $('revision-label').textContent = old ? 'Revising version ' + ((current?.artifacts.length || 0) - (current?.artifacts.findIndex(a=>a.id===old) ?? 0)) : ''; $('prompt').placeholder = value ? 'What should this report cover?' : 'Ask anything'; }
+function setReport(value, old = null) { reportTarget=null;reportTargetText='';reportTargetSequence++;renderReportTarget();if(value)setBranch(null); report = value; revision = old; $('report-toggle').setAttribute('aria-pressed', String(value)); $('revision-label').textContent = old ? 'Revising version ' + ((current?.artifacts.length || 0) - (current?.artifacts.findIndex(a=>a.id===old) ?? 0)) : ''; $('prompt').placeholder = value ? 'What should this report cover?' : 'Ask anything'; }
 function setBranch(rid) {
   branchFrom=rid;branchReview=null;$('branch-preview').hidden=true;
   $('branch-context').hidden=!rid;
@@ -227,6 +237,8 @@ function renderConversation(c) {
     for (const m of c.messages) {
       const section = node('section', undefined, 'message ' + m.role); section.dataset.messageId=String(m.id); section.tabIndex=-1; section.append(node('div', m.role === 'user' ? 'You' : 'PocketChat', 'role'));
       const text = node('div'); markdown(text, m.content); section.append(text);
+      const savedReport=c.artifacts.find(a=>a.run_id===m.run_id);
+      if(m.role==='assistant' && savedReport)labelReportResponse(c,section,m,savedReport);
       const copy = node('button','Copy','copy'); copy.onclick=()=>navigator.clipboard.writeText(m.content).then(()=>notice('Copied.')).catch(()=>notice('Copy unavailable. Select the text instead.'));
       section.append(copy);
       if(c.chat_run_ids?.includes(m.run_id)){
@@ -303,6 +315,77 @@ async function viewReport(cid, aid) {
     $('report-preview-status').textContent='Report could not be read: '+e.message;
   }
 }
+function canTargetVersion(aid) {
+  return Boolean(current && !current.archived && current.artifacts[0]?.id===aid && !editingBlocked() &&
+    !current.runs.some(r=>['running','stopping'].includes(r.status)));
+}
+function renderReportTarget() {
+  $('report-target').hidden=!reportTarget;
+  $('report-target-text').textContent=reportTargetText;
+  $('report-target-meta').textContent=reportTarget ? 'Report version: '+reportTarget.version_id+' · Block: '+reportTarget.block_id+
+    '\nBody SHA-256: '+reportTarget.content_sha256+'\nBlock SHA-256: '+reportTarget.block_sha256 : '';
+  $('report-upgrade').hidden=!reportTarget || databaseVersion===6;
+  $('report-target-status').textContent=!reportTarget ? '' : databaseVersion!==6 ?
+    (databaseVersion===5 ? 'Block revisions require an explicit workspace upgrade. A verified backup is saved first.' : 'First use Back up & upgrade for this legacy workspace, then enable block revisions.') :
+    current?.archived || current?.artifacts[0]?.id!==reportTarget.version_id ? 'Stale or read-only target. Sending is refused; choose the latest active version or leave this target.' :
+    'Only this exact block will be replaced. Preview the request, then confirm sending. Other report text stays exact.';
+}
+async function sha256Text(text) {
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function selectReportTarget(model,block) {
+  if(!canTargetVersion(model.version_id) || block.kind==='separator')return;
+  const owner=reportPreviewBody,sequence=reportPreviewSequence;
+  if(!owner || owner.aid!==model.version_id || !model.blocks.includes(block) || !$('report-preview').open)return;
+  const digest=await sha256Text(block.text);
+  if(owner!==reportPreviewBody || sequence!==reportPreviewSequence || !canTargetVersion(model.version_id) || !$('report-preview').open)return;
+  setReport(true,model.version_id);
+  reportTarget={schema_version:'pocketchat-report-target.v1',version_id:model.version_id,block_id:block.id,content_sha256:model.content_sha256,block_sha256:digest};
+  reportTargetText=block.text;reportTargetSequence++;renderReportTarget();changedDraft();closeReportPreview();closeMaterials();
+  notice('Block selected. Describe the replacement, preview the exact request, then confirm sending.');$('prompt').focus();
+}
+async function validateSelectedTarget() {
+  const target=reportTarget,cid=current?.id,sequence=reportTargetSequence;
+  const keys=['block_id','block_sha256','content_sha256','schema_version','version_id'];
+  if(!target || typeof target!=='object' || JSON.stringify(Object.keys(target).sort())!==JSON.stringify(keys) ||
+    target.schema_version!=='pocketchat-report-target.v1' || typeof target.block_id!=='string' || !target.block_id ||
+    !/^[a-f0-9]{64}$/.test(target.content_sha256) || !/^[a-f0-9]{64}$/.test(target.block_sha256) ||
+    !current || current.archived || current.artifacts[0]?.id!==target.version_id || report!==true || revision!==target.version_id || branchFrom ||
+    current.runs.some(r=>['running','stopping'].includes(r.status)))throw new Error('The selected report target is stale or invalid. Choose the latest active version or leave this target.');
+  if(databaseVersion!==6)throw new Error('Back up and enable block revisions before sending this target.');
+  const artifact=await api('/api/conversations/'+cid+'/artifacts/'+target.version_id+'/view');
+  const model=await api('/api/conversations/'+cid+'/artifacts/'+target.version_id+'/document');
+  await validateReportDocument(model,{cid,aid:target.version_id,content:artifact.content,sources:artifact.sources,predecessor:artifact.predecessor});
+  const blocks=model.blocks.filter(b=>b.id===target.block_id);
+  const blockDigest=blocks.length===1 ? await sha256Text(blocks[0].text) : null;
+  if(reportTarget!==target || sequence!==reportTargetSequence || current?.id!==cid || current.artifacts[0]?.id!==target.version_id || current.archived || databaseVersion!==6 || artifact.cid!==cid || artifact.id!==target.version_id ||
+    model.content_sha256!==target.content_sha256 || blocks.length!==1 || blocks[0].kind==='separator' || blockDigest!==target.block_sha256)
+    throw new Error('The selected report target changed or is unavailable. Choose it again before previewing.');
+  reportTargetText=blocks[0].text;renderReportTarget();saveDraft();
+}
+$('leave-report-target').onclick=()=>{
+  if(editingBlocked())return;
+  const old=revision;setReport(true,old);changedDraft();notice('Block target cleared. Draft text and selected material retained.');$('prompt').focus();
+};
+$('report-upgrade').onclick=async()=>{
+  if(editingBlocked() || current?.archived || databaseVersion!==5)return;
+  mutation=true;busy(true);changedDraft();
+  try{
+    const result=await api('/api/report-upgrade',{});
+    if(result.database_version!==6)throw new Error('Block revision upgrade was not confirmed. Draft retained.');
+    databaseVersion=6;renderReportTarget();notice('Block revisions enabled. A verified pre-upgrade backup was saved. Preview again before sending.');
+  }catch(e){notice(e.message);}finally{mutation=false;renderReportTarget();busy(false);}
+};
+function labelReportResponse(c,section,message,artifact) {
+  const label=node('p','Raw model response · the full saved report is available separately.','report-response-label');
+  const button=node('button','View full saved report','report-response-action');button.type='button';
+  button.setAttribute('aria-label','View full saved report '+artifact.id);button.onclick=()=>viewReport(c.id,artifact.id);
+  section.append(label,button);
+  if(!reportReceiptLabels.has(message.run_id))reportReceiptLabels.set(message.run_id,api('/api/runs/'+message.run_id).catch(()=>null));
+  reportReceiptLabels.get(message.run_id).then(run=>{
+    if(run?.conversation_id===c.id && run.request?.report_target)label.textContent='Replacement text · one selected block. The full assembled report is saved separately.';
+  });
+}
 function reportDocumentFailure(identity=false) {
   const error=new Error(identity ? 'Report document identity mismatch.' : 'Invalid report document.');
   error.documentIdentity=identity;error.documentInvalid=!identity;return error;
@@ -343,11 +426,16 @@ async function validateReportDocument(model, owner) {
     if(validateReportBlocks(after)!==owner.content || JSON.stringify(after)!==JSON.stringify(model.blocks))throw reportDocumentFailure();
   }
 }
-function appendReportBlocks(parent, blocks) {
+function appendReportBlocks(parent, blocks, targetModel=null) {
   for(const block of blocks){
     const item=node('div',undefined,'report-block');
     item.append(node('p','Block '+block.id+' · '+block.kind+' · code points '+block.start+'–'+block.end,'report-block-meta'),
       node('pre',block.text,'report-block-text'));
+    if(targetModel && block.kind!=='separator'){
+      const button=node('button','Revise this block','report-target-action');button.type='button';button.dataset.versionId=targetModel.version_id;
+      button.setAttribute('aria-label','Revise this block '+block.id+' in report version '+targetModel.version_id);
+      button.disabled=!canTargetVersion(targetModel.version_id);button.onclick=()=>selectReportTarget(targetModel,block);item.append(button);
+    }
     parent.append(item);
   }
 }
@@ -357,7 +445,7 @@ function renderReportDocument(model) {
     node('p','SHA-256: '+model.content_sha256),node('p','Limited Markdown structure. Offsets count Unicode code points; saved text remains authoritative.'));
   const sources=node('details'),manifest=node('pre',JSON.stringify(model.sources,null,2),'report-source-manifest');
   sources.append(node('summary','Report source manifest'),node('p','Report-level provenance does not verify individual blocks or facts.'),manifest);region.append(sources);
-  const currentBlocks=node('section',undefined,'report-current');currentBlocks.append(node('h4','Current blocks'));appendReportBlocks(currentBlocks,model.blocks);region.append(currentBlocks);
+  const currentBlocks=node('section',undefined,'report-current');currentBlocks.append(node('h4','Current blocks'));appendReportBlocks(currentBlocks,model.blocks,model);region.append(currentBlocks);
   if(model.comparison===null){region.append(node('p','First version: no predecessor is saved, so there is no earlier version to compare.'));return;}
   const comparison=node('section',undefined,'report-comparison');
   comparison.append(node('h4','Text changes'),node('p','Before · report version: '+model.comparison.base_version_id),node('p','After · report version: '+model.version_id),
@@ -450,7 +538,17 @@ async function ensureConversation() {
 }
 function showFailure(r) {
   notice(r.error || 'The request did not finish.');const retry=node('button','Review & retry');
-  retry.onclick=()=>{ if(editingBlocked())return; $('prompt').value=r.request.prompt;selected=new Set(r.request.source_ids);setReport(r.request.intent==='report',r.request.revision_id);setBranch(r.request.branch_from || null);renderConversation(current);changedDraft();notice('Review the request, then send to retry.');$('prompt').focus(); };$('notice').append(' ',retry);
+  retry.onclick=async()=>{
+    if(editingBlocked())return;
+    const request=r.request.wire || r.request,oldText=JSON.stringify(reportTarget)===JSON.stringify(request.report_target) ? reportTargetText : '';
+    $('prompt').value=request.prompt;selected=new Set(request.source_ids);setReport(request.intent==='report',request.revision_id);setBranch(request.branch_from || null);
+    reportTarget=request.report_target || null;reportTargetText=oldText;reportTargetSequence++;renderReportTarget();renderConversation(current);changedDraft();
+    notice('Review the request, then send to retry.');$('prompt').focus();
+    if(reportTarget && !reportTargetText){
+      const target=reportTarget,cid=current?.id;
+      try{await validateSelectedTarget();}catch{if(reportTarget===target && current?.id===cid)$('report-target-status').textContent='Original block is unavailable or stale. Sending refuses until this exact target is valid; leave it to choose another.';}
+    }
+  };$('notice').append(' ',retry);
 }
 function watch(rid) {
   const sequence=++watchSequence,cid=current?.id;
@@ -487,6 +585,7 @@ async function dispatchPending() {
   if(!lastSubmission)return;
   try {
     const {cid,body}=lastSubmission;
+    if(body.report_target && !lastSubmission.confirmation){const e=new Error('Target recovery needs its original confirmed preview. Keep the draft and review again.');e.requestNotAccepted=true;throw e;}
     const r=lastSubmission.confirmation ? await api('/api/conversations/'+cid+'/confirmed',{message:body,confirmation:lastSubmission.confirmation}) : await api('/api/conversations/'+cid+'/runs',body);
     if(current?.id===cid && $('prompt').value===body.prompt){$('prompt').value='';setBranch(null);saveDraft();}
     $('consent').checked=false;notice();watch(r.id);
@@ -498,16 +597,19 @@ async function dispatchPending() {
 function requestBody() {
   const body={prompt:$('prompt').value,intent:report?'report':'chat',source_ids:[...selected],revision_id:revision,request_id:crypto.randomUUID(),consent:true};
   if(branchFrom)body.branch_from=branchFrom;
+  if(reportTarget)body.report_target={...reportTarget};
   return body;
 }
 function requestKey(cid, body) {
-  return JSON.stringify([cid,body.prompt,body.intent,body.source_ids,body.revision_id,body.branch_from||null,$('model-choice').value,displayedModelRevision]);
+  return JSON.stringify([cid,body.prompt,body.intent,body.source_ids,body.revision_id,body.branch_from||null,body.report_target||null,$('model-choice').value,displayedModelRevision]);
 }
 async function previewRequest() {
   if(editingBlocked()||current?.archived)return;
   mutation=true;busy(true);contextReview=null;$('consent').checked=false;
   try {
-    const cid=await ensureConversation(), body=requestBody();
+    const cid=await ensureConversation();
+    if(reportTarget)await validateSelectedTarget();
+    const body=requestBody();
     const key=requestKey(cid,body), preview=await api('/api/conversations/'+cid+'/preview',body);
     if(key!==requestKey(current?.id,requestBody()))throw new Error('Draft changed. Preview again.');
     if(preview.model_revision!==displayedModelRevision){await refreshModels();throw new Error('Model changed. Preview again.');}
@@ -621,12 +723,18 @@ $('composer').onsubmit=async event=>{event.preventDefault();try{
   if(lastSubmission){await dispatchPending();return;}
   if(!$('prompt').value.trim())return;
   restoreComposerFocus=[$('prompt'),$('send'),$('consent')].includes(document.activeElement);
+  if(reportTarget && !contextReview){await previewRequest();return;}
   if(!$('consent').checked && !(branchFrom && !branchReview)){
     restoreComposerFocus=false;
     $('composer').classList.add('needs-consent');$('consent').focus();$('consent').scrollIntoView({block:'nearest'});
     throw new Error('Confirm sending below, then press Enter in Message or click Send.');
   }
   if(current?.archived)throw new Error('Restore this conversation before sending.');
+  if(reportTarget){
+    if(!canTargetVersion(reportTarget.version_id))throw new Error('The selected report target is stale or unavailable. Choose the latest active version or leave the target.');
+    if(databaseVersion!==6)throw new Error('Back up and enable block revisions before sending this target.');
+    if(!contextReview){await previewRequest();return;}
+  }
   if(contextReview){
     if(!$('consent').checked)throw new Error('Review the preview and confirm sending before dispatch.');
     if(contextReview.key!==requestKey(current?.id,requestBody())){changedDraft();throw new Error('Draft changed. Preview and confirm again.');}
@@ -664,7 +772,7 @@ $('archive').onclick=async()=>{if(!current||editingBlocked())return;mutation=tru
   $('show-archived').checked=current.archived;await refreshList();await searchMessages();$('consent').checked=false;
 }catch(e){notice(e.message);}finally{mutation=false;busy(false);}};
 $('show-archived').onchange=async()=>{try{await refreshList();await searchMessages();}catch(e){notice(e.message);}};
-$('upgrade').onclick=async()=>{if(editingBlocked())return;mutation=true;busy(true);try{const result=await api('/api/upgrade',{});$('upgrade').hidden=true;if($('project-settings'))await refreshProject();notice(result.upgraded?'Workspace upgraded. A verified backup was saved in the private workspace.':'Workspace is already current.');}catch(e){notice(e.message);}finally{mutation=false;busy(false);}};
+$('upgrade').onclick=async()=>{if(editingBlocked())return;mutation=true;busy(true);try{const result=await api('/api/upgrade',{});$('upgrade').hidden=true;databaseVersion=result.database_version || 5;renderReportTarget();changedDraft();if($('project-settings'))await refreshProject();notice(result.upgraded?'Workspace upgraded. A verified backup was saved in the private workspace.':'Workspace is already current.');}catch(e){notice(e.message);}finally{mutation=false;busy(false);}};
 $('prompt').oninput=changedDraft;
 $('prompt').addEventListener('compositionstart',()=>{composing=true;});
 $('prompt').addEventListener('compositionend',()=>{composing=false;});
@@ -801,7 +909,7 @@ async function boot() {
   $('model').textContent=data.model || 'No model selected';
   $('provider').textContent=data.provider ? new URL(data.provider).origin : 'the configured provider';
   await refreshModels();
-  $('upgrade').hidden=![2,3,4].includes(data.database_version);
+  databaseVersion=data.database_version;$('upgrade').hidden=![2,3,4].includes(databaseVersion);renderReportTarget();
   if($('project-settings'))await refreshProject().catch(()=>{}); $('connect').close(); await refreshList();
   let saved=null, lastView=null;
   try { saved=JSON.parse(sessionStorage.getItem(receiptKey)||'null');lastView=sessionStorage.getItem(viewKey); }

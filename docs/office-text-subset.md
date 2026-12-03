@@ -239,7 +239,7 @@ block sequence retains every ID. Otherwise only a signature `(kind, exact text)`
 unique in both adjacent versions inherits its ID, even when moved. Changed blocks
 and ambiguous repeated text get new IDs; deleted identities do not resurrect.
 This conservative rule does not infer that two edited paragraphs are the same
-semantic object. Future targeted revision must bind the exact version and block
+semantic object. Targeted revision binds the exact version and block
 identity/content, never an unqualified offset or a guessed correspondence.
 
 Comparison uses actual block text, independently of this identity policy. Its
@@ -258,4 +258,34 @@ temporary structure. The local read may finish after close. No schema upgrade,
 backup change, saved-body rewrite or new report request is involved. Restart and
 restoration into a new workspace reproduce the same model. The
 [slice contract and evidence](review-report-document-v1.json) record this outcome
-and its limits; targeted revision and full P3 remain separate work.
+and its limits; targeted revision has its separate contract below, and full P3 remains incomplete.
+
+## Replace one exact saved block
+
+The [targeted revision contract and evidence](review-report-target-revision-v1.json)
+adds one non-separator block from the latest saved report to both clients. Its
+explicit v5 → v6 upgrade and v3 backup own the changed payload/artifact invariant;
+earlier text-only and read-only structure increments retain their original
+no-migration scopes.
+
+The model receives frozen context and returns replacement text only. The actual
+fragment stays in the receipt/message; the application creates a new full report
+from original prefix + fragment + suffix, preserving all unselected UTF-8 bytes,
+CRLF/Unicode/citations and source/version lineage. Exact target/body digests bind
+preview and confirmation. Old, foreign, malformed, separator and over-budget
+targets refuse; target loss never implies a whole-report rewrite. No newline
+cleanup, empty deletion, multiple blocks or semantic correspondence.
+
+Both clients expose exact selection, preview/confirmation, raw fragment versus
+full saved result, actual changes and existing exports. Failure/cancel/unknown
+never promotes. Original-ID replay reads the receipt before changed latest/model
+state; restart and strictly validated new-directory v3 restoration retain the
+operation, project instructions, memory and summaries. Browser target drafts stay
+page-tab state outside backups. Returning to older code requires the verified
+pre-upgrade v5 backup in a new directory, never an in-place downgrade.
+
+ChatGPT R-G-STORE/R-G-FLOW and Claude R-C-RESTORE/R-C-FLOW inform frozen receipts
+and retained file/version lineage. Neither proves the splice schema, untouched
+bytes, citation truth or output quality; local discriminating tests own the
+bounded technical evidence. Real-provider quality, all five templates, PDF and
+full P3 remain separate outcomes.

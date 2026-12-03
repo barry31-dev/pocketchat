@@ -1,0 +1,254 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "cd5a6c4824e499def3ed93f93cd2aa788ae23f93",
+  "review_status": "approved-technical-ci-pending",
+  "categories": [
+    "docs",
+    "python-tools",
+    "schemas"
+  ],
+  "tier": "high",
+  "review_depth": "deep",
+  "rounds": 2,
+  "round_scope": "Full deep round one; new-diff-only remediation review in round two.",
+  "findings": [
+    {
+      "id": "R1-001",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "v3-target-normalized-sources-not-reconstructed",
+      "reason": "Rehashed v3 target backups can drop ordered admitted sources while coordinating payload, context and artifact manifest; independently reconstruct admission before restore.",
+      "resolution": "Target-only v3 admission rederived in original active-history/predecessor/wire order; exact equality and eight-file/48KiB bounds enforced before context validation or restore. Coordinated context/manifest stripping and order changes now refuse before destination creation."
+    },
+    {
+      "id": "R1-002",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "storage-foundation-six-memory-before-secure-io-skip",
+      "reason": "Unsupported-host storage memory test mutates secure memory before capability skip; skip must precede setup.",
+      "resolution": "Capability decorator skips before memory setup. Native full roundtrip passes and fresh unsupported import explicitly skips before mutations."
+    }
+  ],
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "Maintainer active development goal, standing routine authorization and approved P3 text-only writing/revision roadmap. The explicit verified-backup upgrade is a product operation the user chooses, not permission to mutate unrelated user workspaces during development."
+  },
+  "slice_contract": {
+    "goal": "Select one exact saved report block, preview and confirm a model request for replacement text only, then deterministically create an immutable full report preserving every unselected raw span and citation byte for byte. Both clients can inspect the original fragment receipt, saved result, exact changes and exports, recover without resending, and restore a strictly validated backup.",
+    "not_doing": "No semantic block matching, multiple/disjoint block ranges, deletion or empty replacement, arbitrary offsets, full Markdown editor, five-template/PDF/full P3 completion, binary input, new provider, automatic retry, background work, schema downgrades or publication permission bypass.",
+    "done_when": "Meaningful RED precedes implementation for new target writes and explicit upgrade. Closed target identity binds schema, exact version, block ID, raw body digest and block digest; stale/foreign/ambiguous/malformed/separator selectors, pre-v6 writes and stale confirmation fail before provider dispatch. Replacement is the actual provider reply; the stored report recomputes prefix+reply+suffix, bounds its size and retains source lineage. All unselected UTF-8 bytes are exact, including CRLF/Unicode/citations. Completed no-op/changed versions preserve old history, cancelled/failed/unknown attempts never promote, and exact request-ID replay consults its original receipt before latest checks. Both clients expose explicit target selection/preview/confirmation and exact-version results/exports; restart/archive/new-directory backup restore and strict negative backup cases retain project/memory/summary context. Focused process/HTTP/browser tests, docs, independent review, candidate CI and publication/integration status remain separate.",
+    "write_scope": [
+      "pocketchat/office_report_revision.py",
+      "pocketchat/office_store.py",
+      "pocketchat/office_backup.py",
+      "pocketchat/office_context.py",
+      "pocketchat/office.py",
+      "pocketchat/office_service.py",
+      "pocketchat/office_cli.py",
+      "pocketchat/office_static/app.js",
+      "pocketchat/office_static/index.html",
+      "pocketchat/office_static/style.css",
+      "tests/test_office_report_revision_store.py",
+      "tests/test_office_report_revision.py",
+      "tests/test_office_report_revision_browser.py",
+      "tests/office_p1_browser.cjs",
+      "docs/office-text-subset.md",
+      "docs/office-web.md",
+      "docs/office-web.zh-CN.md",
+      "docs/cli.md",
+      "docs/cli.zh-CN.md",
+      "docs/formats.md",
+      "docs/formats.zh-CN.md",
+      "docs/compatibility.md",
+      "docs/review-report-target-revision-v1.json",
+      "CHANGELOG.md"
+    ],
+    "evidence_location": "This review record and matching tests, with private raw RED/GREEN, browser/provider fixture, backup, source freeze and CI receipts outside the source tree.",
+    "budget_stop": "One complete single-block replacement loop with three checkpoints: strict storage/backup upgrade, admitted shared request and clients, then recovery/independent review/delivery. Do not expose half-wired target sending. If a checkpoint is incomplete, record not done and continue the same package; no isolated core is feature acceptance. Reuse unchanged prior export/structure evidence.",
+    "rollback": "Ordinary source revert before user upgrade. A v6 workspace is never downgraded in place; restore its verified pre-upgrade v5 backup to a new directory when returning to older code. Preserve v6 data and receipts until separately migrated."
+  },
+  "design": {
+    "alternatives": "Whole-report rewriting with instructions cannot prove untouched-span preservation. Reject that option. Choose a durable explicit block operation, retaining the actual provider fragment separately from deterministically assembled artifact content.",
+    "workspace_and_backup": "Existing fresh workspaces remain v5. Existing ordinary upgrade keeps its v5 behavior and becomes a no-op for v6. Explicit POST /api/report-upgrade {} or office upgrade --report-revisions performs v5-to-v6 only after snapshot validation, exclusive durable backup, readback and parent-directory fsync. Legacy v2-v4 must first run existing upgrade. No table or column changes: v6 explicitly versions the report-target payload/artifact invariant. v6 uses new pocketchat-office-backup.v3; v2-v5 readers/writers and v1/v2 backup semantics remain unchanged. Project metadata, prepared context, memory and summaries work at both v5 and v6 in every read/snapshot/restore path.",
+    "target": "Optional request and durable payload report_target is a closed object with schema_version=pocketchat-report-target.v1, version_id, block_id, content_sha256 and block_sha256. It requires report intent, exact matching revision_id, no branch_from and workspace v6. Resolve using existing report_document identity/ancestry budgets; separator blocks are refused. Recompute offsets from the saved model; caller offsets are never accepted. Duplicate text is allowed only through its exact-version unique block ID, with no cross-version guess.",
+    "assembly": "The model is asked only for replacement text for the selected raw block, without a fence wrapper or whole-report rewrite. It sees the frozen previous report/source envelope plus a report_target envelope containing operation identity and exact selected block text. Its actual fragment remains run.reply and assistant message content/context. Artifact content is predecessor prefix + exact fragment + predecessor suffix, bounded by existing MAX_REPLY_BYTES; no implicit newline, cleanup or Markdown rewriting. Sources retain existing disclosed/predecessor inheritance. Old full-report requests retain reply==artifact.content. Failure/cancel/unknown creates no artifact.",
+    "confirmation_and_replay": "Existing original-wire receipt checks precede latest-target/version/config checks. Preview confirmation binds descriptor, selected raw block/body, current model, project/memory/summary context and sources. A new operation still requires latest version; stale content/hash/foreign ownership refuses before a provider call. Durable payload/backup independently validate descriptor and recompute assembled artifact from predecessor and raw reply, including all strict field/manifest/context checks.",
+    "clients": "Single-command CLI report revise adds optional --block BLOCK_ID; it reads that exact version's document to freeze hashes and uses the normal preview/hash-confirm path. Existing interactive CLI remains able to inspect/recover/export such receipts; targeted composition uses the explicit single-command entry, so no CLI-state schema is widened. Browser Structure & changes offers Revise this block on non-separators in the latest active version, shows exact selected text/digest and a leave-target action, clears consent on selection/change and persists draft target identity for reload. Sending a target requires the existing exact request preview and explicit confirmation; changed model/context/target invalidates it. Missing v6 capability shows a deliberate backed-up upgrade action. Read-only history/archive never permits target writes.",
+    "helper_api": "office_report_revision.target_for(store,cid,version_id,block_id) builds a closed descriptor from the existing document. resolve_target(store,cid,revision_id,target) validates descriptor/ownership and returns the exact block. assemble_report(store,cid,revision_id,target,reply) validates and returns deterministic full content. request_envelope_target(store,cid,revision_id,target) returns {descriptor:target, block:<exact block text>} for both request context and backup reconstruction. Backup validation uses an in-memory artifact reader over the complete checked maps, retaining independent chronology/source/context checks. Upgrade entry is office_backup.upgrade_report_revisions(store)."
+  },
+  "references": {
+    "source_type": "reverse-engineering finding (R) and project interpretation",
+    "status": "verified",
+    "scope": "Reuse versioned synthesis M03/M04/M08: studied ChatGPT desktop/Codex R-G-STORE/R-G-FLOW and Claude Code CLI2.1.316 R-C-RESTORE/R-C-FLOW, plus their explicit version/identity limits. No new target execution.",
+    "decision": "Adopt original-wire receipts, immutable record priority and independently validated result/recovery. Adapt file/version lineage to a closed deterministic block splice. Neither line proves this operation schema, byte preservation, source correctness or document quality; local discriminating tests must. No consumer-web equivalence, proprietary source copying or prohibited sources."
+  },
+  "completion_exits": {
+    "entry": "Browser exact saved block selection and office report revise --block, with explicit v6 upgrade choice.",
+    "inputs": "Existing admitted TXT/MD/CSV context plus one exact saved non-separator block bound by version and digests.",
+    "usable_result": "New full immutable report, raw fragment receipt, true predecessor changes, unchanged spans/source labels and exact MD/DOCX exports.",
+    "failure_cancel": "Existing run/worker cancellation; invalid/oversized/stale operation never promotes, and old report/draft remain.",
+    "restart_recovery": "Receipt replay reads original outcome; persisted browser draft and shared CLI status/export, explicit new-directory validated backup restore.",
+    "data_lifecycle": "Original versions retained, explicit verified-backup v6 upgrade, source inheritance, archived reads and no in-place downgrade.",
+    "verification": "Local storage/request/CLI/authenticated HTTP/VM/Chrome and backup recovery verified in recorded fixtures. Full independent deep review plus bounded new-diff remediation review approved. Exact-candidate CI and main integration remain separate pending steps.",
+    "documentation": "Paired CLI/browser manuals, formats, compatibility and text-subset limits updated with target operation, explicit opt-in upgrade, v3 backup, recovery and rollback."
+  },
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS CPython3.12.16; owned fixture only",
+      "command": "python -m unittest tests.test_office_report_revision_store -v",
+      "exit_code": 0,
+      "result": "17 tests passed in0.271s. Meaningful RED preceded missing upgrade/target admission, strict backup/context/source checks. Exact fragments, splice bounds, legacy equality, projection quotas, no partial writes, durability failure rollback, v3 strict negatives, v5 restore and v6 project/memory/summary restoration passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "same runtime; shared request and actual CLI/authenticated HTTP",
+      "command": "python -m unittest tests.test_office_report_revision -v",
+      "exit_code": 0,
+      "result": "11 tests passed in1.520s before final legacy regression run. Schema5 target RED named upgrade; plain-run confirmation bypass RED fixed. Exact raw fragment versus assembled CRLF/Unicode/citation spans, no-op, failed/empty/truncated/cancelled/oversized assembly, replay before latest/model checks, restart/archive/v3backup/new-directory restore and v6 project/memory/summary binding passed. Included again in237-test regression after final storage freeze."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS CPython3.12.16; proportional office and process regressions",
+      "command": "python -m unittest tests.test_office_store tests.test_office_backup tests.test_office_context tests.test_office tests.test_office_cli tests.test_office_service tests.test_office_web tests.test_office_docx tests.test_office_report_document tests.test_office_report_revision tests.test_release_process_docs -v",
+      "exit_code": 0,
+      "result": "237 tests passed in35.490s."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Node24.22.3; actual app handlers in owned VM",
+      "command": "OFFICE_RACE_ONLY=1 node tests/office_p1_browser.cjs",
+      "exit_code": 0,
+      "result": "61/61 cases passed:15 target cases plus46 existing. Meaningful missing button/markup RED preceded implementation; stale async target/dialog and retry original text regressions fixed with RED/GREEN. Two matching Python wrapper/markup tests passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Chrome158.0.8127.89 channel chrome, Node24.22.3, CPython3.12.16; owned loopback provider",
+      "command": "OFFICE_REPORT_TARGET_ONLY=1 OFFICE_OUTPUT=<private-evidence> OFFICE_PYTHON=<python3.12> node tests/office_p1_browser.cjs",
+      "exit_code": 0,
+      "result": "8 checkpoints passed. Explicit v5 backup upgrade; target draft/reload exact text; actual CLI and browser replacements; stale target refusal; confirmed response loss/reload recovery without resend; actual failure and cancellation retaining latest version; three exact versions and six browser downloads byte-matched six CLI exports; archive read-only and v3 new-directory restore. Four expected provider requests, zero unexpected requests/page errors. Widths320/390 had no horizontal overflow. First two browser runs failed on fixture assertions and were corrected; accepted third run uses frozen final runtime."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "real-provider prose/citation quality, manual visuals, Microsoft Word pagination, full P3/five templates/PDF, complete local suite/build/install",
+      "result": "No claims inferred from deterministic fixtures. Existing optional DOCX exporter and prior rendering limits are unchanged."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "test-only unsupported secure-I/O host admission; runtime unchanged",
+      "command": "load the request test module with os.supports_dir_fd empty, then run its12 tests; run native request module",
+      "exit_code": 0,
+      "result": "Before correction, unguarded upgrade-dependent test errored on the intended product refusal. Final unsupported-host simulation runs12 tests with10 explicitly skipped and2 portable negative tests passing. Native12 tests pass. Added direct unsupported-upgrade refusal proves exact snapshot/version unchanged and no provider call. No broad regression repeat required for test-only delta."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "final frozen candidate local static gates",
+      "command": "ruff0.17.3 check --select E9,F pocketchat tests; git diff --check; scoped SHA/link/privacy validation",
+      "exit_code": 0,
+      "result": "Repository CI lint selection passed; final test-only delta also passed lint. All24 paths match exclusive scope;23 non-self hashes match;100 local Markdown file links resolve. Added-content private-path/token/conflict scan and scope media/archive scan clean; published Git identity confirmed. Unqualified broad lint is not claimed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS CPython3.12.16; independent review remediation only",
+      "command": "python -m unittest tests.test_office_report_revision_store tests.test_office_backup tests.test_office_context tests.test_office_report_revision -v",
+      "exit_code": 0,
+      "result": "76 tests passed in2.131s. Three new source-union tests include four coordinated rehashed tamper negatives, source ordering, active branch/failed/later-history exclusion, new-directory restore and combined48KiB refusal. Before implementation the corrected three-test RED had five expected assertion failures and no errors. Native memory roundtrip passes; fresh unsupported-host single-method probe skips before memory mutation. Original accepted Chrome backup validates under final validator; its existing restored snapshot remains byte-identical, and reviewer tampered backup now refuses. Browser/VM not rerun because runtime change is confined to backup validation. Repository CI lint selection passes."
+    },
+    {
+      "source_type": "current code/tests/schema (C) and local run (V)",
+      "status": "verified",
+      "scope": "Final independent technical approval and parent process gates",
+      "result": "Independent round two approved both finding closures and23 source hashes with no new findings. Parent16 process-document guards passed in0.031s;24 exact scoped paths,100 local Markdown links and23 hashes match; privacy/token/conflict and media/archive/.DS_Store checks clean. Final record edits describe approval/evidence only; source hashes remain identical to reviewed freeze."
+    }
+  ],
+  "unverified_scope": "Exact-candidate CI pending at this source freeze. Main integration not performed; previous merge/PR-update/workflow-dispatch permission denials are not retried or bypassed. No tags/Releases/uploads. Real-provider quality, manual visual/Word typography acceptance, complete local suite/build/install and full P3 not run or incomplete as applicable. Actual Windows execution remains pending CI; local unsupported-host simulation is separate. Existing prior CJK renderer fidelity failure is unchanged.",
+  "paths": [
+    "pocketchat/office_report_revision.py",
+    "pocketchat/office_store.py",
+    "pocketchat/office_backup.py",
+    "pocketchat/office_context.py",
+    "pocketchat/office.py",
+    "pocketchat/office_service.py",
+    "pocketchat/office_cli.py",
+    "pocketchat/office_static/app.js",
+    "pocketchat/office_static/index.html",
+    "pocketchat/office_static/style.css",
+    "tests/test_office_report_revision_store.py",
+    "tests/test_office_report_revision.py",
+    "tests/test_office_report_revision_browser.py",
+    "tests/office_p1_browser.cjs",
+    "docs/office-text-subset.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/formats.md",
+    "docs/formats.zh-CN.md",
+    "docs/compatibility.md",
+    "docs/review-report-target-revision-v1.json",
+    "CHANGELOG.md"
+  ],
+  "round_decision": "review",
+  "commit_or_candidate_sha": "self",
+  "ready_for_integration": false,
+  "risk_basis": "Optional durable payload/artifact invariant, strict new backup version, explicit workspace upgrade and rollback compatibility require deep review, including actual client/backup readback and security/rollback assessment.",
+  "source_hashes": {
+    "pocketchat/office_report_revision.py": "7a621a371efa6d88d9e1f4169194eaa58741d0e5529736e6a239cdf1dde65598",
+    "pocketchat/office_store.py": "c00adc8e4c30bd7353297d1cc472616c6ab87235fd3c0976cdf971ca626e94af",
+    "pocketchat/office_backup.py": "bc2e6bc4ac821d74b99b7105b848e9e8d415790a9c2d3bc5b755a517a66134e5",
+    "pocketchat/office_context.py": "e3cb7387fa6c49170cee2537719cbecbb765ad8acde8ef211eef6f62d872e85b",
+    "pocketchat/office.py": "165f0f8503eb5384e790c61c0505852f18072df352a4f8ed6638bac1f1274785",
+    "pocketchat/office_service.py": "f2519359776e950c541fb0e51c7efaab5a3a0752c69f504e40d8417f9529d8dd",
+    "pocketchat/office_cli.py": "715ed31fea49cb3c0316d49b5ba7a84931d910d48929acb278f0830d72dafc36",
+    "pocketchat/office_static/app.js": "68bfef3a8075bd3065d0c9d63a711f8e40c3603638a4b7271b4d27ce18ce671d",
+    "pocketchat/office_static/index.html": "3c72538beef27587919e82bc8b13ca8b5f464f7f0793523d631411c08ba83fe7",
+    "pocketchat/office_static/style.css": "fc48dc65b0d412df520b94d344f169aee2cb0ffa0454735a6fe07ae3e5fc4b81",
+    "tests/test_office_report_revision_store.py": "c2b6e056aaef643082c40ef0bba8c2d7fe8420a6857dfe77c8a875135c1202ec",
+    "tests/test_office_report_revision.py": "46379481016f2daa67046754fbaf444534a6909c39c84c004cb1111f8ab83233",
+    "tests/test_office_report_revision_browser.py": "0d0831d490326fdfd44137b2cdc5ba361e3eed6b29a13e38915ec04b3e10ce59",
+    "tests/office_p1_browser.cjs": "8087af144e784227448838757a7d83f1a2e3e9f1a4b4a43b1778dd918921b206",
+    "docs/office-text-subset.md": "ddc993b49e4ef30abd941789677fef905160e2e0a714d159a8155591acd86018",
+    "docs/office-web.md": "3a6117f92315238da4fc0ca787afc92cbd3a89d025a79da86609d5d9545696c1",
+    "docs/office-web.zh-CN.md": "7b2b56726f7ea6f8d1740a1bdbbddc8106c985e3398377820d4bdd8fcd034472",
+    "docs/cli.md": "ec392471da6911da915246f6084575b95a0b80d249e20b8766c6b6a18cb26796",
+    "docs/cli.zh-CN.md": "4a2a2493aa05c98816926ae863ce969641017c9fd0afa66a80dc33c36f3a3b4a",
+    "docs/formats.md": "1652188e05e8a6db0b907b63923503b6fea50a3dacdfa9d7d14377d8f8483a39",
+    "docs/formats.zh-CN.md": "da4e04e5787ac32eb3a401e43562cf31c03cb4c2ff48d3ec50f4c426386fd888",
+    "docs/compatibility.md": "e65710087df6421b3640843dfc5876e5d463c08304d3bbe1b82b70dc31e1d482",
+    "CHANGELOG.md": "90edadc6cb96330d5767f35780070cb929b5615c929eccbb8c6040575245fb94"
+  },
+  "reviewer": "Independent agent Schrodinger; completed full deep review artifact before transport disconnected.",
+  "technical_review_complete": true,
+  "review_history": [
+    {
+      "reviewer_id": "01a23d28-64aa-7440-a714-a87e75f922d1",
+      "round": 1,
+      "depth": "deep",
+      "scope": "Full24 paths and23 non-self hashes; security and compatibility/rollback.",
+      "decision": "changes-requested",
+      "findings": [
+        "R1-001",
+        "R1-002"
+      ],
+      "result": "Two observed P2 defects; retained full review artifact completed before transport disconnected."
+    },
+    {
+      "reviewer_id": "01a23d28-64aa-7440-a714-a87e75f922d1",
+      "round": 2,
+      "depth": "deep",
+      "scope": "Exact two-file remediation,23 final non-self hashes, relevant author evidence and record claims.",
+      "decision": "approved",
+      "findings": [],
+      "result": "Both fingerprints independently verified fixed. Original browser archive with two completed historical targets validates. Retained coordinated tamper refuses before store/destination access. No broad suite repeated. Actual CI, Windows and final integration remain separate."
+    }
+  ]
+}

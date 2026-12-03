@@ -1317,3 +1317,44 @@ Preview/export still work for over-budget structure. No new run, saved-body
 change, migration or backup-format change occurs. Reopening or restoring a backup
 into a new directory reproduces the same model. The browser's **Structure & changes**
 uses this same read. See [the model and matching limits](office-text-subset.md#inspect-structure-and-actual-saved-version-changes).
+
+### Revise one exact saved report block
+
+Inspect the latest report with `report inspect` and choose a non-separator block ID.
+Enable this operation once with `office --data-dir PRIVATE_DIR upgrade --report-revisions`.
+Legacy schemas 2/3/4 must first run ordinary `upgrade`. Fresh workspaces remain v5;
+ordinary upgrade keeps its v5 target. The opt-in v5 → v6 operation validates,
+durably saves and reads back a private pre-upgrade backup before enabling writes.
+
+```sh
+pocketchat office --data-dir PRIVATE_DIR --json report inspect --conversation CID --version VERSION_ID
+pocketchat office --data-dir PRIVATE_DIR --json report revise --conversation CID --version VERSION_ID --block BLOCK_ID --prompt 'Revise only this block.' --request-id REQUEST_ID
+```
+
+The revision command only previews. Review its exact provider payload, then repeat
+the same command with `--confirm CONFIRMATION_HASH`. Generic consent alone cannot
+send a block operation. The CLI binds exact version/block IDs and report/block
+SHA-256 digests from the saved document. Target, model or context changes require
+fresh preview and confirmation. The provider receives the previous report and
+inherited sources, and is asked to return replacement text only. The application
+saves exact prefix + actual fragment + exact suffix, adding no whitespace. All
+unselected CRLF, Unicode and citation bytes remain unchanged; this does not prove
+the fragment's factual support or prose quality.
+
+The run's `reply` and assistant message contain the raw fragment. Inspect or export
+the artifact version for the assembled full report. Identical replacement creates
+a new immutable version with no text changes. Empty, failed, truncated, cancelled
+or oversized assembly creates no report. Multiple blocks, empty deletion, stale
+or foreign versions and separator targets are refused. Old versions remain readable.
+
+Recover using the original command, request ID and confirmation, or inspect
+`runs show --run RUN_ID`. Exact original-wire receipt lookup precedes current
+model/latest-version checks and does not resend; altered original requests refuse.
+A new operation must select the latest active version and preview again. Interactive
+office mode can inspect/recover/export these receipts; compose targeted revisions
+through the explicit single-command route above.
+
+Schema 6 uses `pocketchat-office-backup.v3`, retaining project instructions, memory
+and summaries. Restore only to a new directory. Returning to an older writer
+requires restoring the verified pre-upgrade v5 backup to another directory; there
+is no in-place downgrade. See [the feature contract](review-report-target-revision-v1.json).

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — exact block report revision
+
+- Select one exact saved report block in the browser or CLI, review its frozen
+  request and confirm a replacement fragment while preserving all unselected bytes.
+- Keep raw fragment receipts separate from the assembled immutable report; retain
+  source lineage, version comparison, exports and recovery without resending.
+- Add an explicit backed-up schema-6 upgrade and strictly validated v3 backups,
+  preserving project instructions, memory and summaries. Fresh workspaces remain v5.
+
 ## Unreleased — structured Word report export
 
 - Export supported saved report tables and flat lists as native editable Word

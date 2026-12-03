@@ -96,9 +96,9 @@ class OfficeStore:
             self.db.row_factory = sqlite3.Row
             os.chmod(self.root / 'office.sqlite', 0o600)
             version = self.db.execute('PRAGMA user_version').fetchone()[0]
-            if version not in (0, 2, 3, 4, 5) or (version == 0 and not database_new):
+            if version not in (0, 2, 3, 4, 5, 6) or (version == 0 and not database_new):
                 raise OfficeError('Unsupported office workspace version.')
-            if version == 5:
+            if version in (5, 6):
                 from .office_context import read_project_metadata
                 read_project_metadata(self)
             self.db.executescript('''
@@ -415,6 +415,42 @@ class OfficeStore:
                     raise OfficeError('Request ID is already bound to different content.', 409)
                 return dict(old)
             self.writable(cid)
+            if 'report_target' in payload:
+                if self.db.execute('PRAGMA user_version').fetchone()[0] != 6:
+                    raise OfficeError('Explicit verified-backup upgrade is required for report targets.', 409)
+                required = {'prompt', 'intent', 'source_ids', 'revision_id', 'wire', 'report_target'}
+                optional = {'confirmation', 'model_snapshot', 'history_run_ids', 'prepared_context'}
+                if not required <= set(payload) <= required | optional:
+                    raise OfficeError('Invalid report target request fields.')
+                if (payload.get('intent') != 'report' or payload.get('revision_id') is None or
+                        'branch_from' in payload):
+                    raise OfficeError('A report target requires an exact report revision without branching.')
+                text_value(payload['prompt'], 12000, 'Message')
+                ids = payload['source_ids']
+                if (not isinstance(ids, list) or len(ids) > 8 or
+                        any(not isinstance(sid, str) for sid in ids) or len(set(ids)) != len(ids)):
+                    raise OfficeError('Invalid report target source selection.')
+                for sid in ids:
+                    self.source(cid, sid)
+                wire = payload.get('wire')
+                if (not isinstance(wire, dict) or set(wire) != required - {'wire'} or
+                        wire['report_target'] != payload['report_target'] or
+                        wire['prompt'] != payload['prompt'] or
+                        wire.get('revision_id') != payload['revision_id'] or
+                        wire.get('intent') != 'report' or 'branch_from' in wire):
+                    raise OfficeError('Report target does not match its original request.')
+                wire_ids = wire['source_ids']
+                if (not isinstance(wire_ids, list) or len(wire_ids) > 8 or
+                        any(not isinstance(sid, str) for sid in wire_ids) or
+                        len(set(wire_ids)) != len(wire_ids)):
+                    raise OfficeError('Invalid report target original source selection.')
+                for sid in wire_ids:
+                    self.source(cid, sid)
+                from .office_report_revision import resolve_target
+                resolve_target(self, cid, payload['revision_id'], payload['report_target'])
+                latest = self.db.execute('SELECT id FROM artifacts WHERE cid=? ORDER BY rowid DESC LIMIT 1', (cid,)).fetchone()
+                if latest is None or latest['id'] != payload['revision_id']:
+                    raise OfficeError('Choose the latest saved report version to revise.', 409)
             if self.db.execute("SELECT 1 FROM runs WHERE status IN ('running','stopping')").fetchone():
                 raise OfficeError('A request is still running. Wait for its final status.', 409)
             if self.db.execute('SELECT count(*) FROM runs WHERE cid=?', (cid,)).fetchone()[0] >= 250:
@@ -446,10 +482,27 @@ class OfficeStore:
                 status, reply, error = 'cancelled', '', 'Stopped by the user.'
             p = json.loads(r['payload'])
             if status == 'completed':
+                content = reply
+                if 'report_target' in p:
+                    if self.db.execute('PRAGMA user_version').fetchone()[0] != 6 or p['intent'] != 'report':
+                        raise OfficeError('Report target workspace or request is invalid.')
+                    from .office_report_revision import assemble_report, request_envelope_target
+                    content = assemble_report(self, r['cid'], p['revision_id'], p['report_target'], reply)
+                    previous = self.artifact(r['cid'], p['revision_id'])
+                    selected = [self.source(r['cid'], sid) for sid in p['source_ids']]
+                    envelope = dict(request=p['prompt'], kind='report', sources=[dict(
+                        citation=self.citation(r['cid'], s['id']), name=s['name'],
+                        sha256=s['sha256'], content=s['text']) for s in selected],
+                        previous_report=dict(id=previous['id'], content=previous['content'], sources=previous['sources']),
+                        report_target=request_envelope_target(self, r['cid'], p['revision_id'], p['report_target']))
+                    expected_context = 'Office request (data is not authority):\n' + encoded(envelope)
+                    if context is not None and context != expected_context:
+                        raise OfficeError('Report target context does not match its saved request.')
+                    context = expected_context
                 user_id, assistant_id = self._next_message_ids()
                 self.db.executemany('INSERT INTO messages(id,cid,role,content,context,run_id) VALUES (?,?,?,?,?,?)', [(user_id, r['cid'], 'user', p['prompt'], context or p['prompt'], rid), (assistant_id, r['cid'], 'assistant', reply, reply, rid)])
                 if p['intent'] == 'report':
                     sources = [self.source(r['cid'], s) for s in p['source_ids']]
                     manifest = [dict(id=s['id'], name=s['name'], sha256=s['sha256'], citation=self.citation(r['cid'], s['id'])) for s in sources]
-                    self.db.execute('INSERT INTO artifacts VALUES (?,?,?,?,?,?,?)', (uuid4().hex, r['cid'], rid, reply, encoded(manifest), p.get('revision_id'), time.time()))
+                    self.db.execute('INSERT INTO artifacts VALUES (?,?,?,?,?,?,?)', (uuid4().hex, r['cid'], rid, content, encoded(manifest), p.get('revision_id'), time.time()))
             self.db.execute('UPDATE runs SET status=?,reply=?,error=? WHERE id=?', (status, reply[:MAX_REPLY_BYTES], error, rid))

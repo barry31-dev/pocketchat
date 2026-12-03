@@ -359,3 +359,39 @@ over 256 ancestors, 8 MiB cumulative UTF-8 bodies or 2048 blocks in any version
 without a partial model; the existing body preview and exports remain usable.
 The CLI's `report inspect` returns the same versioned model after restart, archive
 or backup recovery. See [the structure contract and limitations](office-text-subset.md#inspect-structure-and-actual-saved-version-changes).
+
+### Replace one selected saved block
+
+On the latest active report open **Preview → Structure & changes → Revise this
+block**. Separators cannot be selected. The composer shows the exact original
+block, version and digests; selection restores no send consent. If needed choose
+**Back up & enable block revisions**, which explicitly upgrades v5 to v6 after a
+validated durable pre-upgrade backup and readback. Older directories first use
+ordinary upgrade. Fresh workspaces remain v5.
+
+Write the replacement instruction, choose **Preview request**, inspect the exact
+provider payload, close it, then explicitly confirm and send. Target, draft,
+source, model or context changes invalidate the preview. Reload restores this
+page tab's target draft identity and revalidates the saved block; it never
+restores consent or sends automatically. **Leave block target** keeps draft text
+and sources, returning to whole-report revision with fresh review. Stale or
+unavailable targets refuse, never silently become whole-report rewrites. Historical
+and archived reports remain read-only.
+
+The provider returns a replacement fragment, labeled as such in the conversation.
+The separately saved full report is exact prefix + actual fragment + suffix,
+preserving unselected bytes and source/version lineage without whitespace cleanup.
+Preview, changes and Markdown/Word exports use this full immutable version. Identical
+replacement creates a version with no text changes. Empty, failed, truncated,
+cancelled or oversized assembly never promotes; preserve the draft and inspect
+the receipt before retry. Original-ID recovery reads the saved result even after
+model/latest-version changes.
+
+V6 data backups use `pocketchat-office-backup.v3`, retaining fragments, assembled
+reports, sources, project metadata, memory and summaries. Page-tab drafts remain
+outside backups. Restore to a new directory; returning to older code requires
+the pre-upgrade v5 backup in another directory, never a manual version downgrade.
+See [the CLI equivalent](cli.md#revise-one-exact-saved-report-block) and
+[the contract and evidence](review-report-target-revision-v1.json). This does not
+claim semantic matching, multi-range editing, verified prose/citations, binary
+reading or completion of full P3.

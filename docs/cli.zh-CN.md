@@ -1032,3 +1032,31 @@ envelope 的 result 为 `pocketchat-report-document.v1`：`conversation_id`、`v
 明确拒绝且不回传部分结果或正文。成功退出 0，拒绝退出 2，JSON stderr 为空。超出结构预算
 仍可原样预览／导出；不新增运行、不改正文／schema／备份格式。重开及恢复到新目录重建
 相同模型。网页 **Structure & changes** 使用同一读取；[模型及限制](office-text-subset.md#inspect-structure-and-actual-saved-version-changes)。
+
+### 定点改写一个已保存报告块
+
+先用 `report inspect` 查看最新报告，选择非 separator 块。每个工作区显式执行一次
+`office --data-dir PRIVATE_DIR upgrade --report-revisions`。旧 schema 2/3/4 先普通升级；
+新目录仍为 v5，普通升级也以 v5 为目标。专用升级先校验、独占持久保存并回读私有备份，再启用 v6。
+
+```sh
+pocketchat office --data-dir PRIVATE_DIR --json report inspect --conversation CID --version VERSION_ID
+pocketchat office --data-dir PRIVATE_DIR --json report revise --conversation CID --version VERSION_ID --block BLOCK_ID --prompt 'Revise only this block.' --request-id REQUEST_ID
+```
+
+最后一条只预览。检查实际 provider payload 后，以相同命令追加 `--confirm CONFIRMATION_HASH` 才发送；
+通用同意不能绕过预览确认。CLI 读取精确版本，绑定版本／块 ID 和报告／块 SHA-256。目标、模型或上下文
+变化须重新预览。模型收到前序整篇和继承资料，只返回替换片段；完整成果是“原前缀＋实际片段＋原后缀”，
+不补空白。未选范围 CRLF、Unicode 和引用字节保留；不据此声称片段事实正确。
+
+回执 `reply` 与助手消息为原片段；完整报告通过版本查看、`report inspect` 或 `export` 取得。相同片段
+仍形成新不可变版本、对比无文本变化。空回复、失败、截断、取消或拼接超限不生成报告；多块、空片段删除、
+旧版本、跨会话或分隔块目标拒绝。旧版本仍可读取和导出。
+
+传输恢复用原命令、原 request ID、原确认哈希，或 `runs show --run RUN_ID`。恢复先查原 wire 回执，
+不因模型或最新版本变化重发；改变原请求拒绝。新操作必须选最新活动版本并重新预览。交互式 office
+可查看／恢复回执和导出；定点改写编写入口为上述单命令。
+
+schema 6 使用 `pocketchat-office-backup.v3`，保留项目指令、记忆和摘要。只恢复到新目录；
+退回旧程序时把已验证的升级前 v5 备份恢复到另一目录，不能原地降级。见
+[功能契约与证据](review-report-target-revision-v1.json)。
