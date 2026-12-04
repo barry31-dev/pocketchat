@@ -1,0 +1,670 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "e7863c06b36d4d9d0993309557e385f5c3a22204",
+  "product_source": "afd713562e480ab439a45c1bd8512c68dd72f263",
+  "commit_or_candidate_sha": "self",
+  "paths": [
+    "docs/office-writing-acceptance.md",
+    "docs/review-office-writing-acceptance-v1.json",
+    "tests/fixtures/office_delivery/cases.json",
+    "tests/fixtures/office_delivery/email.txt",
+    "tests/fixtures/office_delivery/meeting-minutes.txt",
+    "tests/fixtures/office_delivery/project-report.csv",
+    "tests/fixtures/office_delivery/proposal.md",
+    "tests/fixtures/office_delivery/weekly-report.md"
+  ],
+  "changed_paths": [
+    "docs/office-writing-acceptance.md",
+    "docs/review-office-writing-acceptance-v1.json",
+    "tests/fixtures/office_delivery/cases.json",
+    "tests/fixtures/office_delivery/email.txt",
+    "tests/fixtures/office_delivery/meeting-minutes.txt",
+    "tests/fixtures/office_delivery/project-report.csv",
+    "tests/fixtures/office_delivery/proposal.md",
+    "tests/fixtures/office_delivery/weekly-report.md"
+  ],
+  "categories": [
+    "docs",
+    "test-fixtures"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 2,
+  "review_status": "approved-evidence-checkpoint; sample-acceptance-incomplete",
+  "findings": [
+    {
+      "id": "R2-001",
+      "severity": "minor",
+      "status": "fixed",
+      "fingerprint": "runtime-snapshot-evidence-mislabeled-code",
+      "reason": "Actual request snapshot inspection is local run evidence, not current source/schema.",
+      "resolution": "Changed the affected source_type to local run (V); its verified status and exact scope remain independent."
+    }
+  ],
+  "slice_contract": "docs/office-writing-acceptance.md",
+  "scope": "Frozen-source synthetic real-route acceptance only; no product implementation change.",
+  "environment": {
+    "date": "2026-12-04",
+    "os": "macOS-27.0-arm64-arm-64bit",
+    "python": "3.12.16 (main, Oct 26 2026, 13:59:40) [Clang 23.1.3 ]",
+    "node": "24.22.3",
+    "browser": "Chrome channel; fresh isolated headless context",
+    "docx": "python-docx 1.2.0"
+  },
+  "provider": {
+    "adapter": "openai-compatible",
+    "route": "Existing configured loopback route; endpoint details remain private",
+    "requested_model": "wb-cn:deepseek-v4.1-flash",
+    "trace_response_model": "wb-cn:deepseek-v4.1-flash",
+    "upstream_model_identity": "unknown; trace adapter model label is not independent upstream attestation",
+    "configuration_changed": false,
+    "configured_timeout_seconds": 120,
+    "retry_max_attempts": 1,
+    "fallback_max_attempts": 1,
+    "tools_enabled": false,
+    "requests": 15,
+    "request_snapshots": 15,
+    "reported_usage_total": {
+      "input_tokens": 21361,
+      "output_tokens": 15174,
+      "cache_read_tokens": 1792,
+      "cache_write_tokens": 19569
+    }
+  },
+  "acceptance": {
+    "status": "incomplete",
+    "five_cases": [
+      {
+        "template": "email",
+        "conversation_id": "2803173360cd4e8e9bd63d321a696292",
+        "version_ids": [
+          "3bf920a6deca4beeabedc9c0828e6f6d",
+          "d170eb31ebc94f4d86a1204f06d895ae",
+          "870b5aa03b1247b08ef6d93f024d5d3c"
+        ],
+        "run_ids": [
+          "9d082671b1654076b88943222fbc2936",
+          "b79a2e8862e142628ddf06f6321710b4",
+          "b18127f16a4349bd9512cab74cdefee3"
+        ],
+        "selected_block": {
+          "id": "b_feec980938fccef0a0b89e8851ba6e615e35de9fa32a377af5ffbe097d174f03",
+          "kind": "paragraph",
+          "start": 0,
+          "end": 64,
+          "text": "**Subject:** Revised delivery date for the Cedar pilot handover\n"
+        },
+        "outside_selected_block_bytes_equal": true,
+        "semantic_verdict": "incomplete",
+        "semantic_result": "All three contents preserve required facts and missing information, but the first revision selected Subject instead of the planned explanation/body. Exact isolation of that selected subject passed and is not body-edit coverage."
+      },
+      {
+        "template": "weekly-report",
+        "conversation_id": "3982d6c4bc0d4ad39e01bcab9cbd1e1e",
+        "version_ids": [
+          "a419dd3e356947faabcbffed8b35a92c",
+          "5d60bf156f4d4d76bcdf01f2b297b0d1",
+          "5aafa4fa8f4441278af69b33ec2f021e"
+        ],
+        "run_ids": [
+          "9c8957360bf246869b08cd71383ee84c",
+          "b09fbb8dbb8646b3be8e3f2a2f823606",
+          "a33de571accb4ed0849e725c5ab2770c"
+        ],
+        "selected_block": {
+          "id": "b_aab445c5cf4773cc7f344da4b6f4356439e9f11394de2cb109206bdd24267a8c",
+          "kind": "list",
+          "start": 299,
+          "end": 441,
+          "text": "- Deployment remains blocked until the access request is resolved [S1].\n- Deployment owner: not supplied; deployment date: not supplied [S1].\n"
+        },
+        "outside_selected_block_bytes_equal": true,
+        "semantic_verdict": "passed-recorded-sample",
+        "semantic_result": "Three versions retain the reporting period, three work items, count, named owners, blocker and missing deployment owner/date; selected risk/action revision and management rewrite satisfy this sample."
+      },
+      {
+        "template": "meeting-minutes",
+        "conversation_id": "1b390fa5107b461a8f75b5954fa7121a",
+        "version_ids": [
+          "856d50b14ddf4d7b8311c0a3e6ca9d2d",
+          "7c835247822b4d47a306d3cb13d7cf93",
+          "a32a9497372f43a6b9f1b5f528b2ae50"
+        ],
+        "run_ids": [
+          "94f629bc51fe49979cb36a4bdb43c7a2",
+          "f3080a906a0d4bc3a8446c99445214e1",
+          "62aab63eaeb249b2b5e8a7322695e2b0"
+        ],
+        "selected_block": {
+          "id": "b_e399fe78943cde1cbbccbb7d0725e53e6971238fc3592644c2c191ef240151af",
+          "kind": "table",
+          "start": 467,
+          "end": 619,
+          "text": "| Action | Owner | Deadline |\n|---|---|---|\n| Prepare migration notes | Lin | 2026-12-08 [S1] |\n| Review retention options | Alex | Not supplied [S1] |\n"
+        },
+        "outside_selected_block_bytes_equal": true,
+        "semantic_verdict": "failed-language",
+        "semantic_result": "All three retain supplied Chinese labels despite an English brief; factual decision/pending distinction and both action owner/deadline states remain correct. Correct actions table selected."
+      },
+      {
+        "template": "project-report",
+        "conversation_id": "c601ca430ef747d88f72a2c2a6189b37",
+        "version_ids": [
+          "789bc6a407a24dd3818c14a928783a85",
+          "018274ab6d324af3b302f8e094b95b1f",
+          "4b9beba93bc846a0bd6efac4767967a8"
+        ],
+        "run_ids": [
+          "8eb36ab5ed314d2e846a1714f1df86b4",
+          "31dd9159761047089675a5392790695f",
+          "9b9128766e084a17998f9055d9a87a91"
+        ],
+        "selected_block": {
+          "id": "b_f594a30a3d1e14fe68f4e36246f3ffe7c5d3b61f96c26080cbba5e0e63697c7b",
+          "kind": "list",
+          "start": 1022,
+          "end": 1089,
+          "text": "- **Open risk:** Access request unresolved, with status open [S1].\n"
+        },
+        "outside_selected_block_bytes_equal": true,
+        "semantic_verdict": "passed-recorded-sample",
+        "semantic_result": "Three versions retain EUR amounts, supplied 60 percent ratio, planned milestone and unresolved access risk. The selected risk bullet and whole-report conclusion satisfy this sample; no deterministic calculation claim."
+      },
+      {
+        "template": "proposal",
+        "conversation_id": "a9a3e7ceb2ea4240b214e5a4c04b5908",
+        "version_ids": [
+          "7d06ae72e8714e2aa3ee35e07461c339",
+          "fe185b0a41c2408b9422818e972e5e86",
+          "6fbe1fa321364b95a08cc1520a9995c9"
+        ],
+        "run_ids": [
+          "024f4e03d57f4de48e0ed82ab02d4370",
+          "f96350ba24304281aa1d129cec532e42",
+          "1338cbe9eba545e8a364aa38d9e176fb"
+        ],
+        "selected_block": {
+          "id": "b_d0ec6303618dac234521002973dd59b94ec25d972c9bc092c3e324cc59d5da3f",
+          "kind": "paragraph",
+          "start": 116,
+          "end": 386,
+          "text": "Recommend **Option A**: EUR 8,000 and 10 working days [S1]. This best matches the stated priority to minimize initial spending while retaining an editable handover guide [S1]. Retain **Option B** as the documented faster alternative: EUR 12,000 and 6 working days [S1].\n"
+        },
+        "outside_selected_block_bytes_equal": true,
+        "semantic_verdict": "failed-grounding",
+        "semantic_result": "Version 2 says Option A still provides an editable handover guide; the source establishes editability as a priority, not an option capability. Other required figures, recommendation, success criterion and named gaps survive. Correct recommendation block selected."
+      }
+    ],
+    "gaps": [
+      {
+        "id": "A10-email-target",
+        "kind": "harness-coverage",
+        "status": "open",
+        "result": "Explanation/body revision was not exercised; subject bytes were edited instead."
+      },
+      {
+        "id": "A10-minutes-language",
+        "kind": "model-output",
+        "status": "open",
+        "result": "English brief produced retained bilingual labels in all three versions."
+      },
+      {
+        "id": "A10-proposal-grounding",
+        "kind": "model-output",
+        "status": "open",
+        "result": "Version 2 converts a requirement into an asserted option capability."
+      }
+    ]
+  },
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Frozen product source, five synthetic fixtures, actual configured route; first email through browser then CLI, four first drafts and ten revisions through CLI",
+      "command": "python <private-evidence>/run.py",
+      "exit_code": 0,
+      "result": "Five first drafts and ten revisions complete. Fifteen requests each have exactly one started request, completed response and completed terminal event; fifteen snapshots. CLI same-confirmation recovery returns the original run ID. Zero browser page errors."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "All fifteen exact saved versions, generated MD and DOCX only",
+      "command": "python <private-evidence>/verify_exports.py",
+      "exit_code": 0,
+      "result": "Fifteen MD identity envelopes and exact bodies match saved artifacts. Fifteen actual DOCX files reopen; core identifiers, visible version, frozen source manifests and ordered body word tokens match. Token equality is content readback, not visual layout acceptance."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Five conversations, fifteen immutable artifacts; schema-6 synthetic workspace",
+      "command": "snapshot; restore into a new directory; reopen service/store; compare exact snapshot bytes",
+      "exit_code": 0,
+      "result": "Both restored and reopened snapshots are byte-identical.",
+      "backup_sha256": "a3ac1d68056ce0b4363271abfa0e421411825f4e08ed4e8a42e505167a53ddfa",
+      "backup_bytes": 372248
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Actual request snapshots for proposal whole revision and minutes first/whole requests",
+      "result": "Original language request, writing instructions and supplied sources remain present. No lost-context product defect is established; output failures are retained without claiming a deterministic fix."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Independent manual semantic review of these fifteen synthetic outputs only",
+      "result": "Weekly/project pass; email body target incomplete; minutes language and proposal grounding fail. Source markers remain traceable but do not prove grounding."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "Word/PDF visual rendering, PDF exports, material deletion, changed-product regressions, full local product/build/install run, other providers and operating systems",
+      "result": "A10 remains incomplete; A11/A12 and the overall version are not closed by this checkpoint."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Eight-file evidence/fixture checkpoint only; CPython 3.9.6",
+      "command": "python3 -m unittest tests.test_release_process_docs -v",
+      "exit_code": 0,
+      "result": "16 existing documentation/process guards passed in 0.024s."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Eight evidence/fixture files",
+      "command": "JSON, relative-link, source-hash, whitespace and private-path/credential checks",
+      "exit_code": 0,
+      "result": "Two JSON files valid; two local Markdown links resolve; seven content hashes match; scan and whitespace clean."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "All eight staged evidence/fixture paths",
+      "command": "git diff --cached --check; git diff --cached --name-only",
+      "exit_code": 0,
+      "result": "Exact scope; no whitespace errors, media, archives or .DS_Store. Final evidence metadata is author-recorded after review."
+    }
+  ],
+  "harness_history": [
+    {
+      "stage": "ui-preflight",
+      "result": "The harness omitted closing its own material dialog and timed out before sending. Original receipts confirm zero runs and zero artifacts; corrected the harness and used a fresh workspace. Not a product regression or a model retry."
+    },
+    {
+      "stage": "export-readback-preflight",
+      "result": "First verification script had a Python string-escaping syntax error before executing any readback; corrected the private script, then the actual checks passed. Not a product failure."
+    }
+  ],
+  "exports": [
+    {
+      "template": "email",
+      "version_id": "3bf920a6deca4beeabedc9c0828e6f6d",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "0c0e9a62c5584882a7525266af1e8f31",
+          "name": "email.txt",
+          "sha256": "f1badfdefc03601679284aee2ea4e2ee06853a8859588a69caeb14c404773816"
+        }
+      ],
+      "md": {
+        "bytes": 972,
+        "sha256": "6ff8b905fd27b836d06c4e8fd19b4dccda111a0a94fb85c451d36b4301244844"
+      },
+      "docx": {
+        "bytes": 37398,
+        "sha256": "f7b056a87ec22da8c852e9e564784857898209519b73b62d6beba502a0e22353"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "email",
+      "version_id": "d170eb31ebc94f4d86a1204f06d895ae",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "0c0e9a62c5584882a7525266af1e8f31",
+          "name": "email.txt",
+          "sha256": "f1badfdefc03601679284aee2ea4e2ee06853a8859588a69caeb14c404773816"
+        }
+      ],
+      "md": {
+        "bytes": 967,
+        "sha256": "dbbdd264b3564cf3f782474a92e455ff91e12ebb06d78d9baaf1636267de0452"
+      },
+      "docx": {
+        "bytes": 37400,
+        "sha256": "863aa01d5dcd26fc728df6a474e7db8824eb2a7b16e38fa91afdf9b05e60506e"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "email",
+      "version_id": "870b5aa03b1247b08ef6d93f024d5d3c",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "0c0e9a62c5584882a7525266af1e8f31",
+          "name": "email.txt",
+          "sha256": "f1badfdefc03601679284aee2ea4e2ee06853a8859588a69caeb14c404773816"
+        }
+      ],
+      "md": {
+        "bytes": 828,
+        "sha256": "e100d633ad19365979010c65a8f2ff72e80867d16abdc959eb28835eee21d6a6"
+      },
+      "docx": {
+        "bytes": 37320,
+        "sha256": "f8b1125323fd32e5d6ce22bea78c4d970f0b70c63d817baaebd347fbf3991817"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "weekly-report",
+      "version_id": "a419dd3e356947faabcbffed8b35a92c",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "acf1a5a0c36847e89d212e2a6823d977",
+          "name": "weekly-report.md",
+          "sha256": "60f00b88e6b74afbe3818bddef35f2796b3f57660a964536bac08c3908f8b6c2"
+        }
+      ],
+      "md": {
+        "bytes": 986,
+        "sha256": "54ab205d6756cee684a2c30bc2f5120df31ddbeeffbb9efe739b4d3c15817e41"
+      },
+      "docx": {
+        "bytes": 37456,
+        "sha256": "3bf15eb5fa5e34e23f143dff3f6b2099a13830e9a77c2f470e5c5f977619855f"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "weekly-report",
+      "version_id": "5d60bf156f4d4d76bcdf01f2b297b0d1",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "acf1a5a0c36847e89d212e2a6823d977",
+          "name": "weekly-report.md",
+          "sha256": "60f00b88e6b74afbe3818bddef35f2796b3f57660a964536bac08c3908f8b6c2"
+        }
+      ],
+      "md": {
+        "bytes": 1047,
+        "sha256": "9d93264a5190d92f7dac92fceaa85eb061cd90465a41d9b51bf75653772e4ae7"
+      },
+      "docx": {
+        "bytes": 37461,
+        "sha256": "367be8524936264fe30a60f9ab38338199024d30a54708c945a18ef65f0acec4"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "weekly-report",
+      "version_id": "5aafa4fa8f4441278af69b33ec2f021e",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "acf1a5a0c36847e89d212e2a6823d977",
+          "name": "weekly-report.md",
+          "sha256": "60f00b88e6b74afbe3818bddef35f2796b3f57660a964536bac08c3908f8b6c2"
+        }
+      ],
+      "md": {
+        "bytes": 819,
+        "sha256": "5e7f506b044ecf153b8c32a6e1eeb8ddebc4b0f94c1fb354ef7434b0ebaf35db"
+      },
+      "docx": {
+        "bytes": 37302,
+        "sha256": "2dfaad75a7ca6b7fab12c4f92fa03f4a3172f2e9ee0c4c723849dfbb4a494035"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "meeting-minutes",
+      "version_id": "856d50b14ddf4d7b8311c0a3e6ca9d2d",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "7c330e9e64474418b25ebf87415d38d4",
+          "name": "meeting-minutes.txt",
+          "sha256": "e130b2fe3fca6252bcc71a17846a0fe9dc8767fecf4d91e3d4812ed5abfdf21c"
+        }
+      ],
+      "md": {
+        "bytes": 1140,
+        "sha256": "12ecc2aadc7f71cc070631251e3adc38492221e9de6f2565b4f107d3b7d2b74e"
+      },
+      "docx": {
+        "bytes": 37873,
+        "sha256": "6f6ae5c2413b514568f5e20acb8c3f9e91048655adc1ee4d98efb5ccb33336e9"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "meeting-minutes",
+      "version_id": "7c835247822b4d47a306d3cb13d7cf93",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "7c330e9e64474418b25ebf87415d38d4",
+          "name": "meeting-minutes.txt",
+          "sha256": "e130b2fe3fca6252bcc71a17846a0fe9dc8767fecf4d91e3d4812ed5abfdf21c"
+        }
+      ],
+      "md": {
+        "bytes": 1160,
+        "sha256": "ee044b1715fe03a826732a3665f85f22bed971cc60f09c946e6add4700766a07"
+      },
+      "docx": {
+        "bytes": 37887,
+        "sha256": "8bef91340ee53f441f74662576eb1ea14982e3949f33c2b1614df255e0ccd447"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "meeting-minutes",
+      "version_id": "a32a9497372f43a6b9f1b5f528b2ae50",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "7c330e9e64474418b25ebf87415d38d4",
+          "name": "meeting-minutes.txt",
+          "sha256": "e130b2fe3fca6252bcc71a17846a0fe9dc8767fecf4d91e3d4812ed5abfdf21c"
+        }
+      ],
+      "md": {
+        "bytes": 1579,
+        "sha256": "94f40ec6d7ea1a26b667df832fd5d73eca675c3e8ca1ded0b6134790866dd485"
+      },
+      "docx": {
+        "bytes": 38049,
+        "sha256": "1263e5e56d4c012cf6269e7b129f247414677f7bc8e895f604bc4fee82c3c0c5"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "project-report",
+      "version_id": "789bc6a407a24dd3818c14a928783a85",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "590e055a879845ee8cb038c3ef8f9922",
+          "name": "project-report.csv",
+          "sha256": "1e96d4c2b8fd7a635691e934477c62466b316d3d505bde580453f422f891b93a"
+        }
+      ],
+      "md": {
+        "bytes": 1622,
+        "sha256": "5b64379d6b9abcfe694a36cd6f82aaa30ac8f368e1b316ca5d50acbb183bc886"
+      },
+      "docx": {
+        "bytes": 37703,
+        "sha256": "ed9920283b6c9ca3fdd8434bbc21e3d0ea56d8e76cd62ed8530eb26cfce8a515"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "project-report",
+      "version_id": "018274ab6d324af3b302f8e094b95b1f",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "590e055a879845ee8cb038c3ef8f9922",
+          "name": "project-report.csv",
+          "sha256": "1e96d4c2b8fd7a635691e934477c62466b316d3d505bde580453f422f891b93a"
+        }
+      ],
+      "md": {
+        "bytes": 1651,
+        "sha256": "5f4d33fb8348fb96233805e0ffa453b7f62d0e37460db14377d7a85d1dc42d6e"
+      },
+      "docx": {
+        "bytes": 37707,
+        "sha256": "89f9a33179a7ad2b3e2086fe63e0f63a25d353f91d9d2fd9db61de7e036da3a8"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "project-report",
+      "version_id": "4b9beba93bc846a0bd6efac4767967a8",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "590e055a879845ee8cb038c3ef8f9922",
+          "name": "project-report.csv",
+          "sha256": "1e96d4c2b8fd7a635691e934477c62466b316d3d505bde580453f422f891b93a"
+        }
+      ],
+      "md": {
+        "bytes": 2349,
+        "sha256": "76b82bcccdc29fe900ed69b092f0a056113c24ee9250fde045968232441edc4e"
+      },
+      "docx": {
+        "bytes": 37946,
+        "sha256": "66e3baf99239f9cd9ad9570194d25f49d0a229a4506a547d90bc33c0e23d44fc"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "proposal",
+      "version_id": "7d06ae72e8714e2aa3ee35e07461c339",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "80265c9f8e57416b98129d3240490520",
+          "name": "proposal.md",
+          "sha256": "c6b008881564ecd5038b9f2c07e187addd1b1c918a6fc61b34469f407c37fd20"
+        }
+      ],
+      "md": {
+        "bytes": 1518,
+        "sha256": "acda5d014a396d478847db6d1b7f70955b6f22d7b466b0df4ac6844032fad669"
+      },
+      "docx": {
+        "bytes": 38038,
+        "sha256": "b4a5e6f10efedaa4fdd8c2de281dce48a8d7ed78ae3898345182539d1427b71c"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "proposal",
+      "version_id": "fe185b0a41c2408b9422818e972e5e86",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "80265c9f8e57416b98129d3240490520",
+          "name": "proposal.md",
+          "sha256": "c6b008881564ecd5038b9f2c07e187addd1b1c918a6fc61b34469f407c37fd20"
+        }
+      ],
+      "md": {
+        "bytes": 1626,
+        "sha256": "e7b30c51c623db3f6d0d1f6ce4e317e4ac244d8db86627cd6b6f50abee158649"
+      },
+      "docx": {
+        "bytes": 38091,
+        "sha256": "c4f8cd82430506cf33fa8eb7793531d55696a4160e1f10268994d180fd7c5f05"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "proposal",
+      "version_id": "6fbe1fa321364b95a08cc1520a9995c9",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "80265c9f8e57416b98129d3240490520",
+          "name": "proposal.md",
+          "sha256": "c6b008881564ecd5038b9f2c07e187addd1b1c918a6fc61b34469f407c37fd20"
+        }
+      ],
+      "md": {
+        "bytes": 1749,
+        "sha256": "3a9b40ebfd7af97d331aff87addc2b271d5493969e21a8dfadf846ef0f23e741"
+      },
+      "docx": {
+        "bytes": 38161,
+        "sha256": "8a34879b36c5362c9e97e1dd89021d69af890791af9601a6d13f080f34f0a050"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    }
+  ],
+  "reference_consumption": {
+    "source_type": "reverse-engineering finding (R)",
+    "status": "verified",
+    "scope": "Repository synthesis only: ChatGPT R-G-CTX/R-G-FLOW and Claude R-C-CTX/R-C-RESTORE, M01/M04/M08.",
+    "decision": "Adopt frozen inputs and versioned results; neither line proves factual quality or rendering. No new target execution or prohibited-source access."
+  },
+  "source_hashes": {
+    "docs/office-writing-acceptance.md": "e110024e69f69ddfc977cbd9d99e93ac346bc3479ec933608451a0800485eb8c",
+    "tests/fixtures/office_delivery/cases.json": "550354df96ed5046aa368a6755a4f8de1e1773c9a4e40f0eae4c6a226248ad75",
+    "tests/fixtures/office_delivery/email.txt": "f1badfdefc03601679284aee2ea4e2ee06853a8859588a69caeb14c404773816",
+    "tests/fixtures/office_delivery/meeting-minutes.txt": "e130b2fe3fca6252bcc71a17846a0fe9dc8767fecf4d91e3d4812ed5abfdf21c",
+    "tests/fixtures/office_delivery/project-report.csv": "1e96d4c2b8fd7a635691e934477c62466b316d3d505bde580453f422f891b93a",
+    "tests/fixtures/office_delivery/proposal.md": "c6b008881564ecd5038b9f2c07e187addd1b1c918a6fc61b34469f407c37fd20",
+    "tests/fixtures/office_delivery/weekly-report.md": "60f00b88e6b74afbe3818bddef35f2796b3f57660a964536bac08c3908f8b6c2"
+  },
+  "review_history": [
+    {
+      "reviewer_id": "01a23eb7-dfa8-7ca0-8fd6-d38d2ed8f0c0",
+      "round": 1,
+      "depth": "standard",
+      "scope": "Independent facts/output semantic review; no exports, CI or integration review",
+      "decision": "acceptance-incomplete",
+      "result": "Actual per-case conclusions retained above; no writes, tests, provider or browser actions by reviewer."
+    },
+    {
+      "reviewer_id": "01a23eb7-dfa8-7ca0-8fd6-d38d2ed8f0c0",
+      "round": 2,
+      "depth": "standard",
+      "scope": "Eight-file evidence/fixture checkpoint; independent record, source-hash, artifact summary and privacy review",
+      "decision": "approved-after-metadata-correction",
+      "result": "Two JSON files valid; seven content hashes, five case identities, thirty export hash/size pairs, trace counts and usage totals match. One evidence-type label corrected as requested. Semantic acceptance remains incomplete. No tests, app or provider actions by reviewer."
+    }
+  ],
+  "delivery": {
+    "acceptance": "incomplete",
+    "integration": "not performed for this checkpoint",
+    "publication": "Consult docs/release-ledger.md; this checkpoint performs no formal publication.",
+    "overall_version": "active and incomplete"
+  }
+}

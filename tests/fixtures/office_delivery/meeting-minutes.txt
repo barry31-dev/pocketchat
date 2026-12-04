@@ -1,0 +1,6 @@
+Meeting: Cedar retention review / 保留期限讨论
+Date: 2026-12-03. Participants: Lin and Alex (fictional).
+Decision / 已定结论: keep the current export format for the pilot.
+Pending / 待定问题: retention period; no decision has been made.
+Action: Lin will prepare migration notes by 2026-12-08.
+Action: Alex will review retention options; no deadline is supplied.

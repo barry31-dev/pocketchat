@@ -1,0 +1,206 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "12a697d1d1a366b4bb00f7a59bc0c41d1532852c",
+  "commit_or_candidate_sha": "self",
+  "paths": [
+    "docs/review-office-delivery-integration-v1.json"
+  ],
+  "changed_paths": [
+    "docs/review-office-delivery-integration-v1.json"
+  ],
+  "categories": [
+    "docs",
+    "integration-identity"
+  ],
+  "tier": "high",
+  "review_depth": "deep",
+  "rounds": 2,
+  "review_status": "approved-integration-receipt; P0-complete",
+  "findings": [],
+  "scope": "P0 serialized integration evidence for existing reviewed candidates. This record changes no product source, package version, queue, publication ledger or authorization.",
+  "contract": {
+    "goal": "Integrate the frozen parent and writing candidates under the existing routine-development authorization, preserving exact trees and published identities; obtain exact-main CI before closing P0.",
+    "not_doing": "No new product behavior, credential replacement, forced update, tag, Release or package upload.",
+    "write_scope": [
+      "docs/review-office-delivery-integration-v1.json"
+    ],
+    "done_when": "Actual remote parents, trees and identities match the reviewed candidates and all seven required CI jobs pass at the final integration SHA.",
+    "evidence": "This record plus existing per-feature reviews; raw API readback remains private.",
+    "budget": "One ordinary serial integration per candidate, followed by its actual CI; failures stop downstream product implementation.",
+    "rollback": "Ordinary reviewed revert; preserve schema-6 workspaces and receipts, and use validated pre-upgrade v5 backup in a new directory when returning to older writers."
+  },
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "AGENTS.md sections 3.1 and 6; standing routine-development authorization and the approved next-version plan. User selected restoration of existing GitHub authorization before integration.",
+    "authorization": "Existing stored repository-published account confirmed with push permission. Authorization is process-local; no credential storage or global authentication configuration changed."
+  },
+  "integration": {
+    "parent": {
+      "stage": "main-readback-verified",
+      "base": "d979b2a5e86c1cd3a840f55715b7a6f8a18360ef",
+      "candidate": "8c5bdcc703f0b5e190ae6ce985495a96c2709ba8",
+      "integration": "9b11dd2ee8764de64f3ebca12f1b9a190532db03",
+      "tree": "210bae1cf5f7c5a99e397544135a8ec94187fcd2",
+      "author": {
+        "name": "barry31-dev",
+        "email": "329888575+barry31-dev@users.noreply.github.com",
+        "date": "2026-12-04T01:54:35Z"
+      },
+      "committer": {
+        "name": "barry31-dev",
+        "email": "329888575+barry31-dev@users.noreply.github.com",
+        "date": "2026-12-04T01:54:35Z"
+      },
+      "reviewer": "01a23eb9-5ced-7b22-b565-d3d1a66f7e9f",
+      "candidate_ci_run": 47214331968,
+      "candidate_ci_jobs": 7,
+      "integration_ci": {
+        "run": 47247461415,
+        "head_sha": "9b11dd2ee8764de64f3ebca12f1b9a190532db03",
+        "status": "completed",
+        "conclusion": "success",
+        "successful_jobs": 7
+      },
+      "pr": {
+        "mergeCommit": {
+          "oid": "9b11dd2ee8764de64f3ebca12f1b9a190532db03"
+        },
+        "mergedAt": "2026-12-04T01:54:46Z",
+        "state": "MERGED"
+      }
+    },
+    "writing": {
+      "stage": "main-readback-verified",
+      "base": "9b11dd2ee8764de64f3ebca12f1b9a190532db03",
+      "candidate": "afd713562e480ab439a45c1bd8512c68dd72f263",
+      "integration": "3e13a88c915e53faaea489ba64bdcb85710b3870",
+      "tree": "c1f3957ed86c8aed8407a60f8f084372199da95b",
+      "author": {
+        "name": "barry31-dev",
+        "email": "329888575+barry31-dev@users.noreply.github.com",
+        "date": "2026-12-04T01:57:48Z"
+      },
+      "committer": {
+        "name": "barry31-dev",
+        "email": "329888575+barry31-dev@users.noreply.github.com",
+        "date": "2026-12-04T01:57:48Z"
+      },
+      "reviewer": "01a23eb9-5ced-7b22-b565-d3d1a66f7e9f",
+      "candidate_ci_run": 47246008619,
+      "candidate_ci_jobs": 7,
+      "integration_ci": {
+        "run": 47247866977,
+        "head_sha": "3e13a88c915e53faaea489ba64bdcb85710b3870",
+        "status": "completed",
+        "conclusion": "success",
+        "successful_jobs": 7
+      },
+      "pr": {
+        "mergeCommit": {
+          "oid": "3e13a88c915e53faaea489ba64bdcb85710b3870"
+        },
+        "mergedAt": "2026-12-04T01:57:51Z",
+        "state": "MERGED"
+      }
+    },
+    "final_main": "3e13a88c915e53faaea489ba64bdcb85710b3870",
+    "status": "main-readback-and-exact-main-ci-verified",
+    "P0": "complete"
+  },
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Named remote refs, PR87 and existing repository-published GitHub authorization on 2026-12-04",
+      "command": "Read configured account, repository permissions, exact refs and PR metadata",
+      "exit_code": 0,
+      "result": "Published account has repository write permission; parent head and main match reviewed baselines. Stale documentation-only PR metadata corrected to the actual cumulative feature scope."
+    },
+    {
+      "source_type": "current code/tests/schema (C)",
+      "status": "verified",
+      "scope": "Main d979b2a to parent 8c5bdcc to writing afd7135; fresh independent offline audit",
+      "result": "All 55 cumulative paths covered: 13 runtime, 16 test, 14 documentation and 12 review files. 111 historical recorded hash entries match at recorded commits; 48 final paths match recorded hashes and seven final review records are Git-bound. All 13 final runtime files match reviewed evidence."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Parent head 8c5bdcc703f0b5e190ae6ce985495a96c2709ba8 only",
+      "command": "Read CI run 47214331968 and seven completed jobs",
+      "exit_code": 0,
+      "result": "Seven jobs successful at the exact parent candidate."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Writing head afd713562e480ab439a45c1bd8512c68dd72f263 only",
+      "command": "Dispatch existing ci.yml at frozen writing branch; read CI run 47246008619",
+      "exit_code": 0,
+      "result": "Seven jobs successful at the exact writing candidate; this is candidate evidence, not final-main evidence."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Two explicit merge commits and non-force main reference updates under published account",
+      "command": "Create merge objects; verify exact parents/tree/author/committer; non-force update; read main and both PR merge receipts",
+      "exit_code": 0,
+      "result": "PR87 and PR89 are MERGED. Each merge tree equals its reviewed candidate, parent order is exact, and both author and committer use the published identity. No intervening main changes were dropped."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Main integration 9b11dd2ee8764de64f3ebca12f1b9a190532db03; run 47247461415",
+      "result": "Seven jobs successful at exact main integration 9b11dd2ee8764de64f3ebca12f1b9a190532db03; no result inherited from the candidate.",
+      "command": "Read exact-main CI run 47247461415 and all seven jobs",
+      "exit_code": 0
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Final main integration 3e13a88c915e53faaea489ba64bdcb85710b3870; run 47247866977",
+      "result": "Seven jobs successful at final main integration 3e13a88c915e53faaea489ba64bdcb85710b3870. P0 complete; S1 output-quality gaps and S2-S4 remain separate.",
+      "command": "Read exact-main CI run 47247866977 and all seven jobs",
+      "exit_code": 0
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "New acceptance, S2 Word layout, S3 PDF, S4 cleanup, final RC and formal publication",
+      "result": "No downstream completion is inferred from this integration; initial five-document acceptance remains incomplete in its separate review."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "One integration receipt document; final evidence metadata",
+      "command": "JSON parse, private-path/credential scan, whitespace and staged-path checks",
+      "exit_code": 0,
+      "result": "Single-document process scope, valid JSON and no private paths, credentials, media, archives or .DS_Store. CI status metadata added by the integrator after independent receipt approval. No product test rerun for this evidence-only change."
+    }
+  ],
+  "references": {
+    "source_type": "reverse-engineering finding (R)",
+    "status": "verified",
+    "scope": "Repository synthesis only: ChatGPT R-G-FLOW/R-G-STORE and Claude R-C-FLOW/R-CD-ID; M04/M06/M07.",
+    "decision": "Adopt separate implementation, acceptance, integration and publication states. Research neither authorizes publishing nor proves this repository integration."
+  },
+  "review_history": [
+    {
+      "reviewer_id": "01a23eb9-5ced-7b22-b565-d3d1a66f7e9f",
+      "round": 1,
+      "depth": "deep",
+      "decision": "approved-technical-integration; exact-main-ci-required",
+      "scope": "Frozen cumulative candidates, coverage, hashes, source, contracts, security, rollback and identity-preserving integration method",
+      "result": "No open blocker or major. Offline audit reuses scoped execution receipts and performs no tests, builds, provider requests or live configuration access. Later checkout changes are outside the source approval."
+    },
+    {
+      "reviewer_id": "01a23eb9-5ced-7b22-b565-d3d1a66f7e9f",
+      "round": 2,
+      "depth": "deep",
+      "scope": "New integration receipt and sanitized actual merge receipts; local Git parent/tree/identity readback only",
+      "decision": "approved-no-findings; exact-main-ci-required",
+      "result": "Receipt matches both sanitized merge receipts; exact ordered parents, zero tree differences and published author/committer verified from local objects. Single-document scope, evidence dimensions and v5-new-directory rollback correct. P0 remains pending final-main seven-job CI; no tests, provider, remote, auth or app actions by reviewer."
+    }
+  ],
+  "security_and_rollback": "Unsent composition, allowlisted product boundary, explicit schema-6 upgrade after validated durable backup, exact block confirmation and independently reconstructed backup v3 are preserved. No force push or global credential mutation. Main CI failure blocks P0 closure and downstream product changes.",
+  "publication_owner": "docs/release-ledger.md"
+}
