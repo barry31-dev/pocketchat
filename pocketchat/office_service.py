@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import http.client
 import os
+import re
 import secrets
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -71,6 +72,21 @@ def remove_discovery(server):
     server.discovery_bytes = None
 
 
+def render_markdown_report(artifact, version_id):
+    """Bind an exported report body to its immutable version and source map."""
+    identity = encoded(dict(
+        version_id=version_id,
+        sources=[dict(citation=source['citation'], id=source['id'],
+                      name=source['name'], sha256=source['sha256'])
+                 for source in artifact['sources']],
+    ))
+    longest_backtick_run = max((len(run) for run in re.findall(r'`+', identity)), default=0)
+    fence = '`' * max(3, longest_backtick_run + 1)
+    prefix = ('## PocketChat report identity\n\n' + fence + 'json\n' + identity +
+              '\n' + fence + '\n\n---\n\n')
+    return (prefix + artifact['content']).encode('utf-8')
+
+
 def dispatch(app, path, method, body=None):
     """Business routing shared by direct CLI and HTTP; never accept host paths."""
     headers = {}
@@ -117,6 +133,11 @@ def dispatch(app, path, method, body=None):
         exact(body, [])
         with app.guard:
             return result(upgrade(app.store))
+    if path == '/api/report-upgrade' and method == 'POST':
+        from .office_backup import upgrade_report_revisions
+        exact(body, [])
+        with app.guard:
+            return result(upgrade_report_revisions(app.store))
     if path == '/api/search' and method == 'POST':
         exact(body, ['query', 'archived'])
         return result(app.store.search(body['query'], body['archived']))
@@ -143,6 +164,14 @@ def dispatch(app, path, method, body=None):
                     return result(save_office_summary(app.store, cid, **body))
         if len(parts) == 3 and method == 'GET':
             return result(app.store.get(cid))
+        if len(parts) == 5 and parts[3] == 'sources' and method == 'GET':
+            # Return the immutable owned copy, never reopen a caller host path.
+            with app.store.lock:
+                source = app.store.source(cid, parts[4])
+                return result(dict(id=source['id'], conversation_id=cid, name=source['name'],
+                                   citation=app.store.citation(cid, source['id']),
+                                   text=source['text'], sha256=source['sha256'],
+                                   bytes=len(source['text'].encode('utf-8'))))
         if len(parts) == 5 and parts[3] == 'requests' and method == 'GET':
             with app.guard, app.store.lock:
                 app.store._row('conversations', cid)
@@ -167,14 +196,17 @@ def dispatch(app, path, method, body=None):
             if parts[3] == 'runs':
                 return result(app.submit(cid, body), 202)
         if len(parts) == 6 and parts[3] == 'artifacts' and method == 'GET':
+            if parts[5] == 'document':
+                from .office_report import report_document
+                return result(report_document(app.store, cid, parts[4]))
             artifact = app.store.artifact(cid, parts[4])
             if parts[5] == 'view':
                 return result(artifact)
             if parts[5] == 'docx':
-                raw = render_docx(artifact['content'], artifact['sources'])
+                raw = render_docx(artifact['content'], artifact['sources'], parts[4])
                 mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
             elif parts[5] == 'md':
-                raw = artifact['content'].encode('utf-8')
+                raw = render_markdown_report(artifact, parts[4])
                 mime = 'text/markdown; charset=utf-8'
             else:
                 raise OfficeError('Not found.', 404)

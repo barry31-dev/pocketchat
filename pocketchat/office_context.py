@@ -42,12 +42,12 @@ def validate_project_metadata(value, *, expected_project_id=None):
 
 
 def read_project_metadata(store):
-    """Read admitted schema-5 metadata only; no implicit upgrade or empty fallback."""
+    """Read admitted foundation metadata; no implicit upgrade or empty fallback."""
     with store.lock:
         version = store.db.execute('PRAGMA user_version').fetchone()[0]
         if version in (2, 3, 4):
             raise OfficeError('Explicit verified-backup upgrade is required for office foundations.', 409)
-        if version != 5:
+        if version not in (5, 6):
             raise OfficeError('Unsupported office foundation workspace version.')
         try:
             rows = store.db.execute('SELECT * FROM office_project LIMIT 2').fetchall()

@@ -139,6 +139,6 @@ and new native isolation probes were **not run** for this docs-only decision.
 This is a production-boundary decision checkpoint, not a delivered reading
 feature or a formal release. With both unchanged candidates rejected, roadmap
 §4.2 permits the existing TXT/Markdown/CSV revision-and-versioned-export subset
-as the next main line; its own current contract and completion checks must be
-fixed before implementation. Binary reading is reopened only under the evidence
-conditions above.
+as the next main line. Its bounded contract and completion checks are recorded
+in [P3 text authoring subset](office-text-subset.md) before implementation. Binary
+reading is reopened only under the evidence conditions above.

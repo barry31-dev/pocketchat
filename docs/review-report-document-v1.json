@@ -1,0 +1,195 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "cae821c9664c3d30804e021c5f69051afdc15254",
+  "review_status": "approved-no-actionable-findings",
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 1,
+  "round_decision": "review",
+  "round_scope": "full",
+  "findings": [],
+  "slice_contract": {
+    "goal": "Inspect lossless paragraph/table blocks of an exact saved report and compare its actual text with its saved predecessor in both browser and CLI. Establish a versioned, reproducible block-identity model before targeted revision.",
+    "not_doing": "No targeted model revision yet, inferred semantic identity for changed or ambiguous duplicate blocks, five-template completion, PDF, binary input, report rewriting, new persisted format, provider calls for inspection, release or GitHub permission bypass.",
+    "done_when": "Both clients expose the same exact-version structure and predecessor text changes. Concatenated block spans reproduce each original body including whitespace and Unicode. Unique unchanged paragraph/table blocks retain IDs through insertion and movement; exact no-op versions retain all IDs; ambiguous duplicate matches receive new IDs without claiming a semantic edit. Deletion/insertion/replacement and identical versions agree with actual stored text. Foreign ownership and bounded-resource refusal are content-free, restart/archive/new-directory backup restore reproduce the model, and async browser reads cannot escape their owning preview or alter drafts/consent. Matching RED/GREEN, real CLI/browser checks, documentation, independent review and exact-candidate CI are required.",
+    "write_scope": [
+      "pocketchat/office_report.py",
+      "pocketchat/office_service.py",
+      "pocketchat/office_cli.py",
+      "pocketchat/office_static/app.js",
+      "pocketchat/office_static/index.html",
+      "pocketchat/office_static/style.css",
+      "tests/test_office_report_document.py",
+      "tests/test_office_report_document_browser.py",
+      "tests/office_p1_browser.cjs",
+      "docs/office-text-subset.md",
+      "docs/office-web.md",
+      "docs/office-web.zh-CN.md",
+      "docs/cli.md",
+      "docs/cli.zh-CN.md",
+      "docs/review-report-document-v1.json",
+      "CHANGELOG.md"
+    ],
+    "evidence_location": "This record and matching tests; private raw RED/GREEN, browser exports/screenshots and final CI/PR receipts outside the source tree.",
+    "budget_stop": "One complete read/compare user outcome with a single shared document model. Reuse prior report generation/export evidence. Do not migrate storage or expand into targeted revision in this checkpoint; if reconstruction cannot be proved, retain original preview/export and record comparison as unavailable.",
+    "rollback": "Ordinary revert of additive document projection, compare entry points and matching help/tests. No saved text, IDs, receipts, schema or backup format is changed."
+  },
+  "design": {
+    "alternatives": "Persisted blocks require a new backup-first upgrade and strict backup validation before existing reports can use them. Raw-text diff alone cannot provide paragraph/table identities. Choose a versioned deterministic projection over immutable stored lineage, with explicit conservative matching and bounded reconstruction. Future targeted revisions must bind exact version plus block ID/hash and cannot treat offsets or inferred matches as authority.",
+    "model": "GET /api/conversations/CID/artifacts/AID/document returns pocketchat-report-document.v1, conversation_id, version_id, predecessor, content_sha256, sources, blocks and comparison. Each block has id, kind, start, end and exact text; offsets count Unicode code points. Kinds are heading, paragraph, list, table, code and separator. This is a deliberately limited Markdown structural projection, not a general CommonMark/Word layout parser. Original raw content remains authoritative and exports are unchanged.",
+    "identity": "New IDs hash schema/conversation/version/block index. Replay ancestry in order: identical whole block sequences inherit IDs positionally; otherwise only signatures (kind, exact text) unique in both adjacent versions inherit IDs, including moved blocks. Changed blocks and ambiguous duplicates get fresh deterministic IDs. No fuzzy correspondence or semantic identity claim. Deleted IDs do not resurrect.",
+    "differences": "Use deterministic exact block-text sequence opcodes (autojunk disabled), with equal/delete/insert/replace and complete before/after blocks. Both sequences reconstruct the original bodies. Moved content is delete plus insert. Equal text can have new conservative identity and is still equal text, never a fabricated edit. The first version has no predecessor comparison. Source manifests remain report-level provenance, not per-paragraph fact verification.",
+    "bounds": "At most 256 ancestry records, 8 MiB cumulative UTF-8 bodies and 2048 blocks per version; iterative replay retains only adjacent block sets. Refuse cycles, foreign/missing ancestors and budget overflow without partial structure. Store already limits a conversation to 250 runs. Diff compares only the final adjacent pair, never every ancestor pair.",
+    "clients": "CLI report inspect --conversation CID --version AID reads the shared endpoint, works without model configuration, and uses the existing versioned JSON envelope. Browser Preview adds an explicit Structure & changes button: lazy read with loading/status, exact CID/AID/predecessor validation and the existing preview sequence guard; plain text blocks and textual change labels are accessible and inert. Close/switch/new preview clears temporary structure. Original rendered body remains visible on comparison refusal."
+  },
+  "references": {
+    "source_type": "reverse-engineering finding (R) and project interpretation",
+    "status": "verified",
+    "scope": "Versioned synthesis M03/M04/M08: ChatGPT R-G-STORE/R-G-FLOW (studied desktop/Codex host) and Claude R-C-RESTORE/R-C-FLOW (Code CLI 2.1.316), not consumer-web behavior.",
+    "decision": "Adapt durable record priority, rebuildable projections, explicit version lineage and independent result acceptance. Neither line establishes a document block algorithm, edit correspondence, citation truth or formatting quality; local discriminating tests and both client journeys must prove this model's stated guarantees. No fresh target run or prohibited source is needed."
+  },
+  "implementation_plan": [
+    "Add tests/test_office_report_document.py using existing dispatch and real OfficeStore begin/finish records: lossless structure, adjacent lineage IDs and actual edits; CLI subprocess read/refusal/reopen/backup restore; HTTP ownership; corrupt lineage and all limits. Observe missing endpoint/command RED before runtime edits.",
+    "Extend the existing VM fixture with lazy comparison success/error, stale response and exact identity checks; add a nine-or-more-case Python wrapper and a dedicated real Chrome mode. Observe missing button/handler RED before browser implementation.",
+    "Implement office_report.py as the sole lossless block/lineage/difference producer; add one authenticated dispatch read and CLI inspect parser/operation. Preserve existing message fields, payloads, store tables, backups and exports.",
+    "Add the browser compare button and temporary result region, bind requests to the owning preview sequence and returned identities, render blocks/diffs with textContent and bounded wrapping; preserve existing native dialog focus and body rendering.",
+    "Run focused model/CLI/HTTP/backup and browser VM/Chrome checks once, inspect owned fixture screenshots, update paired help and limits, run applicable docs/Ruff/whitespace checks, obtain independent standard review, commit/push with published identity, then retain exact-head CI outside the source tree."
+  ],
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.12.16 on macOS; real store records and existing dispatch, before runtime edits",
+      "command": "python -m unittest tests.test_office_report_document -v",
+      "exit_code": 1,
+      "result": "Meaningful RED: 11 tests ran; ten tests failed/errored because /document was absent (404 rather than structure/budget result). One negative refusal test passed with the missing route and is not independent ownership proof. No import/dependency failure. The separate CLI process RED exited 2 for unrecognized report inspect before parser changes."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.12.16 on macOS; real store, CLI subprocess and owned authenticated HTTP; no provider configuration",
+      "command": "python -m unittest tests.test_office_report_document -v",
+      "exit_code": 0,
+      "result": "Initial 11 tests passed in 1.181 seconds: exact typed Unicode/CRLF spans and manifest, unique unchanged paragraph/table IDs through insertion/move/no-op, conservative duplicate IDs and non-resurrection, real equal/insert/delete/replace text reconstruction, archive/restart/legacy v4 reads, new-directory backup restoration with unchanged snapshot, content-free foreign/missing/cyclic refusal and budgets, unconfigured CLI reopen and shared owner HTTP/CLI with unchanged runs."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Same Python runtime; three additional edge tests, no product edits after the initial green",
+      "command": "python -m unittest tests.test_office_report_document.ReportDocumentTests.test_limited_markdown_opaque_cases_and_unclosed_code_are_lossless tests.test_office_report_document.ReportDocumentTests.test_exact_budget_boundaries_are_inclusive tests.test_office_report_document.ReportDocumentTests.test_pending_and_failed_attempts_cannot_be_inspected_as_saved_versions -v",
+      "exit_code": 0,
+      "result": "Three tests passed in 0.282 seconds. Unsupported/escaped-pipe Markdown remains lossless opaque text, tilde/unclosed fences and Unicode whitespace retain spans; exact 2048-block, 256-ancestor and 8 MiB thresholds accepted; pending/failed attempts have no inspectable version. Oversized ancestry/byte thresholds use a controlled artifact reader, not a 257-run valid workspace (normal conversation limit is 250)."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.12.16; existing matching service/CLI/backup/HTTP and process-doc guards",
+      "command": "python -m unittest tests.test_office_service tests.test_office_cli tests.test_office_backup tests.test_office_web tests.test_release_process_docs -v",
+      "exit_code": 0,
+      "result": "105 tests passed in 27.533 seconds. No full local product suite/build repeated."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Same Python runtime; stronger negative on corrupted ancestry after initial green, no runtime behavior change",
+      "command": "python -m unittest tests.test_office_report_document.ReportDocumentTests.test_foreign_missing_and_corrupt_ancestry_refuse_without_disclosing_body -v",
+      "exit_code": 0,
+      "result": "Passed in 0.020 seconds: an owned report whose corrupted predecessor points to a real foreign-conversation version refuses 404 without either body. Existing missing/cyclic/foreign-selected checks also executed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27.0 arm64; CPython 3.12.16, Node 24.22.3; actual app handlers with controlled I/O",
+      "command": "python -m unittest tests.test_office_report_document_browser -v; OFFICE_RACE_ONLY=1 node tests/office_p1_browser.cjs",
+      "exit_code": 0,
+      "result": "Observed missing markup/13-handler RED before UI implementation; dedicated real Chrome missing-button RED after actual setup. Added a discriminating HTTP 413 RED before giving budget refusal a safe named status. Final two Python wrapper/markup tests passed (14 document handler cases); full app VM passed 46/46, including 32 earlier races. JS and fixture syntax checks passed. No VM network/provider call."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Real headless Chrome 158.0.8127.89, Node 24.22.3, CPython 3.12.16; owned loopback fixture and explicit intercepted responses only",
+      "command": "OFFICE_REPORT_DOCUMENT_ONLY=1 node tests/office_p1_browser.cjs",
+      "exit_code": 0,
+      "result": "Seven browser checks passed, zero page errors, exactly two explicit synthetic setup provider calls. Real saved original/revision models equal CLI, both Markdown exports equal CLI bytes, body/drafts/selection/consent retained, archive/reload reproduces the model. Controlled delayed success/error and identity/error responses prove local isolation/refusal/retry. Controlled no-op response with conservative duplicate IDs tests the UI explanation, not another saved no-op run; the backend no-op is independently tested. Long inert Unicode/HTML/link content is supplied through owned intercepted view/document responses for wrapping and keyboard tests, not claimed as another stored/provider document. DOM bounds/scroll checks passed at 320/390 pixels; four PNGs captured."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "Manual screenshot appearance and human usability assessment",
+      "command": "view_image on owned report-document-320.png",
+      "result": "Image display returned Unsupported Image for worker and parent; no visual appearance acceptance is claimed. Browser DOM bounds, focus and inert-text assertions are separate actual checks."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Final frozen Python source/test set; Ruff 0.17.3 E9,F and staged scope/privacy/identity checks",
+      "command": "ruff check --select E9,F pocketchat tests; git diff --cached --check; staged scope/hash/link/added-content assertions",
+      "exit_code": 0,
+      "result": "All Ruff checks passed; 16 staged paths and 15 non-self hashes matched index/worktree. No staged media/archives, private paths, token patterns or conflict markers in added content; published Git author/committer identity verified; 72 local Markdown links resolved. Worker python -m ruff was unavailable earlier; the installed Ruff binary supplied this actual passing check."
+    }
+  ],
+  "unverified_scope": "Exact-candidate CI and main integration pending. Full local product suite/build not repeated. Manual screenshot appearance, human usability, real-provider quality, other local platforms and Word/PDF pagination not run. No targeted revision, semantic edit correspondence, binary reading, full P3 or formal publication claim.",
+  "completion_exits": {
+    "entry": "CLI report inspect and explicit browser Preview > Structure & changes read the same endpoint. Real CLI subprocesses and Chrome inspect original/revised saved versions.",
+    "input": "An exact saved CID/AID; history and archive reads allowed, no request/consent/model configuration needed. New endpoint preserves existing authentication/ownership. No source import or provider request.",
+    "usable_result": "Lossless typed blocks, version/content digest and report-level source map; actual adjacent predecessor text spans independently reconstruct both bodies. Unique unchanged identities are reproducible; changed/ambiguous correspondence is not guessed.",
+    "failure_cancellation": "Content-free missing/foreign/cyclic/over-budget refusal with no partial structure; browser names HTTP 413 without echoing response text. Close/Escape/navigation/new preview/new request invalidate old comparison success/error; current body and exports remain usable. Local GET may finish after close; no transport/model cancellation claim.",
+    "recovery": "Exact historical and current models reproduced after reopen, legacy v4 read without upgrade and new-directory backup restore. Explicit inspection retry is read-only and never recovers by replaying generation.",
+    "data_lifecycle": "No stored schema, IDs, raw content, receipts or backup fields change. Archive retains read access. Temporary browser document clears on close/navigation; exports remain independent copies.",
+    "verification_help": "Observed endpoint/CLI/UI and named-budget RED before corresponding runtime behavior; 14 new model tests, two Python UI/markup tests, 46 VM cases, seven Chrome checks and 105 matching existing regressions passed in recorded scopes. Both reference lines and paired help record limits. Manual screenshot appearance not run.",
+    "integration_maintenance": "Independent standard round-1/full review approved with no actionable findings. Published-identity commit/push, exact-head CI and authorized main integration remain to be read back separately. Final receipts outside frozen tree. Ordinary revert removes additive reads; existing GitHub write restriction is not bypassed."
+  },
+  "paths": [
+    "CHANGELOG.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/office-text-subset.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/review-report-document-v1.json",
+    "pocketchat/office_cli.py",
+    "pocketchat/office_report.py",
+    "pocketchat/office_service.py",
+    "pocketchat/office_static/app.js",
+    "pocketchat/office_static/index.html",
+    "pocketchat/office_static/style.css",
+    "tests/office_p1_browser.cjs",
+    "tests/test_office_report_document.py",
+    "tests/test_office_report_document_browser.py"
+  ],
+  "file_hashes": {
+    "CHANGELOG.md": "ac67a6e62ca493c53799efb0a160a34b3afe1183e70ad4cc82155df85d563f9b",
+    "docs/cli.md": "bd142f31f818a8bad00016d6b10c007c4189981b1dd9d346f45c3d9051a483d4",
+    "docs/cli.zh-CN.md": "59018aac4c554076efde590175671d49c204db098c3493bb8f8be1866603fba3",
+    "docs/office-text-subset.md": "66923b71cd615a19e0f04028e3025a4bdcc0f713c0b674477c0bc83768c7e104",
+    "docs/office-web.md": "bc381b700fc5a68f7e656a9363a78e1678d0c060e419c3c73dad2c5714e49c01",
+    "docs/office-web.zh-CN.md": "98623aa25bafe88479fffb849b4726cb221b13d2eb7f29f9d6900ad6942354dc",
+    "pocketchat/office_cli.py": "79d93a2dbcf5641d6cd429af9cae541df1d25e582082df50bc2ad0fccfbc8726",
+    "pocketchat/office_report.py": "f4e1f1428a82410bb4ba61fc8d0809c9d05a71459cad39f446cad7c2aeb67fde",
+    "pocketchat/office_service.py": "ce7f2b79764257b77adfef1e0d05bba9159a93033e92912d1e504afdfbaf1c90",
+    "pocketchat/office_static/app.js": "96c40e7ab1b488dfb4b82ddce585c2bc6906420f715927ee763a76af329b3215",
+    "pocketchat/office_static/index.html": "e4ca2e0f076fc4b50fad2a9f1511ca5e0cfde229dfa544db64c22110f3cdd733",
+    "pocketchat/office_static/style.css": "4fd463fbe43628b43fb92509ee0746a60c8886955cfd7922b662948ecfb042a6",
+    "tests/office_p1_browser.cjs": "f21939757042cc05fbd6a29492ddd3ff56ffbe6a4f5e275b54e35e5792fc69e8",
+    "tests/test_office_report_document.py": "c094070c68d73c0baf1d30afe58a5cba6f40c98d7d9137405a7bcfd5389a272d",
+    "tests/test_office_report_document_browser.py": "fc4e43d584cb14d95c21a3acc911e6db1f75a9a5c62a71f30ebe1123df29d73f"
+  },
+  "candidate_binding": "Base SHA plus exact changed paths and 15 non-self SHA-256 hashes; final Git/CI/PR/main receipts remain outside the frozen source tree.",
+  "independent_review": {
+    "reviewer": "Leibniz (fresh-context read-only agent)",
+    "depth": "standard",
+    "round": 1,
+    "decision": "Approve for commit and exact-head CI; no actionable findings.",
+    "source_type": "current code/tests/schema (C) and local run (V)",
+    "status": "verified",
+    "scope": "All 16 staged changes, applicable contracts, both reference lines and eight completion exits; final 15 non-self SHA-256 hashes, self-record and index/worktree agreement independently checked.",
+    "source_coverage": "Authentication/ancestor ownership; lossless spans; conservative deterministic unique/moved/duplicate/no-op/non-resurrecting IDs; exact text diff reconstruction; resource refusals; legacy/archive/backup compatibility; browser sequence/dialog/CID/AID/predecessor ownership, Close/focus/inert rendering/retry; documentation claims.",
+    "existing_evidence": "Read and reused backend/CLI/UI/budget RED; 11 initial plus three edge model tests and strengthened foreign ancestor; 105 matching regressions; two Python UI tests; 46 VM cases; seven Chrome checks; successful final Ruff. No suites or browser rerun.",
+    "independent_checks": "Exit 0: both actual saved Markdown exports match recorded models and identity manifests; digests/spans and both predecessor-comparison bodies reconstruct; recorded phone DOM metrics and exactly two setup provider requests verified; staged whitespace and freeze integrity checked.",
+    "limits": "Saved original/revision Chrome journeys are separate from intercepted no-op/long-text UI checks. No screenshot appearance, human usability, real-provider quality or full P3 acceptance. No edits, staging, provider calls or publication actions. Exact-head CI and main integration remain pending."
+  }
+}

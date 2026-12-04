@@ -1,5 +1,64 @@
 # Changelog
 
+## Unreleased — exact block report revision
+
+- Select one exact saved report block in the browser or CLI, review its frozen
+  request and confirm a replacement fragment while preserving all unselected bytes.
+- Keep raw fragment receipts separate from the assembled immutable report; retain
+  source lineage, version comparison, exports and recovery without resending.
+- Add an explicit backed-up schema-6 upgrade and strictly validated v3 backups,
+  preserving project instructions, memory and summaries. Fresh workspaces remain v5.
+
+## Unreleased — structured Word report export
+
+- Export supported saved report tables and flat lists as native editable Word
+  structures, preserving explicit decimal starts/restarts and repeating table
+  headers across pages.
+- Keep fenced code literal, support heading levels one through six, and retain
+  unsupported or oversized tables as complete literal text.
+- Reuse the same lossless segmentation as report inspection; preserve exact
+  version/source metadata, raw Markdown, history and optional-extra refusals.
+
+## Unreleased — saved report structure and comparison
+
+- Inspect an exact saved report's lossless text blocks and actual changes from
+  its saved predecessor through browser **Structure & changes** or CLI
+  `report inspect`, without sending a model request.
+- Preserve unique unchanged paragraph/table identities across versions, keep
+  ambiguous duplicate matches explicit, and rebuild the same versioned model
+  after restart or backup restoration without changing stored report bodies.
+- Bound structure reconstruction and preserve original preview/export on refusal;
+  keep delayed browser reads attached to their owning saved-version preview.
+
+## Unreleased — exact report preview isolation
+
+- Keep browser report previews bound to the selected saved conversation and
+  version; discard delayed success or errors after close, switching or a newer
+  preview. Refuse mismatched report identity before rendering.
+- Show a closeable loading state, exact version identity and local read errors.
+  Clear temporary preview content on Close/Escape or navigation, preserving
+  drafts, source selection, send consent and historical read-only access.
+
+## Unreleased — version-bound text report delivery
+
+- Bind Markdown downloads to the selected immutable report version and its
+  conversation-scoped source map while preserving the report body.
+- Include the saved report version in Word document properties and a visible
+  version line, including historical versions after later revisions.
+- Refuse stale revision targets before sending; definitive refusals preserve
+  the draft without leaving a pending request.
+- Verify two browser/CLI revisions and all three versions' Markdown and optional
+  Word downloads with an owned loopback fixture; see the
+  [bounded text delivery contract](docs/office-text-subset.md).
+
+## Unreleased — DOCX literal text preservation
+
+- Preserve unmatched double-asterisk markers in exported report paragraphs,
+  headings and list items. Complete paired bold spans keep their formatting.
+- Add exact-version CLI export regressions for original and revised reports,
+  unchanged Markdown/source history and refusal to overwrite an existing file;
+  see the [bounded export contract](docs/office-docx-export.md).
+
 ## Unreleased — CLI setup navigation
 
 - Preserve credential-variable names when Keep is selected, including names
@@ -108,6 +167,13 @@
 - Reconcile the roadmap with existing office foundations, retain A01–A14 and
   OF01–OF10, and prioritize the bounded P2 document-reading dependency before
   writing/export and deterministic spreadsheet work. No runtime change or release.
+
+## Unreleased — text material readback
+
+- Added matching Web View and office CLI materials show for owned immutable
+  TXT/Markdown/CSV copies with full text/hash/S labels and no model call.
+- Reject foreign reads and discard stale browser viewer responses.
+
 
 ## Unreleased — DOCX package check
 

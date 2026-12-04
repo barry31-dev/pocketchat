@@ -862,11 +862,11 @@ pending/unknown/blocked 返回 1；拒绝输入返回 2。观察契约见
 
 子命令及参数以[英文手册 Office 节](cli.md#office--shared-browsercli-workspace-p1-foundation)
 为完整语法来源：会话 `conversations create/list/show/rename`；文本资料 `materials add`；
-单次普通聊天 `chat`；报告 `report create/revise`；回执与停止 `runs show/stop`；
+单次普通聊天 `chat`；报告 `report create/revise`、只读结构与变化 `report inspect`；回执与停止 `runs show/stop`；
 指定不可变版本 `export --format md|docx --out ...`；`backup --out ...`；
 `restore --from ...`（`--data-dir` 必须是不存在的新目录）。
 
-聊天／报告首次不带 `--confirm` 只生成预览，不请求模型。检查模型、端点、历史、资料和
+聊天／报告创建或修订首次不带 `--confirm` 只生成预览，不请求模型。检查模型、端点、历史、资料和
 问题后，用**原参数及 request ID** 加 `--confirm 返回的摘要` 发送。确认绑定请求、上下文、
 资料／前序版本及模型配置；变化后旧确认拒绝。保留原参数、ID、摘要直到回执明确；
 相同请求恢复原运行，不重复调用，内容不同则拒绝。`unknown` 不自动重放。
@@ -884,6 +884,14 @@ stderr 与退出码 2。输出不含发现令牌；预览与备份仍含用户�
 目录描述符 I/O，目前为 macOS/Linux；不具备该能力时明确拒绝，不做不安全的 Windows
 降级。既有网页及旧 CLI 不因此禁用。Word 输出沿用可选 `office` 依赖，仍不接受 PDF/DOCX
 输入。备份含义和排除范围见[格式说明](formats.zh-CN.md)。
+Markdown 报告导出会在原样正文前附上所选不可变版本 ID 和会话来源映射（引用标签、来源
+ID、名称与 SHA-256）；CLI 与浏览器下载使用相同字节。
+Word 导出在文档 identifier 属性和可见的 `Report version:` 行中记录同一版本 ID；
+不承诺 Word ZIP 文件逐字节稳定。
+Word 导出将简单矩形管道表格（2–8 列、最多 2048 个单元格）、无缩进的平面项目／
+数字列表、六级标题和围栏代码转换为可编辑的原生结构；保留数字起点、显式重置和
+代码字面内容。不支持、缺列／多列或超限的表格完整保留为字面文本。这里只支持有限的
+展示语法，Markdown 保留精确原文，见 [Word 导出说明](office-docx-export.md#structured-word-export-increment)。
 
 ### Office 日常会话操作
 
@@ -997,3 +1005,58 @@ schema 5 请求预览返回 `prepared_payload` 与 `context_manifest`，确认�
 仍使用 `pocketchat-office-cli.v1` envelope；成功退出 0，拒绝退出 2，JSON 模式 stderr 为空。
 有界 ZIP/XML、内容类型和关系检查拒绝危险或不支持的内容；no-follow 目录描述符不支持时明确拒绝。
 通过不等于抽取成功、格式完整支持或任意文件安全；[范围和限制](office-document-reading.md#8-implemented-docx-package-check-not-p2-extraction)。
+
+### 回读已保存的材料副本
+
+`pocketchat office --data-dir PRIVATE_DIR --json materials show --conversation CID --source SID`
+与网页 View 返回同一份归属明确的快照：`id`、`conversation_id`、`name`、
+会话内 `citation`（S 编号）、完整 `text`、`sha256` 与 UTF-8 `bytes`。SID 不是
+主机路径；删除或改变原文件、重新导入都不替换旧副本，归档副本也可读。未知或
+其他会话来源拒绝且不回传正文；查看不会选择来源、调用模型、创建运行或核验
+模型引用真实性。原鉴权、归属、JSON、退出码约定不变，仅 TXT/MD/CSV 副本回读。
+
+### 检查报告结构与已保存版本的变化
+
+`pocketchat office --data-dir PRIVATE_DIR --json report inspect --conversation CID --version VERSION_ID`
+只读指定的已完成报告，包括历史及归档版本，无需模型配置、request ID 或发送确认。原 CLI
+envelope 的 result 为 `pocketchat-report-document.v1`：`conversation_id`、`version_id`、
+`predecessor`、`content_sha256`、报告级 `sources`、无损 `blocks` 及 `comparison`。块含
+`id/kind/start/end/text`，偏移按 Unicode 码点；拼接块文本可恢复包括空白在内的准确正文。
+
+首版 comparison 为 null；后续版本用 `base_version_id` 和 `changes` 比较其自身保存的前序，
+每段 `equal/insert/delete/replace` 含完整 `before/after` 块。唯一且未变的块沿用 ID，移动也
+保留；整体序列完全相同则全部保留。变更或重复文本有歧义时分配新 ID，不猜语义对应关系。
+相同文本不会仅因保守 ID 改变被称为编辑；移动表现为删除加新增，也不代表引用事实已验证。
+
+超过 256 条前序、累计 8 MiB UTF-8 正文或任一版本 2048 块，以及坏链、跨会话或缺失身份，
+明确拒绝且不回传部分结果或正文。成功退出 0，拒绝退出 2，JSON stderr 为空。超出结构预算
+仍可原样预览／导出；不新增运行、不改正文／schema／备份格式。重开及恢复到新目录重建
+相同模型。网页 **Structure & changes** 使用同一读取；[模型及限制](office-text-subset.md#inspect-structure-and-actual-saved-version-changes)。
+
+### 定点改写一个已保存报告块
+
+先用 `report inspect` 查看最新报告，选择非 separator 块。每个工作区显式执行一次
+`office --data-dir PRIVATE_DIR upgrade --report-revisions`。旧 schema 2/3/4 先普通升级；
+新目录仍为 v5，普通升级也以 v5 为目标。专用升级先校验、独占持久保存并回读私有备份，再启用 v6。
+
+```sh
+pocketchat office --data-dir PRIVATE_DIR --json report inspect --conversation CID --version VERSION_ID
+pocketchat office --data-dir PRIVATE_DIR --json report revise --conversation CID --version VERSION_ID --block BLOCK_ID --prompt 'Revise only this block.' --request-id REQUEST_ID
+```
+
+最后一条只预览。检查实际 provider payload 后，以相同命令追加 `--confirm CONFIRMATION_HASH` 才发送；
+通用同意不能绕过预览确认。CLI 读取精确版本，绑定版本／块 ID 和报告／块 SHA-256。目标、模型或上下文
+变化须重新预览。模型收到前序整篇和继承资料，只返回替换片段；完整成果是“原前缀＋实际片段＋原后缀”，
+不补空白。未选范围 CRLF、Unicode 和引用字节保留；不据此声称片段事实正确。
+
+回执 `reply` 与助手消息为原片段；完整报告通过版本查看、`report inspect` 或 `export` 取得。相同片段
+仍形成新不可变版本、对比无文本变化。空回复、失败、截断、取消或拼接超限不生成报告；多块、空片段删除、
+旧版本、跨会话或分隔块目标拒绝。旧版本仍可读取和导出。
+
+传输恢复用原命令、原 request ID、原确认哈希，或 `runs show --run RUN_ID`。恢复先查原 wire 回执，
+不因模型或最新版本变化重发；改变原请求拒绝。新操作必须选最新活动版本并重新预览。交互式 office
+可查看／恢复回执和导出；定点改写编写入口为上述单命令。
+
+schema 6 使用 `pocketchat-office-backup.v3`，保留项目指令、记忆和摘要。只恢复到新目录；
+退回旧程序时把已验证的升级前 v5 备份恢复到另一目录，不能原地降级。见
+[功能契约与证据](review-report-target-revision-v1.json)。

@@ -180,3 +180,23 @@ legacy entry points. Existing config reads, manual model selection, ordinary
 chat and the line renderer remain available. A protected Windows transaction
 backend is not implemented. Actual execution evidence is recorded separately in
 [the correction review](review-windows-config-compat-v1.json).
+
+### Unreleased opt-in office block revisions
+
+Fresh directories remain schema 5. Explicit `upgrade --report-revisions` admits
+schema 6 only after a validated durable pre-upgrade backup and readback; ordinary
+upgrade retains its v5 target. V6 changes the optional report payload/artifact
+invariant for exact block replacements, without changing tables, columns, the
+CLI JSON envelope or ordinary report reply semantics. Older writers refuse v6;
+there is no in-place downgrade. Restore the pre-upgrade v5 backup to a new
+directory when returning to older code.
+
+The closed `pocketchat-report-target.v1` descriptor binds an exact saved version,
+block ID and body/block SHA-256. Actual provider fragments stay in run/message
+receipts; a separate full artifact preserves untouched bytes. Schema 6 uses
+`pocketchat-office-backup.v3`; v1/v2 retain their original strict version ranges.
+Project instructions, memory, summaries and original-wire recovery work at v5/v6.
+Browser and single-command CLI selection are additive; the interactive CLI-state
+schema is unchanged. Unknown formats refuse rather than guessing. See
+[formats](formats.md#office-exact-block-revision-database-schema-6) and
+[the feature contract](review-report-target-revision-v1.json).

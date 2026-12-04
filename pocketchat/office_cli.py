@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import secrets
 import shlex
@@ -73,7 +74,9 @@ def add_parser(subparsers):
             action.add_argument('--text', required=True)
         else:
             action.add_argument('--enabled', choices=('true', 'false'), required=True)
-    commands.add_parser('upgrade', help='back up and explicitly upgrade an existing office workspace')
+    upgrade = commands.add_parser('upgrade', help='back up and explicitly upgrade an existing office workspace')
+    upgrade.add_argument('--report-revisions', action='store_true',
+                         help='explicitly enable version-six block revisions after a verified backup')
     search = commands.add_parser('search', help='find literal text in message bodies')
     search.add_argument('--query', required=True)
     search.add_argument('--archived', action='store_true')
@@ -97,12 +100,19 @@ def add_parser(subparsers):
     add = actions.add_parser('add')
     add.add_argument('--conversation', required=True)
     add.add_argument('--file', type=Path, required=True)
+    show = actions.add_parser('show', help='read an immutable owned material snapshot')
+    show.add_argument('--conversation', required=True)
+    show.add_argument('--source', required=True, help='saved material ID, not a host path')
     for name in ('chat', 'report'):
         command = commands.add_parser(name, help='preview a request, then send with its exact confirmation hash')
         if name == 'report':
             actions = command.add_subparsers(dest='action', required=True)
             targets = [actions.add_parser('create'), actions.add_parser('revise')]
             targets[1].add_argument('--version', required=True, help='immutable predecessor version')
+            targets[1].add_argument('--block', help='exact saved block ID; return a replacement fragment only')
+            inspect = actions.add_parser('inspect', help='read saved blocks and exact predecessor text changes; no sending')
+            inspect.add_argument('--conversation', required=True)
+            inspect.add_argument('--version', required=True, help='exact saved version to inspect')
         else:
             targets = [command]
         for target in targets:
@@ -168,7 +178,7 @@ def _operate(args, client):
     if command == 'models':
         return client.request('/api/models', {'profile': args.select}) if args.select else client.request('/api/models'), 0
     if command == 'upgrade':
-        return client.request('/api/upgrade', {}), 0
+        return client.request('/api/report-upgrade' if args.report_revisions else '/api/upgrade', {}), 0
     if command == 'search':
         return client.request('/api/search', dict(query=args.query, archived=args.archived)), 0
     if command == 'backup':
@@ -184,6 +194,8 @@ def _operate(args, client):
             return client.request(prefix, {'title': args.title}), 0
         return client.request(prefix + '/rename', {'title': args.title}), 0
     if command == 'materials':
+        if args.action == 'show':
+            return client.request(prefix + '/sources/' + identifier(args.source)), 0
         try:
             text = read_file(args.file, MAX_SOURCE_BYTES).decode('utf-8')
         except UnicodeError as exc:
@@ -198,9 +210,21 @@ def _operate(args, client):
     if command == 'runs':
         path = '/api/runs/' + identifier(args.run)
         return client.request(path + '/stop', {}) if args.action == 'stop' else client.request(path), 0
+    if command == 'report' and args.action == 'inspect':
+        return client.request(prefix + '/artifacts/' + identifier(args.version) + '/document'), 0
     body = dict(prompt=args.prompt, intent='report' if command == 'report' else 'chat',
                 source_ids=args.source, revision_id=getattr(args, 'version', None),
                 request_id=identifier(args.request_id), consent=True)
+    if getattr(args, 'block', None) is not None:
+        document = client.request(prefix + '/artifacts/' + identifier(args.version) + '/document')
+        blocks = [b for b in document['blocks'] if b['id'] == args.block and b['kind'] != 'separator']
+        if (document.get('schema_version') != 'pocketchat-report-document.v1' or
+                document.get('conversation_id') != args.conversation or
+                document.get('version_id') != args.version or len(blocks) != 1):
+            raise OfficeError('Choose a non-separator block from this exact saved report.')
+        body['report_target'] = dict(schema_version='pocketchat-report-target.v1', version_id=args.version,
+            block_id=args.block, content_sha256=document['content_sha256'],
+            block_sha256=hashlib.sha256(blocks[0]['text'].encode('utf-8')).hexdigest())
     if getattr(args, 'branch_from', None):
         body['branch_from'] = identifier(args.branch_from)
     if args.confirm is None:

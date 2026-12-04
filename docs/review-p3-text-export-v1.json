@@ -1,0 +1,125 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "paths": [
+    "docs/chat-office-roadmap.zh-CN.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/office-document-boundary-decision.md",
+    "docs/office-text-subset.md",
+    "docs/review-p3-stale-revision-v1.json",
+    "docs/review-p3-text-export-v1.json",
+    "docs/review-p3-text-subset-contract-v1.json",
+    "pocketchat/office.py",
+    "pocketchat/office_service.py",
+    "tests/office_p1_browser.cjs",
+    "tests/test_office_cli.py",
+    "tests/test_office_service.py"
+  ],
+  "changed_paths": [
+    "docs/chat-office-roadmap.zh-CN.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/office-document-boundary-decision.md",
+    "docs/office-text-subset.md",
+    "docs/review-p3-stale-revision-v1.json",
+    "docs/review-p3-text-export-v1.json",
+    "docs/review-p3-text-subset-contract-v1.json",
+    "pocketchat/office.py",
+    "pocketchat/office_service.py",
+    "tests/office_p1_browser.cjs",
+    "tests/test_office_cli.py",
+    "tests/test_office_service.py"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 2,
+  "round_decision": "review",
+  "round_scope": "full",
+  "candidate_base": "d979b2a5e86c1cd3a840f55715b7a6f8a18360ef",
+  "commit_or_candidate_sha": "self",
+  "scope": "First implementation increment of the bounded P3 TXT/Markdown/CSV subset. No schema, stored-report, provider, source-admission, DOCX-rendering, session-format or CLI/browser interaction change.",
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "Approved P3 text-subset contract and routine development delegation."
+  },
+  "review_status": "pending-combined-merge-resolution-review-and-exact-head-ci",
+  "reviewer": "Original eleven-path independent review plus the separate stale-revision review are recorded in local evidence. Combined merge resolution is pending a fresh-context review; no combined candidate approval is asserted.",
+  "findings": [
+    {
+      "id": "STALE-HTTP-STATUS",
+      "severity": "minor",
+      "status": "fixed",
+      "fingerprint": "stale-preview-run-status-not-asserted",
+      "reason": "The stale-predecessor regression asserts the named HTTP 409 response on preview and run."
+    },
+    {
+      "id": "STALE-CONFIRMATION-PENDING",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "stale-confirmed-revision-retains-pending",
+      "reason": "The confirmed-send refusal marks request_not_accepted; real CLI test preserves the exact draft without a pending receipt."
+    },
+    {
+      "id": "P3-REVIEW-METADATA",
+      "severity": "minor",
+      "status": "fixed",
+      "fingerprint": "p3-review-tier-status-binding-mismatch",
+      "reason": "The combined record now names the full changed-path set and the correct documentation/code risk levels."
+    }
+  ],
+  "reviewed_evidence": [
+    {
+      "source_type": "current code/tests/schema (C)",
+      "status": "verified",
+      "scope": "Combined product diff from main d979b2a5e86c1cd3a840f55715b7a6f8a18360ef; 13 paths.",
+      "result": "Markdown export identity and stale report predecessor guard use the existing shared office service. Historical reports remain viewable/exportable; revisions target the latest completed predecessor."
+    },
+    {
+      "source_type": "reverse-engineering finding (R)",
+      "status": "verified",
+      "scope": "Versioned ChatGPT/Claude synthesis references named in the P3 text subset contract and both increment contracts.",
+      "result": "Adapted explicit selection, durable receipt and version lineage. These references do not prove output quality or citation correctness."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27.0 arm64; CPython 3.9.6; merged shared office service, CLI and release-process docs guard.",
+      "command": "python3 -m unittest tests.test_office_service tests.test_office_cli tests.test_release_process_docs -v",
+      "result": "64 tests passed in 38.635 seconds; exit 0, including source/version export across restart, stale preview/run refusal, definitive confirmed-send refusal and CLI draft preservation."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27.0 arm64; Node v22.23.4; current browser application source in the VM race harness.",
+      "command": "OFFICE_RACE_ONLY=1 node tests/office_p1_browser.cjs",
+      "result": "23 passed, 0 failed; exit 0. Includes definitive refusal clearing pending and preserving the browser draft. This is state-machine coverage, not a real-browser UI run."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27.0 arm64; repository-pinned Ruff 0.17.3; changed Python files; configured E9,F CI rule set.",
+      "command": "uvx --from ruff==0.17.3 ruff check --select E9,F pocketchat/office_service.py tests/test_office_service.py tests/test_office_cli.py",
+      "result": "All checks passed; exit 0."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Markdown export browser acceptance on the unchanged b6694b35a98f98732c690a2c3f46db23dfd0f466 source candidate; macOS, Node v24.22.3, Chrome stable, owned loopback fixture.",
+      "command": "OFFICE_REVERSE_EXPORT_ONLY=1 OFFICE_OUTPUT=<private temporary directory> node tests/office_p1_browser.cjs",
+      "result": "Browser old/new Markdown downloads matched CLI bytes; source/version manifests and bodies verified; no page errors. Optional python-docx was unavailable and the named refusal was visible. Reused because the export implementation and browser acceptance code are unchanged in this merge."
+    },
+    {
+      "source_type": "official GitHub check API",
+      "status": "verified",
+      "scope": "PR #87 contract-only exact head c67a64c84bc111f335ad0d01df34e3745130b307, read 2026-12-03.",
+      "result": "Seven expected workflow jobs completed/success. This does not cover the merged implementation candidate; branch-protection required checks were not independently read."
+    }
+  ],
+  "unverified_scope": "Fresh-context review of the combined merge resolution, exact-candidate PR CI and main integration are pending. Full text-subset completion, full product suite, package build/smoke, real-provider quality, installed DOCX readback and formal release were not run.",
+  "ready_for_integration": false,
+  "merge_resolution": "Preserve both disjoint documented increments: immutable Markdown identity export and refusal of stale report predecessors. Both tests remain in the shared service test module; CLI regression remains in the CLI test module. No behavior was dropped during textual conflict resolution."
+}

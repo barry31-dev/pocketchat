@@ -1,4 +1,6 @@
 """Process-boundary contracts for the additive office CLI."""
+import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -73,6 +75,21 @@ class OfficeCLITests(unittest.TestCase):
         self.assertNotIn(str(self.base), json.dumps(data))
         self.assertFalse(dest.exists())
 
+    def test_materials_show_process_uses_saved_copy_not_original_path(self):
+        with self.open_store() as store:
+            source = store.get(self.cid)['sources'][0]
+        code, data = self.cli('materials', 'show', '--conversation', self.cid,
+                              '--source', source['id'])
+        self.assertEqual(code, 0, data)
+        self.assertEqual(data['result']['text'], 'Three decisions')
+        self.assertEqual(data['result']['sha256'], source['sha256'])
+        self.assertEqual(data['result']['citation'], 'S1')
+        code, rejected = self.cli('materials', 'show', '--conversation', self.cid,
+                                  '--source', 'f'*32)
+        self.assertEqual(code, 2, rejected)
+        self.assertFalse(rejected['ok'])
+        self.assertNotIn('Three decisions', json.dumps(rejected))
+
     def test_offline_backup_does_not_steal_an_active_writer(self):
         with self.open_store():
             code, data = self.cli('backup', '--out', str(self.base / 'out.json'))
@@ -98,10 +115,68 @@ class OfficeCLITests(unittest.TestCase):
         out = self.base / 'report.md'
         code, result = self.cli('export', '--conversation', self.cid, '--version', version, '--format', 'md', '--out', str(out))
         self.assertEqual(code, 0, result)
-        self.assertEqual(out.read_text(), '# Keep this version')
+        exported = out.read_text()
+        self.assertIn('"version_id":"%s"' % version, exported)
+        self.assertTrue(exported.endswith('# Keep this version'))
         code, result = self.cli('export', '--conversation', self.cid, '--version', version, '--format', 'md', '--out', str(out))
         self.assertEqual(code, 2)
-        self.assertEqual(out.read_text(), '# Keep this version')
+        self.assertEqual(out.read_text(), exported)
+
+    @unittest.skipUnless(SECURE_IO and importlib.util.find_spec('docx'),
+                         'requires no-follow descriptor I/O and optional office extra')
+    def test_docx_export_preserves_literal_markers_in_exact_saved_versions(self):
+        from docx import Document
+        with self.open_store() as store:
+            source_id = store.get(self.cid)['sources'][0]['id']
+            versions = []
+            for index, content in enumerate(('# Original\nKeep **literal [S1]',
+                                             '# Revised\n**Bold** and **literal [S1]')):
+                run = store.begin(self.cid, 'literal-export-%d' % index,
+                                  dict(prompt='Report', intent='report', source_ids=[source_id],
+                                       revision_id=versions[0][0] if versions else None))
+                store.finish(run['id'], 'completed', content, None)
+                version = next(a['id'] for a in store.get(self.cid)['artifacts'] if a['run_id'] == run['id'])
+                versions.append((version, content))
+            saved = [store.artifact(self.cid, version) for version, _ in versions]
+            source = store.source(self.cid, source_id)
+        for index, (version, content) in enumerate(versions):
+            with self.subTest(version=index):
+                md_out = self.base / ('version-%d.md' % index)
+                code, result = self.cli('export', '--conversation', self.cid, '--version', version,
+                                        '--format', 'md', '--out', str(md_out))
+                self.assertEqual(code, 0, result)
+                markdown = md_out.read_text()
+                self.assertTrue(markdown.endswith('\n---\n\n' + content))
+                identity = json.loads(markdown.split('```json\n', 1)[1].split('\n```', 1)[0])
+                self.assertEqual(identity, {
+                    'version_id': version,
+                    'sources': [dict(id=source_id, citation='S1', name=source['name'],
+                                     sha256=source['sha256'])],
+                })
+                out = self.base / ('version-%d.docx' % index)
+                code, result = self.cli('export', '--conversation', self.cid, '--version', version,
+                                        '--format', 'docx', '--out', str(out))
+                self.assertEqual(code, 0, result)
+                data = out.read_bytes()
+                document = Document(io.BytesIO(data))
+                self.assertEqual(document.core_properties.identifier, version)
+                self.assertIn('Report version: ' + version,
+                              [p.text for p in document.paragraphs])
+                self.assertEqual(document.paragraphs[0].text, 'Original' if index == 0 else 'Revised')
+                self.assertEqual(document.paragraphs[1].text,
+                                 'Keep **literal [S1]' if index == 0 else 'Bold and **literal [S1]')
+                self.assertEqual([r.text for r in document.paragraphs[1].runs if r.bold],
+                                 [] if index == 0 else ['Bold'])
+                manifest = '\n'.join(p.text for p in document.paragraphs[2:])
+                self.assertIn(source['name'], manifest)
+                self.assertIn(source['sha256'], manifest)
+                code, result = self.cli('export', '--conversation', self.cid, '--version', version,
+                                        '--format', 'docx', '--out', str(out))
+                self.assertEqual(code, 2, result)
+                self.assertEqual(out.read_bytes(), data)
+        with self.open_store() as store:
+            self.assertEqual([store.artifact(self.cid, version) for version, _ in versions], saved)
+            self.assertEqual(store.source(self.cid, source_id), source)
 
     def test_offline_process_confirmation_and_recovery_disable_legacy_tools(self):
         from http.server import BaseHTTPRequestHandler
@@ -427,6 +502,40 @@ class OfficeCLITests(unittest.TestCase):
 
 
     @unittest.skipUnless(SECURE_IO, 'requires private descriptor I/O')
+    def test_interactive_stale_revision_confirmation_preserves_draft_without_pending(self):
+        from tests.test_session import text_response
+        app, adapter = self.remote_fixture()
+        adapter.responses.append(text_response('# New current report'))
+        body = dict(prompt='Draft', intent='report', source_ids=[], revision_id=None,
+                    request_id='cli-stale-first', consent=True)
+        first = app.submit(self.cid, body)
+        app.wait(first['id'], 3)
+        old_id = app.store.get(self.cid)['artifacts'][0]['id']
+        process, until = self.live_interactive()
+        until('Office interactive')
+        process.stdin.write('/open ' + self.cid + '\n/revise ' + old_id +
+                            '\nKeep my revision draft\n/send\n')
+        process.stdin.flush()
+        _, line = until('Confirmation: ')
+        draft = app.store.cli_state()['drafts'][self.cid]
+        second = app.submit(self.cid, dict(
+            body, revision_id=old_id, request_id='cli-stale-second'))
+        app.wait(second['id'], 3)
+        artifacts = app.store.get(self.cid)['artifacts']
+        runs = app.store.db.execute('SELECT count(*) FROM runs').fetchone()[0]
+        process.stdin.write(line.split(': ', 1)[1] + '\n/quit\n')
+        process.stdin.flush()
+        process.wait(timeout=8)
+        self.assertEqual(process.returncode, 0, process.stderr.read())
+        state = app.store.cli_state()
+        self.assertIsNone(state['pending'])
+        self.assertEqual(state['drafts'][self.cid], draft)
+        self.assertEqual(len(adapter.calls), 2)
+        self.assertEqual(app.store.get(self.cid)['artifacts'], artifacts)
+        self.assertEqual(app.store.db.execute(
+            'SELECT count(*) FROM runs').fetchone()[0], runs)
+
+    @unittest.skipUnless(SECURE_IO, 'requires private descriptor I/O')
     def test_interactive_report_revision_and_exact_markdown_export(self):
         from tests.test_session import text_response
         app,adapter=self.remote_fixture()
@@ -447,8 +556,10 @@ class OfficeCLITests(unittest.TestCase):
         process.stdin.write('/recover\n/export '+first+' md '+str(old_out)+'\n/export '+newest+' md '+str(new_out)+'\n/quit\n');process.stdin.flush()
         process.wait(timeout=8)
         self.assertEqual(process.returncode,0,process.stderr.read())
-        self.assertEqual(old_out.read_text(),'Fixture receipt reply')
-        self.assertEqual(new_out.read_text(),'# Revised report')
+        self.assertIn('"version_id":"%s"' % first, old_out.read_text())
+        self.assertTrue(old_out.read_text().endswith('Fixture receipt reply'))
+        self.assertIn('"version_id":"%s"' % newest, new_out.read_text())
+        self.assertTrue(new_out.read_text().endswith('# Revised report'))
         self.assertEqual(len(app.store.get(self.cid)['artifacts']),2)
         self.assertEqual(len(adapter.calls),2)
 

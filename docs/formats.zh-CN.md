@@ -322,3 +322,28 @@ accepted/retired 已生效替换；已忘记的历史 ID 可缺失，不复活�
 办公接受／召回仅限带项目与正文摘要绑定的原始办公提案事件及显式非事实个人指引。
 替换接受与前任退休在一次受锁 v2 写入完成；整体摘要与记录 revision 拒绝过期修改。
 忘记不删除历史 trace、导出或备份。本检查点已接服务／CLI，统一冻结请求已接入，浏览器控件仍待完成。
+
+### Office 精确块改写（数据库 schema 6）
+
+新目录仍为 v5。显式 `office upgrade --report-revisions` 或 `POST /api/report-upgrade {}`
+仅接受 v5：先校验快照、独占持久保存备份、逐字节回读并 fsync 父目录，再单事务将 user_version 改为 6，
+不改表／列。普通升级仍为 2/3/4 → 5，在 5/6 不重复升级；缺安全文件系统能力的主机拒绝专用升级。
+禁止原地降级 v6。
+
+原始 wire 和持久 report payload 可带闭合对象 `report_target`，仅含
+`schema_version: pocketchat-report-target.v1`、`version_id`、`block_id`、`content_sha256`、
+`block_sha256`。摘要为 64 位小写十六进制；块 ID 为既有 `b_` 加 64 位小写十六进制。
+仅 report、匹配的非空 revision_id、v6、无 branch 才能使用。按精确归属的 report-document.v1 投影
+重算位置，不接收调用者偏移、separator、未知字段或不匹配摘要。信封增加
+`report_target: {descriptor: TARGET, block: EXACT_TEXT}`，仍含前序整篇和资料。确认绑定原文、目标、
+当前配置与项目／记忆／摘要；原 wire 回执查询先于新请求准入。
+
+该操作的 run.reply 和助手消息 content/context 为实际模型片段；artifact 由已保存前序和 Unicode
+码点跨度独立重算“原前缀＋片段＋原后缀”，检查 128 KiB UTF-8 上限，不补空白。普通报告仍要求 reply
+等于 artifact 正文。相同片段仍形成新版本；失败／取消／unknown 无 artifact，空片段拒绝。来源按既有
+会话归属与继承规则保留；摘要不证明引用事实正确。
+
+`pocketchat-office-backup.v3` 是只支持 v6 的闭合信封，保留 v2 五张逻辑表、项目、摘要和记忆。
+校验重建目标、prepared context、原片段消息和完整成果；即使重算外层摘要，伪造正文、跨会话／缺失目标
+及未知字段仍拒绝。v1/v2 维持原严格数据库版本范围。恢复保留 v6 逻辑身份，只到新目录，
+不恢复传输令牌和页签草稿。回退旧程序时将已验证的升级前 v5 备份恢复到另一目录。

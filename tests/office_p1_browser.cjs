@@ -43,7 +43,8 @@ async function raceAcceptance() {
   prepend(...children) {for (const c of children) if (typeof c !== 'string') c.parent = this; this.children.unshift(...children);}
   replaceChildren(...children) {this._text = ''; this.children = []; this.append(...children);}
   setAttribute(key, value) {this.attributes[key] = value;}
-  addEventListener(type, listener) {this.listeners ??= {};this.listeners[type]=listener;}
+  addEventListener(name, listener) {this.listeners ??= {}; (this.listeners[name] ??= []).push(listener);}
+  dispatchEvent(event) {for (const listener of this.listeners?.[event.type] || []) listener(event);}
   focus() {} scrollIntoView() {} close() {this.open=false;} show() {this.open=true;} showModal() {this.open=true;}
   remove() {if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this);}
   querySelectorAll(selector) {
@@ -63,7 +64,7 @@ async function raceAcceptance() {
   const shortcut = new Element('button'); shortcut.dataset.prompt = 'Unreviewed shortcut';
   const h = {el, storage, calls, shortcut, route: () => {throw new Error('Unexpected fixture request.');}};
   h.tick = () => {const callbacks=[...timers.values()];timers.clear();for(const callback of callbacks)callback();};
-  const context = vm.createContext({console, TextDecoder, URL, crypto: webcrypto,
+  const context = vm.createContext({console, TextDecoder, TextEncoder, URL, crypto: webcrypto,
    document: {getElementById: id => absent.has(id) ? null : el(id), createElement: tag => new Element(tag),
     querySelectorAll: selector => selector === '[data-prompt]' && !absent.has('weekly') ? [shortcut] : []},
    window: {matchMedia: () => ({matches:false,addEventListener(){}}), addEventListener() {}, prompt: () => null, confirm: () => {confirmations++; return confirmResult;}},
@@ -97,6 +98,333 @@ async function raceAcceptance() {
  }
  const tests = [];
  const test = (name, action) => tests.push({name, action});
+ const AID='1'.repeat(32), NEW_AID='2'.repeat(32);
+ const reportCopy=(id=AID,content='Saved report',cid=A)=>({id,cid,content,sources:[],predecessor:id===NEW_AID?AID:null});
+ const previewButton=(h,index=0)=>h.el('artifacts').children[index].querySelectorAll('button').find(b=>b.textContent==='Preview');
+ const reportHarness=()=>{
+  const h=harness(),a=conversation(A);a.artifacts=[{id:AID,created:1},{id:NEW_AID,created:2}];h.init(a);return h;
+ };
+ const block=(text,start=0,id='block-1',kind='paragraph')=>({id,kind,start,end:start+[...text].length,text});
+ const documentCopy=(id=AID,text='Saved report')=>({schema_version:'pocketchat-report-document.v1',conversation_id:A,
+  version_id:id,predecessor:id===NEW_AID?AID:null,content_sha256:createHash('sha256').update(text).digest('hex'),sources:[],
+  blocks:[block(text)],comparison:id===NEW_AID?{base_version_id:AID,changes:[{kind:'equal',before:[block(text)],after:[block(text)]}]}:null});
+ const documentButton=h=>h.el('report-document-open');
+ const requireDocument=h=>assert.equal(typeof documentButton(h).onclick,'function','Structure & changes needs an explicit button handler.');
+ const readyDocument=async(h,id=AID,text='Saved report')=>{
+  requireDocument(h);h.route=call=>call.path.endsWith('/view')?reportCopy(id,text):documentCopy(id,text);
+  await previewButton(h,id===AID?0:1).onclick();
+ };
+ const targetHash=text=>createHash('sha256').update(text).digest('hex');
+ const targetHarness=async()=>{
+  const h=harness(),c=conversation(A);c.artifacts=[{id:AID,created:2}];c.sources=[{id:SID,name:'source',bytes:1,sha256:'1'.repeat(64)}];
+  h.init(c);h.run('databaseVersion=6');h.edit('Replace only this block');h.run("selected.add('"+SID+"')");
+  await readyDocument(h);await documentButton(h).onclick();return h;
+ };
+ const targetButton=h=>h.el('report-document').querySelectorAll('.report-target-action')[0];
+ const pickTarget=async h=>{assert.ok(targetButton(h),'Each current non-separator block needs a Revise this block action.');await targetButton(h).onclick();};
+ const targetRoute=(h,extra=()=>undefined)=>call=>{
+  const result=extra(call);if(result!==undefined)return result;
+  if(call.path==='/api/conversations/'+A)return h.read('current');
+  if(call.path.endsWith('/view'))return reportCopy();
+  if(call.path.endsWith('/document'))return documentCopy();
+  if(call.path.endsWith('/preview'))return {confirmation:'c'.repeat(64),model_revision:null,prepared_payload:{messages:[{role:'user',content:'Exact target envelope'}]},context_manifest:{sources:[]}};
+  throw new Error('Unexpected target request: '+call.path);
+ };
+ test('report target exact selection persists digest and text without changing sources',async()=>{
+  const h=await targetHarness();h.el('consent').checked=true;await pickTarget(h);
+  const target=h.read('reportTarget');assert.deepEqual(target,{schema_version:'pocketchat-report-target.v1',version_id:AID,block_id:'block-1',content_sha256:targetHash('Saved report'),block_sha256:targetHash('Saved report')});
+  assert.equal(h.el('report-target-text').textContent,'Saved report');assert.ok(h.el('report-target-meta').textContent.includes(target.block_sha256));
+  assert.equal(h.el('report-target').hidden,false);assert.equal(h.el('consent').checked,false);
+  assert.deepEqual(h.read('[...selected]'),[SID]);assert.deepEqual(h.draft(A).report_target,target);assert.equal(h.draft(A).report_target_text,'Saved report');
+  assert.equal(h.el('report-preview').open,false);h.noPosts();
+ });
+ test('report target send must preview then explicitly confirm the exact descriptor',async()=>{
+  const h=await targetHarness();await pickTarget(h);h.route=targetRoute(h,call=>{if(call.path.endsWith('/confirmed')){const e=new Error('Captured dispatch');e.status=400;throw e;}});
+  h.el('consent').checked=true;await h.run("$('composer').onsubmit({preventDefault(){}})");
+  assert.equal(h.calls.filter(c=>c.path.endsWith('/confirmed')).length,0);assert.equal(h.el('context-preview').open,true);assert.equal(h.el('consent').checked,false);
+  assert.ok(h.el('context-payload').textContent.includes('Exact target envelope'));
+  h.el('consent').checked=true;await h.run("$('composer').onsubmit({preventDefault(){}})");
+  const sends=h.calls.filter(c=>c.path.endsWith('/confirmed'));assert.equal(sends.length,1);assert.deepEqual(sends[0].body.message.report_target,h.read('reportTarget'));
+ });
+ test('report target changes invalidate preview and consent while preserving source selection',async()=>{
+  const h=await targetHarness();await pickTarget(h);h.route=targetRoute(h);await h.run('previewRequest()');h.el('consent').checked=true;
+  h.edit('Changed instructions');assert.equal(h.read('contextReview'),null);assert.equal(h.el('consent').checked,false);assert.equal(h.el('context-preview').open,false);
+  assert.deepEqual(h.read('[...selected]'),[SID]);assert.ok(h.read('reportTarget'));
+ });
+ test('report target identity participates in request key and retry original body',async()=>{
+  const h=await targetHarness();await pickTarget(h);const target=h.read('reportTarget');
+  const first=h.run('requestKey(current.id,requestBody())');h.run("reportTarget={...reportTarget,block_sha256:'0'.repeat(64)}");
+  assert.notEqual(h.run('requestKey(current.id,requestBody())'),first);
+  h.run('fixtureRetry='+JSON.stringify({request:{prompt:'Retry fragment',intent:'report',source_ids:[SID],revision_id:AID,report_target:target},error:'Failed'}));
+  h.run('showFailure(fixtureRetry)');await h.el('notice').querySelectorAll('button')[0].onclick();
+  assert.deepEqual(h.read('reportTarget'),target);assert.equal(h.el('consent').checked,false);assert.deepEqual(h.read('requestBody().report_target'),target);h.noPosts();
+ });
+ test('report target stale reload remains visible clearable and refuses whole report send',async()=>{
+  const h=await targetHarness();await pickTarget(h);h.run("current.artifacts=[{id:'"+NEW_AID+"',created:3},{id:'"+AID+"',created:2}];restoreDraft()");
+  assert.equal(h.el('report-target').hidden,false);assert.ok(h.el('report-target-meta').textContent.includes(AID));
+  h.el('consent').checked=true;h.route=targetRoute(h);await h.run("$('composer').onsubmit({preventDefault(){}})");
+  assert.equal(h.calls.filter(c=>c.method==='POST').length,0);assert.match(h.el('notice').textContent,/stale|latest|target/i);
+  await h.el('leave-report-target').onclick();assert.equal(h.read('reportTarget'),null);assert.equal(h.el('report-target').hidden,true);assert.equal(h.el('prompt').value,'Replace only this block');assert.deepEqual(h.read('[...selected]'),[SID]);
+ });
+ test('report target read only history archive pending and separator have no selectable action',async()=>{
+  for(const condition of ['old','archive','pending','busy','separator']){
+   const h=await targetHarness();
+   if(condition==='old')h.run("current.artifacts.unshift({id:'"+NEW_AID+"',created:3})");
+   if(condition==='archive')h.run('current.archived=true');
+   if(condition==='pending')h.run("current.runs=[{status:'running'}]");
+   if(condition==='busy')h.run('mutation=true');
+   const model=documentCopy();if(condition==='separator')model.blocks[0].kind='separator';h.route=()=>model;
+   await documentButton(h).onclick();assert.equal(h.el('report-document').querySelectorAll('.report-target-action').filter(b=>!b.disabled).length,0,condition);h.noPosts();
+  }
+ });
+ test('report target delayed selection hash cannot cross close or navigation',async()=>{
+  const h=await targetHarness();const button=targetButton(h);assert.ok(button);
+  const pending=button.onclick();h.el('close-preview').onclick();await pending;assert.equal(h.read('reportTarget'),null);h.noPosts();
+ });
+ test('report target delayed preview cannot confirm a replaced target or model',async()=>{
+  for(const change of ['target','model']){
+   const h=await targetHarness();await pickTarget(h);const held=deferred();h.route=targetRoute(h,call=>call.path.endsWith('/preview')?held.promise:undefined);
+   const pending=h.run('previewRequest()');await settle();
+   if(change==='target')h.run("reportTarget={...reportTarget,block_sha256:'0'.repeat(64)}");else h.run('displayedModelRevision=42');
+   held.resolve({confirmation:'a'.repeat(64),model_revision:null});await pending;
+   assert.equal(h.read('contextReview'),null);assert.equal(h.el('consent').checked,false);assert.notEqual(h.el('context-preview').open,true);
+  }
+ });
+ test('report target upgrade is explicit and failures preserve target draft and old mode',async()=>{
+  const h=await targetHarness();await pickTarget(h);h.run('databaseVersion=5;renderReportTarget()');const draft=h.draft(A);
+  assert.equal(h.el('report-upgrade').hidden,false);h.route=()=>{throw new Error('Backup readback failed');};
+  await h.el('report-upgrade').onclick();assert.equal(h.read('databaseVersion'),5);assert.deepEqual(h.draft(A),draft);
+  assert.match(h.el('notice').textContent,/Backup readback failed/);assert.deepEqual(h.calls.filter(c=>c.method==='POST').map(c=>[c.path,c.body]),[['/api/report-upgrade',{}]]);
+  h.route=call=>{assert.equal(call.path,'/api/report-upgrade');return {database_version:6,upgraded:true};};
+  await h.el('report-upgrade').onclick();assert.equal(h.read('databaseVersion'),6);assert.equal(h.el('report-upgrade').hidden,true);assert.deepEqual(h.draft(A),draft);
+ });
+ test('report target uncertain submission preserves original target receipt across recovery',async()=>{
+  const h=await targetHarness();await pickTarget(h);h.route=targetRoute(h,call=>{if(call.path.endsWith('/confirmed'))throw new Error('Lost response');});
+  await h.run('previewRequest()');h.el('consent').checked=true;await h.run("$('composer').onsubmit({preventDefault(){}})");
+  const saved=JSON.parse(h.storage.get(pendingKey));assert.deepEqual(saved.body.report_target,h.read('reportTarget'));
+  await h.el('notice').querySelectorAll('button')[0].onclick();
+  const sends=h.calls.filter(c=>c.path.endsWith('/confirmed'));assert.equal(sends.length,2);assert.deepEqual(sends[1].body,sends[0].body);
+ });
+ test('report target missing original confirmation can never recover via plain runs',async()=>{
+  const h=await targetHarness();await pickTarget(h);h.run('lastSubmission={cid:current.id,body:requestBody()}');h.route=()=>{throw new Error('Must not post');};
+  await h.run('dispatchPending()');assert.equal(h.calls.filter(c=>c.method==='POST').length,0);assert.equal(h.read('lastSubmission'),null);assert.ok(h.read('reportTarget'));
+ });
+ test('report target malformed restored descriptor is visible and cannot dispatch',async()=>{
+  const h=await targetHarness();await pickTarget(h);const draft=h.draft(A);draft.report_target.extra_offset=12;
+  h.storage.set('pocketchat.draft.v1:'+workspace+':browser:'+A,JSON.stringify(draft));h.run('restoreDraft()');
+  h.route=targetRoute(h);await h.run('previewRequest()');assert.equal(h.calls.filter(c=>c.method==='POST').length,0);assert.equal(h.el('report-target').hidden,false);assert.equal(h.read('contextReview'),null);
+ });
+ test('report target actual model fragment is labeled separately from full saved report',async()=>{
+  const h=harness(),c=conversation(A);c.artifacts=[{id:AID,run_id:RID,created:2}];c.messages=[{id:'1',role:'assistant',content:'Just the replacement',run_id:RID}];
+  h.route=()=>({conversation_id:A,request:{report_target:{version_id:AID}}});h.init(c);await settle();
+  assert.match(h.el('messages').textContent,/Just the replacement/);assert.match(h.el('messages').textContent,/Replacement text.*one selected block/);
+  assert.match(h.el('messages').textContent,/View full saved report/);h.noPosts();
+ });
+ test('report target restored conversation clears previous request preview content',async()=>{
+  const h=await targetHarness();await pickTarget(h);h.route=targetRoute(h);await h.run('previewRequest()');
+  assert.equal(h.el('context-preview').open,true);h.run('restoreDraft()');
+  assert.equal(h.el('context-preview').open,false);assert.equal(h.el('context-payload').textContent,'');assert.equal(h.el('context-manifest').textContent,'');assert.equal(h.read('contextReview'),null);
+ });
+ test('report target retry preserves the already verified exact original selected text',async()=>{
+  const h=await targetHarness();await pickTarget(h);const target=h.read('reportTarget');
+  h.run('fixtureRetry='+JSON.stringify({request:{prompt:'Retry fragment',intent:'report',source_ids:[SID],revision_id:AID,report_target:target},error:'Failed'}));
+  h.run('showFailure(fixtureRetry)');await h.el('notice').querySelectorAll('button')[0].onclick();
+  assert.equal(h.el('report-target-text').textContent,'Saved report');assert.equal(h.draft(A).report_target_text,'Saved report');h.noPosts();
+ });
+ test('report document is lazy and unavailable until the exact body is read',async()=>{
+  const h=reportHarness(),held=deferred();requireDocument(h);h.route=()=>held.promise;
+  const pending=previewButton(h).onclick();
+  assert.equal(documentButton(h).hidden,true);assert.equal(documentButton(h).disabled,true);
+  await documentButton(h).onclick();assert.equal(h.calls.length,1);
+  held.resolve(reportCopy());await pending;
+  assert.equal(documentButton(h).hidden,false);assert.equal(documentButton(h).disabled,false);
+  assert.equal(h.calls.filter(c=>c.path.endsWith('/document')).length,0);h.noPosts();
+ });
+ test('report document renders exact inert Unicode text and block identities',async()=>{
+  const text='# Quarterly review 🙂\r\n\n<script>globalThis.pwned=1</script> [open](javascript:alert(1)) & <img onerror=alert(1)>\n';
+  const h=reportHarness();await readyDocument(h,AID,text);await documentButton(h).onclick();
+  const region=h.el('report-document'),texts=region.querySelectorAll('.report-block-text');
+  assert.equal(texts.map(e=>e.textContent).join(''),text);
+  assert.ok(region.textContent.includes('block-1'));assert.ok(region.textContent.includes('paragraph'));
+  assert.equal(region.querySelectorAll('script').length,0);assert.equal(region.querySelectorAll('img').length,0);
+  assert.equal(region.querySelectorAll('a').length,0);assert.equal(h.run('globalThis.pwned'),undefined);
+  assert.match(region.textContent,/first version|no predecessor/i);h.noPosts();
+ });
+ test('report document comparison labels exact before and after versions',async()=>{
+  const h=reportHarness(),model=documentCopy(NEW_AID,'Same\nAdded\nNew\n');
+  const same=block('Same\n',0,'same'),added=block('Added\n',5,'added'),old=block('Old\n',12,'old'),replacement=block('New\n',11,'new');
+  model.blocks=[same,added,replacement];model.comparison.changes=[
+   {kind:'equal',before:[same],after:[same]}, {kind:'insert',before:[],after:[added]},
+   {kind:'delete',before:[block('Remove\n',5,'remove')],after:[]}, {kind:'replace',before:[old],after:[replacement]}];
+  await readyDocument(h,NEW_AID,model.blocks.map(b=>b.text).join(''));h.route=()=>model;await documentButton(h).onclick();
+  const text=h.el('report-document').textContent;
+  for(const label of ['Added','Removed','Replaced','Unchanged','Before','After',AID,NEW_AID])assert.ok(text.includes(label),label);
+  const currentBlocks=h.el('report-document').querySelectorAll('.report-current')[0];
+  assert.equal(currentBlocks.querySelectorAll('.report-block-text').map(e=>e.textContent).join(''),'Same\nAdded\nNew\n');h.noPosts();
+ });
+ test('report document identical versions explain no text changes',async()=>{
+  const h=reportHarness();await readyDocument(h,NEW_AID);const model=documentCopy(NEW_AID);
+  model.comparison.changes[0].before[0].id='ambiguous-old-identity';h.route=()=>model;await documentButton(h).onclick();
+  assert.match(h.el('report-document').textContent,/no text changes/i);h.noPosts();
+ });
+ test('report document local failure retries without changing body draft consent or selection',async()=>{
+  const h=reportHarness();await readyDocument(h);h.edit('Keep this draft');h.el('consent').checked=true;h.run("selected.add('source-kept')");
+  const body=h.el('preview-content').textContent;h.el('document-notice').textContent='Unrelated notice';
+  h.route=()=>{throw new Error('Bounded comparison refusal');};await documentButton(h).onclick();
+  assert.match(h.el('report-document-status').textContent,/unavailable|could not/i);
+  assert.doesNotMatch(h.el('report-document-status').textContent,/Bounded comparison refusal/);
+  assert.equal(documentButton(h).disabled,false);assert.equal(h.el('report-document').textContent,'');
+  h.route=()=>documentCopy();await documentButton(h).onclick();
+  assert.equal(h.el('preview-content').textContent,body);assert.equal(h.el('prompt').value,'Keep this draft');
+  assert.equal(h.el('consent').checked,true);assert.deepEqual(h.read('[...selected]'),['source-kept']);
+  assert.equal(h.el('document-notice').textContent,'Unrelated notice');h.noPosts();
+ });
+ test('report document rejects schema CID AID predecessor and comparison base mismatches',async()=>{
+  const variants=[{schema_version:'future'}, {conversation_id:B}, {version_id:AID}, {predecessor:null},
+   {comparison:{base_version_id:NEW_AID,changes:[]}}, {comparison:null}];
+  for(const variant of variants){
+   const h=reportHarness();await readyDocument(h,NEW_AID);h.route=()=>({...documentCopy(NEW_AID),...variant});await documentButton(h).onclick();
+   assert.equal(h.el('report-document').textContent,'');assert.match(h.el('report-document-status').textContent,/identity mismatch|invalid/i);
+   assert.equal(h.el('preview-content').textContent,'Saved report');h.noPosts();
+  }
+ });
+ test('report document budget refusal names HTTP 413 without leaking response text',async()=>{
+  const h=reportHarness();await readyDocument(h);
+  h.route=()=>{const error=new Error('Private lineage or source details');error.status=413;throw error;};
+  await documentButton(h).onclick();
+  assert.match(h.el('report-document-status').textContent,/Report structure budget exceeded/);
+  assert.doesNotMatch(h.el('report-document-status').textContent,/Private lineage|source details/);
+  assert.equal(h.el('preview-content').textContent,'Saved report');assert.equal(documentButton(h).disabled,false);h.noPosts();
+ });
+ test('report document rejects malformed spans foreign text and content hash before partial rendering',async()=>{
+  for(const mutate of [m=>m.blocks[0].end++,m=>m.blocks[0].start++,m=>m.blocks[0].text='Other private text',
+   m=>m.content_sha256='0'.repeat(64),m=>m.blocks[0].kind='html',m=>m.blocks=null]){
+   const h=reportHarness();await readyDocument(h);const model=documentCopy();mutate(model);h.route=()=>model;
+   await documentButton(h).onclick();assert.equal(h.el('report-document').textContent,'');
+   assert.match(h.el('report-document-status').textContent,/invalid|mismatch/i);h.noPosts();
+  }
+ });
+ test('report document delayed success and error cannot reopen after close or Escape',async()=>{
+  for(const escape of [false,true])for(const fails of [false,true]){
+   const h=reportHarness();await readyDocument(h);const held=deferred();
+   h.route=()=>held.promise.then(()=>{if(fails)throw new Error('Old private error');return documentCopy();});
+   const pending=documentButton(h).onclick();assert.match(h.el('report-document-status').textContent,/loading/i);
+   if(escape)h.el('report-preview').dispatchEvent({type:'cancel'});else h.el('close-preview').onclick();
+   held.resolve();await pending;assert.equal(h.el('report-preview').open,false);assert.equal(h.el('report-document').textContent,'');
+   assert.equal(h.el('report-document-status').textContent,'');assert.equal(documentButton(h).hidden,true);h.noPosts();
+  }
+ });
+ test('report document same version reopen ignores old comparison success and error',async()=>{
+  for(const fails of [false,true]){
+   const h=reportHarness();await readyDocument(h);const held=deferred();
+   h.route=()=>held.promise.then(()=>{if(fails)throw new Error('Old private error');return documentCopy(AID,'Old private body');});
+   const pending=documentButton(h).onclick();h.el('close-preview').onclick();await readyDocument(h);await documentButton(h).onclick();
+   const saved=h.el('report-document').textContent;held.resolve();await pending;
+   assert.equal(h.el('report-document').textContent,saved);assert.doesNotMatch(h.el('report-document-status').textContent,/Old private/);h.noPosts();
+  }
+ });
+ test('report document navigation and new chat clear the temporary model',async()=>{
+  for(const newChat of [false,true]){
+   const h=reportHarness();await readyDocument(h);await documentButton(h).onclick();
+   const held=deferred();h.route=call=>call.path.endsWith('/document')?held.promise:conversation(B);
+   const pending=documentButton(h).onclick();
+   if(newChat)h.el('new-chat').onclick();else await h.run("openConversation('"+B+"')");
+   held.resolve(documentCopy());await pending;assert.equal(h.el('report-document').textContent,'');
+   assert.equal(h.el('report-preview').open,false);assert.equal(documentButton(h).hidden,true);h.noPosts();
+  }
+ });
+ test('report document newer preview owns its comparison when old response arrives last',async()=>{
+  const h=reportHarness();await readyDocument(h);const held=deferred();h.route=()=>held.promise;
+  const pending=documentButton(h).onclick();await readyDocument(h,NEW_AID);await documentButton(h).onclick();
+  held.resolve(documentCopy());await pending;
+  assert.ok(h.el('report-document').textContent.includes(NEW_AID));h.noPosts();
+ });
+ test('report document newer request owns loading status and result',async()=>{
+  const h=reportHarness();await readyDocument(h);const held=deferred();h.route=()=>held.promise;
+  const pending=documentButton(h).onclick();h.route=()=>documentCopy();await documentButton(h).onclick();
+  const saved=h.el('report-document').textContent;held.resolve({...documentCopy(),conversation_id:B});await pending;
+  assert.equal(h.el('report-document').textContent,saved);assert.doesNotMatch(h.el('report-document-status').textContent,/mismatch/i);h.noPosts();
+ });
+ test('report document cannot read after body identity mismatch or body read failure',async()=>{
+  for(const fails of [false,true]){
+   const h=reportHarness();requireDocument(h);h.route=()=>{if(fails)throw new Error('Body unavailable');return reportCopy(NEW_AID);};
+   await previewButton(h).onclick();assert.equal(documentButton(h).hidden,true);assert.equal(documentButton(h).disabled,true);
+   await documentButton(h).onclick();assert.equal(h.calls.filter(c=>c.path.endsWith('/document')).length,0);h.noPosts();
+  }
+ });
+ test('report preview shows an exact historical version without changing the draft',async()=>{
+  const h=reportHarness();h.run('current.archived=true');h.edit('Keep my unsent question');h.el('consent').checked=true;
+  h.route=()=>reportCopy();await previewButton(h).onclick();
+  assert.equal(h.el('report-preview').open,true);assert.equal(h.el('preview-content').textContent,'Saved report');
+  assert.ok(h.el('report-preview-meta').textContent.includes(AID),'Show the exact saved version identity.');
+  assert.equal(h.el('prompt').value,'Keep my unsent question');assert.equal(h.el('consent').checked,true);
+  assert.deepEqual(h.read('[...selected]'),[]);h.noPosts();
+ });
+ test('report preview discards delayed success and error after switching conversations',async()=>{
+  for(const fails of [false,true]){
+   const h=reportHarness(),pending=deferred();
+   h.route=call=>call.path.endsWith('/view')?pending.promise.then(()=>{if(fails)throw new Error('Old preview failed');return reportCopy();}):conversation(B);
+   const old=previewButton(h).onclick();await h.run("openConversation('"+B+"')");
+   h.el('document-notice').textContent='Current conversation notice';pending.resolve();await old;
+   assert.equal(h.el('report-preview').open,false,'An old response must not open over another conversation.');
+   assert.equal(h.el('preview-content').textContent,'');
+   assert.equal(h.el('document-notice').textContent,'Current conversation notice');h.noPosts();
+  }
+ });
+ test('report preview rejects an old card click while conversation opening is pending',async()=>{
+  const h=reportHarness(),pending=deferred(),button=previewButton(h);
+  h.route=call=>call.path.endsWith('/view')?reportCopy():pending.promise;
+  const opening=h.run("openConversation('"+B+"')");await button.onclick();
+  assert.equal(h.calls.filter(c=>c.path.endsWith('/view')).length,0);
+  pending.resolve(conversation(B));await opening;h.noPosts();
+ });
+ test('report preview keeps the newer version when an older success arrives last',async()=>{
+  const h=reportHarness(),first=deferred(),latest=deferred();
+  h.route=call=>call.path.includes(AID)?first.promise:latest.promise;
+  const old=previewButton(h).onclick(),next=previewButton(h,1).onclick();
+  latest.resolve(reportCopy(NEW_AID,'Newer saved report'));await next;
+  first.resolve(reportCopy(AID,'Stale report body'));await old;
+  assert.equal(h.el('preview-content').textContent,'Newer saved report');
+  assert.ok(h.el('report-preview-meta').textContent.includes(NEW_AID));h.noPosts();
+ });
+ test('report preview ignores an old error after close and same-version reopen',async()=>{
+  const h=reportHarness(),pending=deferred();let calls=0;
+  h.route=()=>++calls===1?pending.promise.then(()=>{throw new Error('Old request failed');}):reportCopy();
+  const old=previewButton(h).onclick();h.el('close-preview').onclick();await previewButton(h).onclick();
+  h.el('document-notice').textContent='Keep this notice';pending.resolve();await old;
+  assert.equal(h.el('preview-content').textContent,'Saved report');assert.equal(h.el('report-preview').open,true);
+  assert.equal(h.el('document-notice').textContent,'Keep this notice');h.noPosts();
+ });
+ test('report preview loading can be closed with Close or Escape without late reopening',async()=>{
+  for(const escape of [false,true]){
+   const h=reportHarness(),pending=deferred();h.route=()=>pending.promise;
+   const old=previewButton(h).onclick();
+   assert.equal(h.el('report-preview').open,true,'Expose a closeable loading dialog.');
+   assert.match(h.el('report-preview-status').textContent,/loading/i);
+   if(escape)h.el('report-preview').dispatchEvent({type:'cancel'});else h.el('close-preview').onclick();
+   pending.resolve(reportCopy());await old;
+   assert.equal(h.el('report-preview').open,false);assert.equal(h.el('preview-content').textContent,'');h.noPosts();
+  }
+ });
+ test('report preview refuses a mismatched conversation or version before rendering',async()=>{
+  for(const response of [reportCopy(NEW_AID,'Wrong private version'),reportCopy(AID,'Foreign private body',B)]){
+   const h=reportHarness();h.route=()=>response;await previewButton(h).onclick();
+   assert.equal(h.el('preview-content').textContent,'');assert.equal(h.el('report-preview-meta').textContent,'');
+   assert.match(h.el('report-preview-status').textContent,/identity mismatch/i);h.noPosts();
+  }
+ });
+ test('report preview shows its live read error and reopens successfully without sending',async()=>{
+  const h=reportHarness();h.route=()=>{throw new Error('Fixture read failure');};await previewButton(h).onclick();
+  assert.equal(h.el('report-preview').open,true);assert.match(h.el('report-preview-status').textContent,/Fixture read failure/);
+  assert.equal(h.el('preview-content').textContent,'');h.el('close-preview').onclick();
+  h.route=()=>reportCopy();await previewButton(h).onclick();assert.equal(h.el('preview-content').textContent,'Saved report');h.noPosts();
+ });
+ test('report preview clears temporary content and identity when closed or a new chat starts',async()=>{
+  const h=reportHarness();h.route=()=>reportCopy();await previewButton(h).onclick();h.el('close-preview').onclick();
+  assert.equal(h.el('preview-content').textContent,'');assert.equal(h.el('report-preview-meta').textContent,'');
+  await previewButton(h).onclick();h.el('new-chat').onclick();assert.equal(h.el('report-preview').open,false);
+  assert.equal(h.el('preview-content').textContent,'');h.noPosts();
+ });
  test('oversized unsent drafts survive restore without consent or dispatch', async () => {
   for(const text of ['x'.repeat(12001), '界'.repeat(12001), '🙂'.repeat(6001)]){
    for(const existing of [false,true]){
@@ -518,52 +846,331 @@ async function searchEntry(page) {
  if(!await page.locator('#search').isVisible())await page.locator('#search-toggle').click();
 }
 
+async function reportDocumentAcceptance(page,cli,send) {
+ const {createHash}=require('node:crypto');
+ const c=cli(['conversations','create','--title','Report structure and predecessor changes']);
+ const sourceFile=path.join(output,'document-material.txt');await fs.writeFile(sourceFile,'Twelve customer follow-ups are complete. Prepare the handover and confirm a review date.');
+ const material=cli(['materials','add','--conversation',c.id,'--file',sourceFile]);
+ send(['report','create','--conversation',c.id,'--prompt','Create a report.','--source',material.id,'--request-id','document-first']);
+ const old=cli(['conversations','show','--conversation',c.id]).artifacts[0];
+ send(['report','revise','--conversation',c.id,'--version',old.id,'--prompt','Shorten it.','--source',material.id,'--request-id','document-revision']);
+ const latest=cli(['conversations','show','--conversation',c.id]).artifacts[0];
+ const checks=[],failures=[],models=[];
+ const result={mode:'report-document',checks,failures,versions:[old.id,latest.id],models};
+ const save=()=>fs.writeFile(path.join(output,'report-document-result.json'),JSON.stringify(result,null,2));
+ const button=page.locator('#report-document-open'),region=page.locator('#report-document');
+ const card=index=>page.locator('.artifact').nth(index).getByRole('button',{name:'Preview',exact:true});
+ const close=async()=>{
+  if(await page.locator('#report-preview').evaluate(e=>e.open))await page.locator('#close-preview').click();
+  await page.locator('#report-preview').waitFor({state:'hidden'});
+ };
+ const open=async index=>{
+  await close();await materialsPanel(page,false);
+  if(await page.locator('#rename').textContent()!==c.title){
+   if(!await page.locator('#conversations').isVisible())await page.locator('#sidebar-toggle').click();
+   await page.locator('#conversations').getByRole('button',{name:c.title,exact:true}).click();
+   await page.waitForFunction(title=>document.getElementById('rename').textContent===title,c.title);
+  }
+  await materialsPanel(page,true);await card(index).click();
+  await page.waitForFunction(()=>document.getElementById('preview-content').textContent.length>0);
+ };
+ const inspect=async()=>{
+  const response=page.waitForResponse(r=>r.url().endsWith('/document'));
+  await button.click();const r=await response;assert.equal(r.status(),200);
+  const model=await r.json();await page.waitForFunction(()=>!document.getElementById('report-document').hidden);
+  return model;
+ };
+ const check=async(name,action)=>{
+  try{await action();checks.push(name);}catch(error){failures.push({name,error:error.message,stack:error.stack});await page.screenshot({path:path.join(output,'report-document-failure-'+failures.length+'.png')});}
+  finally{await close();await page.setViewportSize({width:1440,height:1000});await page.unroute('**/api/conversations/*/artifacts/*/document');await page.unroute('**/api/conversations/*/artifacts/*/view');}
+ };
+ await page.reload();await open(0);await save();
+ assert.equal(await button.count(),1,'The saved preview needs its Structure & changes button.');
+ await close();
+ await check('explicit lazy inspection equals CLI for both immutable versions',async()=>{
+  let reads=0;const listener=request=>{if(request.url().endsWith('/document'))reads++;};page.on('request',listener);
+  try{
+   for(const [index,version] of [[1,old],[0,latest]]){
+    const before=reads;await open(index);assert.equal(reads,before,'Preview body must not fetch structure automatically.');
+    const body=await page.locator('#preview-content').textContent(),model=await inspect();
+    const expected=cli(['report','inspect','--conversation',c.id,'--version',version.id]);assert.deepEqual(model,expected);models.push(model);
+    assert.equal(await region.locator('.report-current .report-block-text').allTextContents().then(x=>x.join('')),model.blocks.map(b=>b.text).join(''));
+    assert.equal(await page.locator('#preview-content').textContent(),body);
+    const text=await region.textContent();for(const value of [model.version_id,model.content_sha256,...model.blocks.map(b=>b.id)])assert.ok(text.includes(value),value);
+    if(model.predecessor)assert.ok(text.includes(model.predecessor));else assert.match(text,/first version|no predecessor/i);
+    const md=await page.request.get(new URL('/api/conversations/'+c.id+'/artifacts/'+version.id+'/md',page.url()).href);assert.equal(md.status(),200);
+    const mdText=await md.text(),cliFile=path.join(output,'document-'+version.id+'.md');
+    cli(['export','--conversation',c.id,'--version',version.id,'--format','md','--out',cliFile]);
+    assert.equal(mdText,await fs.readFile(cliFile,'utf8'));assert.ok(mdText.endsWith(model.blocks.map(b=>b.text).join('')));await close();
+   }
+   assert.equal(reads,2);
+  }finally{page.off('request',listener);}
+ });
+ await check('keyboard activation focus return and draft consent selection isolation',async()=>{
+  await materialsPanel(page,true);await page.locator('#sources input').check();
+  await materialsPanel(page,false);await page.locator('#prompt').fill('Retain the unsent document question');await page.locator('#consent').check();
+  const draft=await page.evaluate(()=>Object.fromEntries(Object.entries(sessionStorage).filter(([k])=>k.includes('draft'))));
+  await materialsPanel(page,true);await card(0).focus();await page.keyboard.press('Enter');await button.waitFor({state:'visible'});
+  await button.focus();await page.keyboard.press('Enter');await region.waitFor({state:'visible'});
+  assert.equal(await button.evaluate(e=>document.activeElement===e),true,'Reading must preserve keyboard focus.');
+  await page.keyboard.press('Escape');assert.equal(await card(0).evaluate(e=>document.activeElement===e),true);
+  assert.equal(await page.locator('#prompt').inputValue(),'Retain the unsent document question');assert.equal(await page.locator('#consent').isChecked(),true);
+  assert.equal(await page.locator('#sources input').isChecked(),true);
+  assert.deepEqual(await page.evaluate(()=>Object.fromEntries(Object.entries(sessionStorage).filter(([k])=>k.includes('draft')))),draft);
+ });
+ await check('content-free read failure and identity refusal retry with same button',async()=>{
+  await open(0);const body=await page.locator('#preview-content').textContent();
+  for(const malformed of [false,true]){
+   await page.route('**/api/conversations/*/artifacts/*/document',route=>route.fulfill({status:malformed?200:503,contentType:'application/json',body:JSON.stringify(malformed?{...models[1],conversation_id:'f'.repeat(32),blocks:[{text:'Private response body'}]}:{error:'Private response body'})}),{times:1});
+   await button.click();await page.waitForFunction(()=>/unavailable|could not|mismatch|invalid/i.test(document.getElementById('report-document-status').textContent));
+   assert.equal(await region.textContent(),'');assert.doesNotMatch(await page.locator('#report-document-status').textContent(),/Private response body/);
+   assert.equal(await page.locator('#preview-content').textContent(),body);assert.equal(await button.isEnabled(),true);
+  }
+  assert.deepEqual(await inspect(),models[1]);
+ });
+ await check('equal text with conservative changed IDs explains no changes',async()=>{
+  await open(0);const model=JSON.parse(JSON.stringify(models[1]));
+  model.comparison.changes=[{kind:'equal',before:model.blocks.map((block,index)=>({...block,id:'ambiguous-before-'+index})),after:model.blocks}];
+  await page.route('**/api/conversations/*/artifacts/*/document',route=>route.fulfill({contentType:'application/json',body:JSON.stringify(model)}),{times:1});
+  await inspect();assert.match(await region.textContent(),/No text changes/);assert.match(await region.textContent(),/Unchanged/);
+ });
+ await check('late compare success and error cannot reopen or replace a newer preview',async()=>{
+  for(const fails of [false,true]){
+   await open(1);let release,reached;const gate=new Promise(r=>release=r),started=new Promise(r=>reached=r);
+   const routeHandler=async route=>{const response=fails?null:await route.fetch();reached();await gate;
+    if(fails)await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Private stale error'})});else await route.fulfill({response});};
+   await page.route('**/api/conversations/*/artifacts/*/document',routeHandler,{times:1});
+   await button.click();await started;assert.match(await page.locator('#report-document-status').textContent(),/loading/i);
+   await page.keyboard.press('Escape');assert.equal(await region.textContent(),'');
+   await open(0);await inspect();const saved=await region.textContent();release();await page.waitForLoadState('networkidle');
+   assert.equal(await region.textContent(),saved);assert.doesNotMatch(await page.locator('#report-document-status').textContent(),/Private stale/);await close();
+  }
+ });
+ await check('long literal structure remains inert and readable at 320 and 390 pixels',async()=>{
+  const text='# Planning review 🙂\n\n'+('The handover has an owner, a due date, and a review checkpoint. '.repeat(20))+'\n\n'+
+   '<script>window.documentPwned=1</script><img src=x onerror="window.documentPwned=1"> [link](javascript:alert(1))\n'+
+   'https://fixture.invalid/'+('report-version-identity-'.repeat(30))+'\n';
+  const synthetic={...models[1],content_sha256:createHash('sha256').update(text).digest('hex'),blocks:[{id:'b_'+('a'.repeat(64)),kind:'paragraph',start:0,end:[...text].length,text}],comparison:{base_version_id:old.id,changes:[{kind:'replace',before:models[0].blocks,after:[]}]}};
+  synthetic.comparison.changes[0].after=synthetic.blocks;
+  await page.route('**/api/conversations/*/artifacts/*/view',route=>route.fulfill({contentType:'application/json',body:JSON.stringify({id:latest.id,cid:c.id,predecessor:old.id,content:text,sources:synthetic.sources})}),{times:1});
+  await page.route('**/api/conversations/*/artifacts/*/document',route=>route.fulfill({contentType:'application/json',body:JSON.stringify(synthetic)}),{times:1});
+  await open(0);await inspect();assert.equal(await region.locator('.report-current .report-block-text').textContent(),text);
+  assert.equal(await region.locator('script,img,a').count(),0);assert.equal(await page.evaluate(()=>window.documentPwned),undefined);
+  for(const width of [320,390]){
+   await page.setViewportSize({width,height:844});const box=await page.locator('#report-preview').boundingBox();
+   assert.ok(box.x>=0 && box.x+box.width<=width,JSON.stringify({width,box}));
+   const metrics=await region.evaluate(e=>({page:document.documentElement.scrollWidth,viewport:innerWidth,region:e.scrollWidth,client:e.clientWidth}));
+   await fs.writeFile(path.join(output,'report-document-'+width+'-metrics.json'),JSON.stringify({box,...metrics},null,2));
+   assert.ok(metrics.page<=metrics.viewport,'Page must fit: '+JSON.stringify(metrics));
+   assert.ok(metrics.region<=metrics.client,'Structure must fit: '+JSON.stringify(metrics));
+   await region.scrollIntoViewIfNeeded();await page.screenshot({path:path.join(output,'report-document-'+width+'.png')});
+   await page.locator('#report-preview').evaluate(e=>e.scrollTop=e.scrollHeight);await page.screenshot({path:path.join(output,'report-document-'+width+'-end.png')});
+   await page.keyboard.press('Tab');assert.equal(await page.evaluate(()=>document.getElementById('report-preview').contains(document.activeElement)),true,'Keyboard focus must stay inside the native preview dialog.');
+  }
+  await page.setViewportSize({width:1440,height:1000});
+ });
+ await check('archived reload reconstructs the same exact structure without a send',async()=>{
+  await close();await materialsPanel(page,false);cli(['conversations','archive','--conversation',c.id]);await page.locator('#show-archived').check();await page.reload();
+  await open(0);assert.deepEqual(await inspect(),models[1]);assert.equal(await page.locator('#prompt').inputValue(),'Retain the unsent document question');
+  assert.equal(await page.locator('#report-document-open').isEnabled(),true);
+ });
+ await save();assert.deepEqual(failures,[],'Report document Chrome checks failed.');return result;
+}
+
+async function reportPreviewAcceptance(page,cli,send) {
+ const c=cli(['conversations','create','--title','Report preview isolation']);
+ send(['report','create','--conversation',c.id,'--prompt','Create a report.','--request-id','preview-first']);
+ const old=cli(['conversations','show','--conversation',c.id]).artifacts[0];
+ send(['report','revise','--conversation',c.id,'--version',old.id,'--prompt','Shorten it.','--request-id','preview-revision']);
+ const latest=cli(['conversations','show','--conversation',c.id]).artifacts[0];
+ const foreign=cli(['conversations','create','--title','Other preview conversation']);
+ const checks=[],failures=[];
+ const close=async()=>{if(await page.locator('#report-preview').evaluate(e=>e.open))await page.locator('#close-preview').click();};
+ const open=async()=>{
+  await close();await materialsPanel(page,false);
+  await page.locator('#conversations').getByRole('button',{name:c.title,exact:true}).click();
+  await page.waitForFunction(title=>document.getElementById('rename').textContent===title,c.title);
+  await materialsPanel(page,true);
+ };
+ const card=index=>page.locator('.artifact').nth(index).getByRole('button',{name:'Preview',exact:true});
+ const check=async(name,action)=>{
+  try{await action();checks.push(name);}catch(error){failures.push({name,error:error.message});}
+  finally{await close();}
+ };
+ const delayed=async(fails=false)=>{
+  let release,reached;const gate=new Promise(r=>release=r),started=new Promise(r=>reached=r);
+  await page.route('**/api/conversations/*/artifacts/*/view',async route=>{
+   const response=fails?null:await route.fetch();reached();await gate;
+   if(fails)await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Old preview read failed'})});
+   else await route.fulfill({response});
+  },{times:1});
+  return {started,release};
+ };
+ await page.reload();await open();
+ await check('historical exact version, keyboard return and draft isolation',async()=>{
+  await materialsPanel(page,false);await page.locator('#prompt').fill('Retain this unsent preview question');await page.locator('#consent').check();
+  await materialsPanel(page,true);await card(1).focus();await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.getElementById('preview-content').textContent.includes('Risks'));
+  assert.ok((await page.evaluate(()=>document.getElementById('report-preview-meta')?.textContent || '')).includes(old.id));
+  await page.keyboard.press('Escape');assert.equal(await card(1).evaluate(e=>document.activeElement===e),true);
+  assert.equal(await page.locator('#preview-content').textContent(),'');
+  assert.equal(await page.locator('#prompt').inputValue(),'Retain this unsent preview question');
+  assert.equal(await page.locator('#consent').isChecked(),true);
+ });
+ await check('phone report preview stays inside 320 and 390 pixel viewports',async()=>{
+  await card(0).click();await page.waitForFunction(()=>document.getElementById('preview-content').textContent.length>0);
+  for(const width of [320,390]){
+   await page.setViewportSize({width,height:844});
+   const box=await page.locator('#report-preview').boundingBox();
+   assert.ok(box.x>=0 && box.x+box.width<=width,'Report dialog must fit the viewport: '+JSON.stringify({width,box}));
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   await page.screenshot({path:path.join(output,'report-preview-'+width+'.png')});
+  }
+ });
+ await page.setViewportSize({width:1440,height:1000});
+ await check('close during loading and newer version reject an older success',async()=>{
+  const held=await delayed();
+  try{
+   await card(1).click();await held.started;
+   const loading=await page.locator('#report-preview').evaluate(e=>e.open);
+   if(loading)await page.keyboard.press('Escape');
+   await card(0).click();await page.waitForFunction(()=>document.getElementById('preview-content').textContent.length>0);
+   held.release();await page.waitForLoadState('networkidle');
+   assert.equal(loading,true,'Loading must be visible and closeable.');
+   assert.ok((await page.evaluate(()=>document.getElementById('report-preview-meta')?.textContent || '')).includes(latest.id));
+   assert.doesNotMatch(await page.locator('#preview-content').textContent(),/Risks/);
+  }finally{held.release();}
+ });
+ await check('late failure after close and conversation switch stays discarded',async()=>{
+  const held=await delayed(true);
+  try{
+   await card(1).click();await held.started;await close();await materialsPanel(page,false);
+   await page.locator('#conversations').getByRole('button',{name:foreign.title,exact:true}).click();
+   await page.waitForFunction(title=>document.getElementById('rename').textContent===title,foreign.title);
+   held.release();await page.waitForLoadState('networkidle');
+   assert.equal(await page.locator('#report-preview').evaluate(e=>e.open),false);
+   assert.equal(await page.locator('#preview-content').textContent(),'');
+   assert.equal(await page.locator('#document-notice').textContent(),'');
+  }finally{held.release();}
+ });
+ await open();
+ await check('mismatched identity refuses content and explicit reopen recovers',async()=>{
+  await page.route('**/api/conversations/*/artifacts/*/view',route=>route.fulfill({contentType:'application/json',body:JSON.stringify({id:old.id,cid:foreign.id,content:'Foreign fixture body',sources:[]})}),{times:1});
+  await card(1).click();
+  await page.waitForFunction(()=>/identity mismatch/i.test(document.getElementById('report-preview-status')?.textContent || ''));
+  assert.equal(await page.locator('#preview-content').textContent(),'');
+  assert.match(await page.evaluate(()=>document.getElementById('report-preview-status')?.textContent || ''),/identity mismatch/i);
+  await close();await card(1).click();await page.waitForFunction(()=>document.getElementById('preview-content').textContent.includes('Risks'));
+  assert.ok((await page.evaluate(()=>document.getElementById('report-preview-meta')?.textContent || '')).includes(old.id));
+ });
+ await check('reload restores the draft and exact saved preview without replay',async()=>{
+  await page.reload();await open();
+  assert.equal(await page.locator('#prompt').inputValue(),'Retain this unsent preview question');
+  assert.equal(await page.locator('#consent').isChecked(),false);
+  await card(0).click();await page.waitForFunction(()=>document.getElementById('preview-content').textContent.length>0);
+  assert.ok((await page.evaluate(()=>document.getElementById('report-preview-meta')?.textContent || '')).includes(latest.id));
+  assert.equal(cli(['conversations','show','--conversation',c.id]).runs.length,2);
+ });
+ const result={checks,failures,browser_version:page.context().browser().version(),node_version:process.version};
+ await fs.writeFile(path.join(output,'report-preview-result.json'),JSON.stringify(result,null,2));
+ assert.deepEqual(failures,[]);return result;
+}
+
 async function reverseExportAcceptance(page, cli) {
  const {createHash}=require('node:crypto');
+ let docxAvailable=true;
+ try {execFileSync(python,['-c','import docx'],{stdio:'ignore'});} catch {docxAvailable=false;}
  const materials=[['browser-notes.txt','Completed 12 customer follow-ups.'],['browser-next.md','Prepare the handover.']];
  await materialsPanel(page,false);await page.locator('#new-chat').click();
  await page.locator('#upload').setInputFiles(materials.map(([name,text])=>({name,mimeType:'text/plain',buffer:Buffer.from(text)})));
  await page.waitForFunction(()=>document.querySelectorAll('.source').length===2 && !document.getElementById('prompt').disabled);
+ const c=cli(['conversations','list']).items[0];
+ const savedSources=cli(['conversations','show','--conversation',c.id]).sources;
+ // Review the same saved snapshots in both clients before explicitly selecting them.
+ for(const [index,[name,text]] of materials.entries()){
+  const saved=cli(['materials','show','--conversation',c.id,'--source',savedSources[index].id]);
+  assert.equal(saved.text,text);assert.equal(saved.sha256,createHash('sha256').update(text).digest('hex'));
+  const selected=page.locator('.source').nth(index).locator('input');await selected.uncheck();
+  const view=page.getByRole('button',{name:'View saved material '+name,exact:true});
+  await view.focus();await page.keyboard.press('Enter');
+  await page.waitForFunction(()=>document.getElementById('material-text').textContent.length>0);
+  assert.equal(await page.locator('#material-text').textContent(),saved.text);
+  assert.ok((await page.locator('#material-meta').textContent()).includes(saved.sha256));
+  assert.equal(await selected.isChecked(),false,'Viewing must not select material.');
+  await page.keyboard.press('Escape');await page.locator('#material-preview').waitFor({state:'hidden'});
+  assert.equal(await view.evaluate(e=>document.activeElement===e),true);
+  await selected.check();
+ }
+ assert.equal(cli(['conversations','show','--conversation',c.id]).runs.length,0,'Viewing must not create a run.');
  await materialsPanel(page,false);await page.locator('#report-toggle').click();await page.locator('#prompt').fill('Make another report.');
  await page.locator('#consent').check();await page.locator('#send').click();
  await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===1 && !document.getElementById('prompt').disabled);
- const c=cli(['conversations','list']).items[0];
  const old=cli(['conversations','show','--conversation',c.id]).artifacts[0];
  const args=['report','revise','--conversation',c.id,'--version',old.id,'--prompt','Shorten it.','--request-id','reverse-export-revision'];
  const preview=cli(args),done=cli([...args,'--confirm',preview.confirmation]);assert.equal(done.status,'completed');
  await page.reload();await materialsPanel(page,true);await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===2);
+ const middle=cli(['conversations','show','--conversation',c.id]).artifacts[0];
+ assert.equal(middle.predecessor,old.id);
+ await page.locator('.artifact').first().getByRole('button',{name:'Revise',exact:true}).click();
+ await page.locator('#prompt').fill('Keep the next step and shorten the report again.');
+ await page.locator('#consent').check();await page.locator('#send').click();
+ await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===3 && !document.getElementById('prompt').disabled);
+ await page.reload();await materialsPanel(page,true);await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===3);
  const versions=cli(['conversations','show','--conversation',c.id]).artifacts;
- assert.equal(versions[1].id,old.id);assert.equal(versions[0].predecessor,old.id);
- const expectedSources=materials.map(([name,text],i)=>({name,citation:'S'+(i+1),sha256:createHash('sha256').update(text).digest('hex')}));
+ assert.equal(versions[2].id,old.id);assert.equal(versions[1].id,middle.id);
+ assert.equal(versions[0].predecessor,middle.id);
+ const expectedSources=materials.map(([name,text],i)=>({id:savedSources[i].id,name,citation:'S'+(i+1),sha256:createHash('sha256').update(text).digest('hex')}));
  const exports=[];
- for(const [index,label] of [[1,'old'],[0,'new']]){
+ const selectedVersions=[[2,'old'],[1,'first-revision'],[0,'new']];
+ for(const [index,label] of selectedVersions){
   const card=page.locator('.artifact').nth(index);
   // Open and dismiss the report preview with native keyboard activation.
   await card.getByRole('button',{name:'Preview',exact:true}).focus();await page.keyboard.press('Enter');
   await page.locator('#report-preview').waitFor();
+  await page.waitForFunction(aid=>document.getElementById('report-preview-meta').textContent.includes(aid),versions[index].id);
   assert.match(await page.locator('#preview-content').innerText(),/12/);
   await page.keyboard.press('Escape');await page.locator('#report-preview').waitFor({state:'hidden'});
-  for(const [format,button] of [['md','Markdown'],['docx','Word']]){
+  for(const [format,button] of (docxAvailable?[['md','Markdown'],['docx','Word']]:[['md','Markdown']])){
    const download=page.waitForEvent('download');
    await card.getByRole('button',{name:button,exact:true}).click();
    const item=await download;assert.equal(await item.failure(),null);
    assert.equal(item.suggestedFilename(),'report-'+versions[index].id.slice(0,8)+'.'+format);
    const filename=path.join(output,'reverse-'+label+'.'+format);await item.saveAs(filename);
+   if(format==='md'){
+    const cliFile=path.join(output,'reverse-'+label+'-cli.md');
+    cli(['export','--conversation',c.id,'--version',versions[index].id,'--format','md','--out',cliFile]);
+    assert.deepEqual(await fs.readFile(filename),await fs.readFile(cliFile));
+   }
    exports.push({label,format,version:versions[index].id,filename});
+  }
+  if(!docxAvailable){
+   await card.getByRole('button',{name:'Word',exact:true}).click();
+   await page.waitForFunction(()=>document.getElementById('document-notice').textContent.includes('Word export requires the optional extra'));
   }
  }
  const oldText=await fs.readFile(path.join(output,'reverse-old.md'),'utf8'),newText=await fs.readFile(path.join(output,'reverse-new.md'),'utf8');
  assert.notEqual(oldText,newText);assert.match(oldText,/## Risks/);assert.doesNotMatch(newText,/## Risks/);
  for(const version of versions){
   const artifact=await page.evaluate(async ({cid,aid})=>(await fetch('/api/conversations/'+cid+'/artifacts/'+aid+'/view')).json(),{cid:c.id,aid:version.id});
-  assert.deepEqual(artifact.sources.map(({name,citation,sha256})=>({name,citation,sha256})),expectedSources);
-  const label=version.id===old.id?'old':'new';assert.equal(await fs.readFile(path.join(output,'reverse-'+label+'.md'),'utf8'),artifact.content);
+  assert.deepEqual(artifact.sources.map(({id,name,citation,sha256})=>({id,name,citation,sha256})),expectedSources);
+  const label=selectedVersions.find(([index])=>versions[index].id===version.id)[1];
+  const markdown=await fs.readFile(path.join(output,'reverse-'+label+'.md'),'utf8');
+  assert.ok(markdown.endsWith(artifact.content));
+  const fence=String.fromCharCode(96).repeat(3);
+  const identity=JSON.parse(markdown.match(new RegExp(fence+'json\n([^\n]+)\n'+fence))[1]);
+  assert.deepEqual(identity,{version_id:version.id,sources:expectedSources});
  }
- const docxRead=JSON.parse(execFileSync(python,['-c',"import json,sys; from docx import Document; print(json.dumps(['\\n'.join(p.text for p in Document(f).paragraphs) for f in sys.argv[1:]]))",...['old','new'].map(label=>path.join(output,'reverse-'+label+'.docx'))],{encoding:'utf8'}));
- assert.notEqual(docxRead[0],docxRead[1]);assert.match(docxRead[0],/Risks/);assert.doesNotMatch(docxRead[1],/Risks/);
- for(const text of docxRead)for(const source of expectedSources){assert.ok(text.includes('['+source.citation+'] '+source.name));assert.ok(text.includes(source.sha256));}
+ if(docxAvailable){
+  const docxRead=JSON.parse(execFileSync(python,['-c',"import json,sys; from docx import Document; docs=[Document(f) for f in sys.argv[1:]]; print(json.dumps([dict(text='\\n'.join(p.text for p in doc.paragraphs),version_id=doc.core_properties.identifier) for doc in docs]))",...selectedVersions.map(([,label])=>path.join(output,'reverse-'+label+'.docx'))],{encoding:'utf8'}));
+  assert.match(docxRead[0].text,/Risks/);assert.doesNotMatch(docxRead[1].text,/Risks/);
+  for(const [position,[index]] of selectedVersions.entries()){
+   const {text,version_id}=docxRead[position];
+   assert.equal(version_id,versions[index].id);assert.ok(text.includes('Report version: '+version_id));
+   for(const source of expectedSources){assert.ok(text.includes('['+source.citation+'] '+source.name));assert.ok(text.includes(source.sha256));}
+  }
+ }
  await page.screenshot({path:path.join(output,'p1-reverse-exports.png')});
- return {two_browser_materials:true,cli_revision_preserves_predecessor:true,old_new_browser_md_docx:true,exact_markdown_and_source_manifests:true,docx_readback:true,keyboard_preview_escape:true,exports:exports.map(({filename,...row})=>({...row,file:path.basename(filename)}))};
+ return {two_browser_materials:true,cli_browser_readback_before_selection:true,view_does_not_select_or_send:true,view_keyboard_focus_return:true,two_cross_client_revisions:true,cli_revision_preserves_predecessor:true,old_new_browser_markdown:true,exact_markdown_and_source_manifests:true,docx_readback:docxAvailable,docx_version_identity:docxAvailable,docx_unavailable_named_refusal:!docxAvailable,keyboard_preview_escape:true,exports:exports.map(({filename,...row})=>({...row,file:path.basename(filename)}))};
 }
 
 async function usabilityAcceptance(page, cli) {
@@ -1017,6 +1624,224 @@ async function composerAcceptance(page, cli, fixtureRoot) {
  assert.deepEqual(failures,[]);return result;
 }
 
+async function docxStructureAcceptance(page, cli, fixtureRoot) {
+ const {createHash}=require('node:crypto');
+ const seeded=JSON.parse(await fs.readFile(path.join(fixtureRoot,'seeded.json'),'utf8'));
+ const cid=seeded.conversation_id;
+ await page.getByRole('button',{name:'Saved Word structures',exact:true}).click();
+ await materialsPanel(page,true);await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===2);
+ const original=cli(['conversations','show','--conversation',cid]);
+ assert.equal(original.runs.length,2,'Only the two directly seeded completed records exist.');
+ assert.equal(original.sources.length,2);
+ const state=()=>page.evaluate(()=>({
+  prompt:document.getElementById('prompt').value,
+  consent:document.getElementById('consent').checked,
+  selection:[...document.querySelectorAll('.source input')].map(input=>input.checked),
+  sources:[...document.querySelectorAll('.source')].map(element=>element.textContent),
+  drafts:Object.entries(sessionStorage).filter(([key])=>key.startsWith('pocketchat.draft.')).sort(),
+ }));
+ await page.locator('.source').nth(0).locator('input').check();
+ await page.locator('.source').nth(1).locator('input').uncheck();
+ for(const source of seeded.sources){
+  const prior=(await state()).selection;
+  await page.getByRole('button',{name:'View saved material '+source.name,exact:true}).click();
+  await page.waitForFunction(text=>document.getElementById('material-text').textContent===text,source.text);
+  assert.ok((await page.locator('#material-meta').textContent()).includes(source.sha256));
+  await page.locator('#close-material').click();
+  assert.deepEqual((await state()).selection,prior,'Reading a source must not change its selection.');
+  assert.equal(cli(['materials','show','--conversation',cid,'--source',source.id]).text,source.text);
+ }
+ await materialsPanel(page,false);
+ await page.locator('#prompt').fill('Unsent draft retained while downloading Word.');
+ await page.locator('#consent').check();
+ await materialsPanel(page,true);
+ const before=await state();assert.deepEqual(before.selection,[true,false]);assert.equal(before.consent,true);
+ const exports=[];
+ for(const [position,artifact] of seeded.versions.entries()){
+  const index=original.artifacts.findIndex(item=>item.id===artifact.id);assert.ok(index>=0);
+  const card=page.locator('.artifact').nth(index);
+  const endpoint='/api/conversations/'+cid+'/artifacts/'+artifact.id+'/docx';
+  const responsePromise=page.waitForResponse(response=>new URL(response.url()).pathname===endpoint);
+  const downloadPromise=page.waitForEvent('download');
+  await card.getByRole('button',{name:'Word',exact:true}).click();
+  const response=await responsePromise;assert.equal(response.status(),200);assert.equal(response.request().method(),'GET');
+  const download=await downloadPromise;assert.equal(await download.failure(),null);
+  assert.equal(download.suggestedFilename(),'report-'+artifact.id.slice(0,8)+'.docx');
+  const filename=path.join(output,'structure-'+position+'-browser.docx');await download.saveAs(filename);
+  const bytes=await fs.readFile(filename),hash=createHash('sha256').update(bytes).digest('hex');
+  const headers=await response.allHeaders();assert.equal(headers['x-content-sha256'],hash);
+  assert.equal(headers['content-type'],'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  const cliFile=path.join(output,'structure-'+position+'-cli.docx');
+  const receipt=cli(['export','--conversation',cid,'--version',artifact.id,'--format','docx','--out',cliFile]);
+  assert.equal(receipt.version,artifact.id);assert.equal(receipt.format,'docx');
+  assert.deepEqual(await state(),before,'Word download must preserve source, selection, draft and consent state.');
+  const saved=await page.evaluate(async ({cid,aid})=>(await fetch('/api/conversations/'+cid+'/artifacts/'+aid+'/view')).json(),{cid,aid:artifact.id});
+  assert.deepEqual(saved,artifact,'A download must not replace an immutable saved report.');
+  exports.push({artifact,browser:filename,cli:cliFile,sha256:hash,bytes:bytes.length});
+ }
+ const readback=JSON.parse(execFileSync(python,['-c',
+  "import json,sys; from pathlib import Path; from tests.test_office_docx_delivery import inspect_docx_delivery; rows=json.load(sys.stdin); results=[]\nfor row in rows:\n browser=inspect_docx_delivery(Path(row['browser']).read_bytes(),row['artifact']); cli=inspect_docx_delivery(Path(row['cli']).read_bytes(),row['artifact']); assert {k:v for k,v in browser.items() if k not in ('sha256','bytes')}=={k:v for k,v in cli.items() if k not in ('sha256','bytes')}; results.append(dict(browser=browser,cli=cli))\nprint(json.dumps(results))"],
+  {cwd:root,input:JSON.stringify(exports),encoding:'utf8',timeout:15000}));
+ assert.equal(readback.length,2);assert.notEqual(readback[0].browser.version_id,readback[1].browser.version_id);
+ assert.notDeepEqual(readback[0].browser.tables,readback[1].browser.tables);
+ assert.equal(readback[0].browser.source_manifest.length,1);assert.equal(readback[1].browser.source_manifest.length,2);
+ await fs.writeFile(path.join(output,'docx-package-readback.json'),JSON.stringify(readback,null,2));
+ assert.deepEqual(cli(['conversations','show','--conversation',cid]),original);
+ const refusals=await page.evaluate(async ({cid,foreign,aid})=>{
+  const results=[];
+  for(const [owner,version] of [[foreign,aid],[cid,'f'.repeat(32)]]){
+   const response=await fetch('/api/conversations/'+owner+'/artifacts/'+version+'/docx');
+   results.push({status:response.status,body:await response.text()});
+  }return results;
+ },{cid,foreign:seeded.foreign_id,aid:seeded.versions[0].id});
+ for(const refusal of refusals){assert.equal(refusal.status,404);assert.doesNotMatch(refusal.body,/Original report|Owned evidence/);}
+ await materialsPanel(page,false);await page.locator('#archive').click();
+ await page.waitForFunction(()=>document.getElementById('archive').textContent==='Restore');
+ assert.equal(await page.locator('#consent').isChecked(),false,'Archiving intentionally clears consent.');
+ await page.reload();await page.waitForFunction(()=>document.getElementById('archive').textContent==='Restore');
+ assert.equal(await page.locator('#prompt').inputValue(),before.prompt);
+ await materialsPanel(page,true);await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===2);
+ assert.deepEqual((await state()).selection,before.selection);
+ assert.deepEqual((await state()).sources,before.sources);
+ assert.equal(await page.locator('#consent').isChecked(),false,'Reload must not restore sending consent.');
+ const archived=cli(['conversations','show','--conversation',cid]);
+ assert.deepEqual(archived,{...original,archived:true});
+ await materialsPanel(page,false);await page.locator('#archive').click();
+ await page.waitForFunction(()=>document.getElementById('archive').textContent==='Archive');
+ assert.deepEqual(cli(['conversations','show','--conversation',cid]),original);
+ const backup=path.join(output,'browser-readonly-backup.json');cli(['backup','--out',backup]);
+ assert.deepEqual(await fs.readFile(backup),await fs.readFile(path.join(fixtureRoot,'baseline.json')),
+  'Downloads and an archive/restore round trip must leave original records unchanged.');
+ await fs.writeFile(path.join(output,'browser-state-receipt.json'),JSON.stringify({before,after:await state(),refusals},null,2));
+ return {mode:'docx-structure',real_word_downloads:2,real_live_cli_exports:2,exact_old_new_saved_versions:true,
+  frozen_source_manifests:true,native_tables_numbering_headings_literal_code:true,download_state_preserved:true,
+  archive_reopen_restore:true,source_readback_unchanged:true,foreign_missing_refused:true,records_unchanged:true,
+  seeded_completed_records:2,model_requests_for_setup:0,manual_word_visual_acceptance:'not run',
+  exports:exports.map(({artifact,browser,cli,sha256,bytes})=>({version_id:artifact.id,browser:path.basename(browser),cli:path.basename(cli),sha256,bytes}))};
+}
+
+async function reportTargetAcceptance(page,cli,send,fixtureRoot) {
+ const {createHash}=require('node:crypto'),hash=text=>createHash('sha256').update(text).digest('hex');
+ const seeded=JSON.parse(await fs.readFile(path.join(fixtureRoot,'seeded.json'),'utf8'));
+ const cid=seeded.conversation_id,original=seeded.artifact,checks=[],exports=[],receipts=[];
+ const result={mode:'report-target',checks,exports,receipts,versions:[original.id],provider_requests:null};
+ const save=()=>fs.writeFile(path.join(output,'report-target-result.json'),JSON.stringify(result,null,2));
+ const read=endpoint=>page.evaluate(async endpoint=>{const r=await fetch(endpoint);if(!r.ok)throw new Error('Read failed '+r.status);return r.json();},endpoint);
+ const artifact=aid=>read('/api/conversations/'+cid+'/artifacts/'+aid+'/view');
+ const inspect=aid=>cli(['report','inspect','--conversation',cid,'--version',aid]);
+ const show=()=>cli(['conversations','show','--conversation',cid]);
+ const card=index=>page.locator('.artifact').nth(index);
+ const select=async(aid,starts)=>{
+  await materialsPanel(page,true);const c=show(),index=c.artifacts.findIndex(a=>a.id===aid);assert.ok(index>=0);
+  await card(index).getByRole('button',{name:'Preview',exact:true}).click();
+  await page.locator('#report-document-open').click();await page.locator('#report-document').waitFor({state:'visible'});
+  const model=inspect(aid),block=model.blocks.find(b=>b.text.startsWith(starts));assert.ok(block,starts);
+  const row=page.locator('.report-current .report-block').filter({has:page.locator('pre').filter({hasText:starts})});
+  await row.getByRole('button',{name:'Revise this block '+block.id+' in report version '+aid,exact:true}).click();
+  await page.locator('#report-target').waitFor({state:'visible'});
+  assert.equal(await page.locator('#report-target-text').textContent(),block.text);
+  assert.ok((await page.locator('#report-target-meta').textContent()).includes(hash(block.text)));
+  return block;
+ };
+ const compose=async prompt=>{await materialsPanel(page,false);await page.locator('#prompt').fill(prompt);};
+ const preview=async prompt=>{
+  await compose(prompt);await page.locator('#send').click();await page.locator('#context-preview').waitFor({state:'visible'});
+  const payload=JSON.parse(await page.locator('#context-payload').textContent());
+  const envelope=JSON.parse(payload.messages.at(-1).content.split('\n').slice(1).join('\n'));
+  assert.ok(envelope.report_target);assert.equal(envelope.report_target.block,await page.locator('#report-target-text').textContent());
+  assert.equal(await page.locator('#consent').isChecked(),false);await page.locator('#close-context-preview').click();
+  await page.locator('#consent').check();return envelope;
+ };
+ const waitFinished=async()=>{
+  await page.waitForFunction(()=>!document.getElementById('prompt').disabled && document.getElementById('stop').hidden,{},{timeout:20000});
+ };
+ const splice=(before,block,fragment)=>Array.from(before).slice(0,block.start).join('')+fragment+Array.from(before).slice(block.end).join('');
+ await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===1);
+ assert.equal((await read('/api/bootstrap')).database_version,5);
+ await materialsPanel(page,true);await page.locator('.source input').check();await materialsPanel(page,false);
+ const originalBlock=await select(original.id,'Change this block.');
+ await compose('Retained before upgrade');await page.locator('#send').click();
+ assert.match(await page.locator('#notice').textContent(),/upgrade|enable/i);
+ assert.equal((await read('/api/bootstrap')).database_version,5);
+ const upgraded=page.waitForResponse(r=>r.url().endsWith('/api/report-upgrade') && r.request().method()==='POST');
+ await page.locator('#report-upgrade').click();const upgrade=await (await upgraded).json();assert.equal(upgrade.database_version,6);
+ const upgradeBytes=await fs.readFile(path.join(fixtureRoot,'workspace',upgrade.backup));assert.equal(hash(upgradeBytes),upgrade.sha256);
+ assert.deepEqual(upgradeBytes,await fs.readFile(path.join(fixtureRoot,'baseline.json')));checks.push('deliberate v5 verified-backup upgrade preserves draft and target');
+ assert.equal(await page.locator('#prompt').inputValue(),'Retained before upgrade');
+ await page.reload();await page.locator('#report-target').waitFor({state:'visible'});assert.equal(await page.locator('#report-target-text').textContent(),originalBlock.text);
+ assert.equal(await page.locator('#consent').isChecked(),false);checks.push('reload retains exact selected identity and raw original text without sending');
+ const cliArgs=['report','revise','--conversation',cid,'--version',original.id,'--block',originalBlock.id,'--prompt','CLI targeted','--request-id','target-cli'];
+ const firstRun=send(cliArgs);assert.equal(firstRun.reply,'CLI replacement 周报 [S1].\r\n');receipts.push(firstRun);
+ const first=await artifact(show().artifacts[0].id);result.versions.push(first.id);
+ assert.equal(first.content,splice(original.content,originalBlock,firstRun.reply));assert.notEqual(first.content,firstRun.reply);assert.deepEqual(first.sources,original.sources);
+ assert.deepEqual(await artifact(original.id),original);checks.push('actual CLI targeted fragment creates immutable report with exact untouched CRLF Unicode citations');
+ await page.reload();await page.locator('#report-target').waitFor({state:'visible'});await compose('Do not silently rewrite report');
+ const refusedPosts=[];const watchRequest=r=>{if(r.method()==='POST' && /\/(preview|runs|confirmed)$/.test(r.url()))refusedPosts.push(r.url());};page.on('request',watchRequest);
+ await page.locator('#send').click();assert.match(await page.locator('#notice').textContent(),/stale|latest/i);page.off('request',watchRequest);assert.deepEqual(refusedPosts,[]);
+ assert.ok((await page.locator('#report-target-meta').textContent()).includes(original.id));await page.locator('#leave-report-target').click();
+ const firstBlock=await select(first.id,'CLI replacement');
+ await page.reload();await page.locator('#report-target').waitFor({state:'visible'});assert.equal(await page.locator('#report-target-text').textContent(),firstBlock.text);
+ await materialsPanel(page,true);assert.equal(await page.locator('.source input').isChecked(),true);await materialsPanel(page,false);
+ checks.push('stale restored target refuses without POST and explicit leave preserves selected source');
+ let originalWire,originalConfirmation,dropped=false;
+ await page.route('**/api/conversations/'+cid+'/confirmed',async route=>{
+  if(dropped){await route.continue();return;}
+  dropped=true;const body=route.request().postDataJSON();originalWire=body.message;originalConfirmation=body.confirmation;
+  await route.fetch({maxRetries:0});await route.abort('failed');
+ });
+ const envelope=await preview('Browser targeted');assert.equal(envelope.report_target.descriptor.version_id,first.id);
+ await page.locator('#send').click();await page.getByRole('button',{name:'Recover request',exact:true}).waitFor();
+ assert.equal(originalWire.report_target.block_id,firstBlock.id);
+ await page.reload();await page.getByRole('button',{name:'Recover request',exact:true}).waitFor();
+ assert.equal(await page.locator('#prompt').inputValue(),'Browser targeted');
+ await page.getByRole('button',{name:'Recover request',exact:true}).click();await waitFinished();await page.unroute('**/api/conversations/'+cid+'/confirmed');
+ const second=await artifact(show().artifacts[0].id);result.versions.push(second.id);
+ const secondRun=cli(['runs','show','--run',second.run_id]);receipts.push(secondRun);
+ assert.equal(secondRun.reply,'Browser replacement 🙂 [S1].\r\n');assert.equal(second.content,splice(first.content,firstBlock,secondRun.reply));assert.deepEqual(second.sources,first.sources);
+ const normalizedWire={...originalWire};delete normalizedWire.consent;delete normalizedWire.request_id;assert.deepEqual(secondRun.request.wire,normalizedWire);assert.equal(secondRun.request_id,originalWire.request_id);assert.notEqual(second.content,secondRun.reply);assert.deepEqual(await artifact(first.id),first);
+ await materialsPanel(page,false);await page.waitForFunction(()=>document.getElementById('messages').textContent.includes('Replacement text · one selected block'));
+ const responseText=await page.locator('#messages').textContent();assert.ok(responseText.includes(secondRun.reply.trim()));
+ checks.push('actual browser confirmed target response loss and reload recover the original wire without resending provider');
+ // A new preview cannot reuse consent after draft or model changes; backend confirms the context hash.
+ await select(second.id,'Browser replacement');await preview('Target failure');await compose('Changed target instructions');
+ assert.equal(await page.locator('#consent').isChecked(),false);await preview('Target failure');await page.locator('#send').click();await waitFinished();
+ const failure=cli(['runs','show','--run',show().runs[0].id]);receipts.push(failure);assert.equal(failure.status,'failed');assert.equal(show().artifacts.length,3);
+ await materialsPanel(page,false);await page.getByRole('button',{name:'Review & retry',exact:true}).click();
+ assert.ok((await page.locator('#report-target-meta').textContent()).includes(second.id));assert.equal(await page.locator('#consent').isChecked(),false);
+ await preview('Target cancel');await page.locator('#send').click();
+ for(let i=0;i<100;i++){if(await fs.stat(path.join(fixtureRoot,'cancel.started')).then(()=>true,()=>false))break;await page.waitForTimeout(30);}
+ assert.ok(await fs.stat(path.join(fixtureRoot,'cancel.started')).then(()=>true,()=>false));
+ const cancelId=show().runs[0].id;await page.locator('#stop').click();await fs.writeFile(path.join(fixtureRoot,'cancel.release'),'release');await waitFinished();
+ const cancelled=cli(['runs','show','--run',cancelId]);receipts.push(cancelled);assert.equal(cancelled.status,'cancelled');assert.equal(show().artifacts.length,3);
+ assert.equal(show().messages.length,6);checks.push('actual provider failure and cancellation retain latest report and retry original target with consent cleared');
+ for(const saved of [original,first,second]){
+  const model=inspect(saved.id);assert.equal(model.blocks.map(b=>b.text).join(''),saved.content);assert.equal(model.content_sha256,hash(saved.content));
+  await materialsPanel(page,true);const index=show().artifacts.findIndex(a=>a.id===saved.id);
+  for(const [label,format] of [['Markdown','md'],['Word','docx']]){
+   const downloadEvent=page.waitForEvent('download');await card(index).getByRole('button',{name:label,exact:true}).click();const download=await downloadEvent;
+   const browserFile=path.join(output,saved.id+'-browser.'+format),cliFile=path.join(output,saved.id+'-cli.'+format);await download.saveAs(browserFile);
+   const exported=cli(['export','--conversation',cid,'--version',saved.id,'--format',format,'--out',cliFile]);assert.equal(exported.version,saved.id);
+   const browserBytes=await fs.readFile(browserFile),cliBytes=await fs.readFile(cliFile);
+   if(format==='md'){assert.deepEqual(browserBytes,cliBytes);assert.ok(browserBytes.toString('utf8').endsWith(saved.content));}
+   else execFileSync(python,['-c',"import sys,zipfile; a=zipfile.ZipFile(sys.argv[1]);b=zipfile.ZipFile(sys.argv[2]);assert a.namelist()==b.namelist();assert all(a.read(n)==b.read(n) for n in a.namelist())",browserFile,cliFile],{cwd:root,timeout:15000});
+   exports.push({version_id:saved.id,format,browser_sha256:hash(browserBytes),cli_sha256:hash(cliBytes),bytes:browserBytes.length});
+  }
+ }
+ checks.push('three exact versions inspected and six real browser downloads cross-check live CLI exports');
+ await materialsPanel(page,false);await page.locator('#archive').click();await materialsPanel(page,true);
+ await card(0).getByRole('button',{name:'Preview',exact:true}).click();await page.locator('#report-document-open').click();await page.locator('#report-document').waitFor();
+ assert.equal(await page.locator('.report-target-action:enabled').count(),0);await page.locator('#close-preview').click();await materialsPanel(page,false);
+ await page.locator('#archive').click();
+ const backupFile=path.join(output,'target-backup.json'),restored=path.join(output,'restored');cli(['backup','--out',backupFile]);cli(['restore','--from',backupFile],restored);
+ assert.deepEqual(cli(['report','inspect','--conversation',cid,'--version',second.id],restored),inspect(second.id));checks.push('archive remains read only and v6 backup restores exact report identity in a new directory');
+ const metrics=[];
+ await materialsPanel(page,false);await page.getByRole('button',{name:'Review & retry',exact:true}).click();
+ for(const width of [320,390]){await page.setViewportSize({width,height:860});const m=await page.evaluate(()=>({width:innerWidth,document:document.documentElement.scrollWidth,target:document.getElementById('report-target').getBoundingClientRect().toJSON(),pre:document.getElementById('report-target-text').getBoundingClientRect().toJSON()}));assert.ok(m.document<=width+1);assert.ok(m.pre.x>=0 && m.pre.right<=width+1);metrics.push(m);}
+ result.phone_metrics=metrics;result.original_wire=originalWire;result.original_confirmation=originalConfirmation;
+ await fs.writeFile(path.join(output,'target-records.json'),JSON.stringify({original,first,second,firstRun,secondRun,failure,cancelled,upgrade},null,2));
+ await save();return result;
+}
+
 async function browserAcceptance() {
  const composerOnly=process.env.OFFICE_COMPOSER_ONLY==='1';
  const layoutOnly=process.env.OFFICE_LAYOUT_ONLY==='1';
@@ -1024,10 +1849,40 @@ async function browserAcceptance() {
  const usabilityOnly=process.env.OFFICE_USABILITY_ONLY==='1';
  const remainingOnly=process.env.OFFICE_REMAINING_ONLY==='1';
  const reverseOnly=process.env.OFFICE_REVERSE_EXPORT_ONLY==='1';
+ const previewOnly=process.env.OFFICE_REPORT_PREVIEW_ONLY==='1';
+ const documentOnly=process.env.OFFICE_REPORT_DOCUMENT_ONLY==='1';
+ const docxOnly=process.env.OFFICE_DOCX_STRUCTURE_ONLY==='1';
+ const targetOnly=process.env.OFFICE_REPORT_TARGET_ONLY==='1';
+ const targetServer="import json,sys,threading,time\nfrom pathlib import Path\nfrom http.server import BaseHTTPRequestHandler,ThreadingHTTPServer\nfrom pocketchat.config import load_config,profile_config\nfrom pocketchat.office import OfficeWorkspace\nfrom pocketchat.office_web import create_server\nfrom pocketchat.office_backup import snapshot\nroot=Path(sys.argv[1]).resolve();root.mkdir(mode=0o700)\nclass Provider(BaseHTTPRequestHandler):\n def log_message(self,*args): pass\n def do_POST(self):\n  data=json.loads(self.rfile.read(int(self.headers['Content-Length'])))\n  provider.requests.append(data)\n  envelope=json.loads(data['messages'][-1]['content'].split('\\n',1)[1]);prompt=envelope['request']\n  if prompt=='Target cancel':\n   (root/'cancel.started').touch()\n   deadline=time.monotonic()+12\n   while not (root/'cancel.release').exists() and time.monotonic()<deadline: time.sleep(.02)\n  if prompt=='Target failure':\n   self.send_response(500);self.send_header('Content-Length','0');self.end_headers();return\n  fragments={'CLI targeted':'CLI replacement \u5468\u62a5 [S1].\\r\\n','Browser targeted':'Browser replacement \ud83d\ude42 [S1].\\r\\n','Target cancel':'Cancelled fragment [S1].\\r\\n'}\n  if prompt not in fragments: raise AssertionError('Unexpected provider call: '+prompt)\n  text=fragments[prompt]\n  body=json.dumps({'choices':[{'message':{'role':'assistant','content':text},'finish_reason':'stop'}],'model':'offline-fixture','usage':{'prompt_tokens':50,'completion_tokens':8}}).encode()\n  self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(body)));self.end_headers()\n  try:self.wfile.write(body)\n  except (BrokenPipeError,ConnectionResetError):pass\nprovider=ThreadingHTTPServer(('127.0.0.1',0),Provider);provider.requests=[]\nthreading.Thread(target=provider.serve_forever,daemon=True).start()\nconfig=profile_config(load_config(Path('examples/config.json')))\nconfig.update(model='offline-fixture',base_url='http://127.0.0.1:%d/v1'%provider.server_port,requires_api_key=False,timeout_seconds=15,max_context_chars=60000)\napp=OfficeWorkspace(root/'workspace',config)\ncid=app.store.create('Targeted report fixture')['id']\nsource=app.store.add_source(cid,'evidence.md','Owned evidence citation remains [S1].')\noriginal='# Original \u5468\u62a5\\r\\n\\r\\nKeep \ud83d\udc4b [S1].\\r\\n\\r\\nChange this block.\\r\\n\\r\\nKeep final citation [S1].\\r\\n'\npayload=dict(prompt='Seed report',intent='report',source_ids=[source['id']],revision_id=None)\npayload['wire']=dict(payload)\nrun=app.store.begin(cid,'target-seed',payload);app.store.finish(run['id'],'completed',original,None)\naid=app.store.get(cid)['artifacts'][0]['id']\n(root/'seeded.json').write_text(json.dumps(dict(conversation_id=cid,source_id=source['id'],artifact=app.store.artifact(cid,aid))))\n(root/'baseline.json').write_bytes(snapshot(app.store))\nserver=create_server(app)\nprint(json.dumps(dict(origin=server.origin,token=server.bootstrap_token,fixture=True)),flush=True)\ntry:server.serve_forever(poll_interval=.01)\nexcept KeyboardInterrupt:pass\nfinally:\n server.server_close();app.close();provider.shutdown();provider.server_close()\n (root/'provider-requests.json').write_text(json.dumps(provider.requests,indent=2))\n";
  const {chromium} = require('playwright');
  if (!output) throw new Error('Set OFFICE_OUTPUT to an existing private evidence directory.');
  const fixtureRoot = path.join(output, 'fixture');
- const server = spawn(python, ['examples/office-demo.py', '--output', fixtureRoot, ...(remainingOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly ? ['--acceptance'] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
+ // This fixture owns real records/server but never starts or calls a provider.
+ const docxServer=[
+  'import json,sys',
+  'from pathlib import Path',
+  'from pocketchat.office import OfficeWorkspace',
+  'from pocketchat.office_backup import snapshot',
+  'from pocketchat.office_web import create_server',
+  'from tests.test_office_docx_delivery import NoProvider,seed_docx_store',
+  'root=Path(sys.argv[1]).resolve(); root.mkdir(mode=0o700)',
+  'adapter=NoProvider()',
+  "app=OfficeWorkspace(root/'workspace',dict(model='offline-fixture',base_url='http://127.0.0.1:9/v1',requires_api_key=False,provider_adapter=adapter))",
+  'fixture=seed_docx_store(app.store)',
+  "(root/'seeded.json').write_text(json.dumps(fixture))",
+  "(root/'baseline.json').write_bytes(snapshot(app.store))",
+  'server=create_server(app)',
+  'print(json.dumps(dict(origin=server.origin,token=server.bootstrap_token,fixture=True)),flush=True)',
+  'try:',
+  ' server.serve_forever(poll_interval=0.01)',
+  'except KeyboardInterrupt:',
+  ' pass',
+  'finally:',
+  ' server.server_close(); app.close()',
+  " (root/'provider-attempts.json').write_text(json.dumps(adapter.calls))",
+ ].join('\n');
+ const server = spawn(python, targetOnly ? ['-u','-c',targetServer,fixtureRoot] : docxOnly ? ['-u','-c',docxServer,fixtureRoot] : ['examples/office-demo.py', '--output', fixtureRoot, ...(remainingOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly ? ['--acceptance'] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
+ const serverErrors=[];server.stderr.on('data',chunk=>serverErrors.push(String(chunk)));
  let browser;
  try {
   const launch = await new Promise((resolve, reject) => {
@@ -1050,14 +1905,19 @@ async function browserAcceptance() {
    assert.equal(cli([...args, '--confirm', preview.confirmation]).id, done.id);
    return done;
   };
-  if (remainingOnly || reverseOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly) {
+  if (targetOnly || docxOnly || documentOnly || remainingOnly || reverseOnly || previewOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly) {
    browser = await chromium.launch({headless:true,channel:'chrome'});
    const page = await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
+   if(targetOnly || documentOnly || docxOnly)await fs.writeFile(path.join(output,'runtime.json'),JSON.stringify({node:process.version,chrome:browser.version(),channel:'chrome',python},null,2));
    await page.goto(launch.origin+'/#'+launch.token);
    await page.waitForFunction(() => document.getElementById('model').textContent === 'offline-fixture');
    let result,filename;
-   if(composerOnly){result=await composerAcceptance(page,cli,fixtureRoot);filename='composer-result.json';}
+   if(targetOnly){result=await reportTargetAcceptance(page,cli,send,fixtureRoot);filename='report-target-result.json';}
+   else if(docxOnly){result=await docxStructureAcceptance(page,cli,fixtureRoot);filename='docx-structure-result.json';}
+   else if(documentOnly){result=await reportDocumentAcceptance(page,cli,send);filename='report-document-result.json';}
+   else if(previewOnly){result=await reportPreviewAcceptance(page,cli,send);filename='report-preview-result.json';}
+   else if(composerOnly){result=await composerAcceptance(page,cli,fixtureRoot);filename='composer-result.json';}
    else if(reviewOnly){result=await layoutReviewAcceptance(page);filename='layout-review-result.json';}
    else if(layoutOnly){result=await layoutAcceptance(page,cli);filename='layout-result.json';}
    else if(usabilityOnly){result=await usabilityAcceptance(page,cli);filename='usability-result.json';}
@@ -1202,6 +2062,30 @@ async function browserAcceptance() {
   if (browser) await browser.close();
   if (server.exitCode === null) {server.kill('SIGINT'); await Promise.race([once(server, 'exit'), new Promise(resolve => setTimeout(resolve, 5000))]);}
   if (server.exitCode === null) {server.kill('SIGTERM'); await once(server, 'exit');}
+  if(targetOnly || documentOnly || docxOnly)await fs.writeFile(path.join(output,'fixture.stderr'),serverErrors.join(''));
+  if(targetOnly && await fs.stat(path.join(fixtureRoot,'provider-requests.json')).then(()=>true,()=>false)){
+   const requests=JSON.parse(await fs.readFile(path.join(fixtureRoot,'provider-requests.json'),'utf8'));
+   const prompts=requests.map(r=>JSON.parse(r.messages.at(-1).content.split('\n').slice(1).join('\n')).request);
+   const filename=path.join(output,'report-target-result.json'),result=await fs.readFile(filename,'utf8').then(JSON.parse,()=>null);
+   if(result){assert.deepEqual(prompts,['CLI targeted','Browser targeted','Target failure','Target cancel'],'Exactly two replacement calls and two explicit failure/cancel calls.');result.provider_requests=requests.length;await fs.writeFile(filename,JSON.stringify(result,null,2));}
+   console.log(JSON.stringify({mode:'report-target-provider-readback',requests:requests.length,expected:4}));
+  }
+  if(docxOnly){
+   const attempts=JSON.parse(await fs.readFile(path.join(fixtureRoot,'provider-attempts.json'),'utf8'));
+   assert.deepEqual(attempts,[],'No provider request, including synthetic setup, is allowed.');
+   const filename=path.join(output,'docx-structure-result.json');
+   const result=await fs.readFile(filename,'utf8').then(JSON.parse,()=>null);
+   if(result){result.provider_requests=attempts.length;await fs.writeFile(filename,JSON.stringify(result,null,2));}
+   console.log(JSON.stringify({mode:'docx-structure-provider-readback',requests:attempts.length,expected:0}));
+  }
+  if((previewOnly || documentOnly) && await fs.stat(path.join(fixtureRoot,'provider-requests.json')).then(()=>true,()=>false)){
+   const requests=JSON.parse(await fs.readFile(path.join(fixtureRoot,'provider-requests.json'),'utf8'));
+   assert.equal(requests.length,2,'Only the two explicit CLI setup sends may call the provider.');
+   const filename=path.join(output,documentOnly?'report-document-result.json':'report-preview-result.json');
+   const result=JSON.parse(await fs.readFile(filename,'utf8'));result.provider_requests=requests.length;
+   await fs.writeFile(filename,JSON.stringify(result,null,2));
+   console.log(JSON.stringify({mode:documentOnly?'report-document-provider-readback':'report-preview-provider-readback',requests:requests.length,expected:2}));
+  }
  }
 }
 

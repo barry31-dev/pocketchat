@@ -63,6 +63,14 @@ call. Explicit retry after failure uses a new ID. A cancelled request retains
 its slot until its worker actually exits; no abrupt process kill or automatic
 resume. Restart classifies unfinished work as unknown. Confirmed old messages
 and report versions remain available; a report revision never overwrites them.
+Markdown downloads carry the selected report version and its source map before
+the unchanged body. Word downloads include the same version ID in document
+properties and a visible `Report version:` line. Select an older report card to
+export that version; a new revision must target the latest completed version.
+Word export uses the shared saved-report block boundaries for native simple
+tables, flat lists, six heading levels and literal fenced code. Unsupported
+tables remain complete literal text; the original Markdown is unchanged.
+See [the supported subset and limits](office-docx-export.md#structured-word-export-increment).
 The root is a private operator-owned directory; this is not an OS sandbox against
 another process with the same account privileges.
 
@@ -309,3 +317,81 @@ or search match closes it and focuses the chosen content. New chat restores
 the welcome shortcuts. Panel visibility is temporary; saved content and tab
 drafts use the existing storage rules. See [layout contract](chat-layout.md)
 for the implementation, reference limits and recorded verification.
+
+### Inspect an existing text copy
+
+Open **Materials & drafts** to reach each material row and its separate **View** button. A keyboard-closeable dialog shows
+full immutable text, its S label, bytes and complete SHA-256. Enter opens and
+Escape/Close returns. Text is not HTML; viewing does not select it or send a
+request. Conversation switches/newer View discard pending old results. Matching
+CLI: `materials show`; see [the CLI contract](cli.md#read-a-saved-material-copy).
+This does not enable PDF/DOCX reading or turn S labels into verified citations.
+
+### Preview an exact saved report version
+
+Open **Materials & drafts** and choose **Preview** on the desired report card.
+The dialog shows loading, then the exact saved version ID and report body.
+Historical versions remain readable. Close or Escape works during loading and
+after readback, returning to the card; reopening retries only the local read.
+Read errors appear in that preview. Closing, switching conversations or opening
+another preview discards older responses, and a mismatched conversation/version
+is refused before rendering. Temporary body and version metadata are cleared on
+close or navigation; saved reports and exports are retained. Viewing does not
+send, select sources, alter the draft or grant consent. Reload restores the
+existing tab draft under its usual rules and requires an explicit preview.
+See [the repair contract and evidence](review-report-preview-isolation-v1.json).
+
+### Inspect structure and saved text changes
+
+After a saved report **Preview** loads, choose **Structure & changes**. It reads
+that exact version's literal blocks, IDs and content digest, and compares actual
+text with its own saved predecessor. Added/removed/replaced/unchanged labels do
+not depend on color. The first version explains that it has no predecessor; a
+no-op revision has no text changes. Viewing does not send or change draft/consent.
+Close/Escape, navigation and newer previews discard pending old structure; errors
+stay in that preview, and the same action retries the local read. Closing clears
+temporary structure but keeps saved history and exports.
+
+Unique unchanged paragraph/table blocks keep their IDs through insertion or
+movement; ambiguous duplicate text gets fresh IDs. This is conservative text
+identity, not a semantic edit or citation-verification claim. The read refuses
+over 256 ancestors, 8 MiB cumulative UTF-8 bodies or 2048 blocks in any version
+without a partial model; the existing body preview and exports remain usable.
+The CLI's `report inspect` returns the same versioned model after restart, archive
+or backup recovery. See [the structure contract and limitations](office-text-subset.md#inspect-structure-and-actual-saved-version-changes).
+
+### Replace one selected saved block
+
+On the latest active report open **Preview → Structure & changes → Revise this
+block**. Separators cannot be selected. The composer shows the exact original
+block, version and digests; selection restores no send consent. If needed choose
+**Back up & enable block revisions**, which explicitly upgrades v5 to v6 after a
+validated durable pre-upgrade backup and readback. Older directories first use
+ordinary upgrade. Fresh workspaces remain v5.
+
+Write the replacement instruction, choose **Preview request**, inspect the exact
+provider payload, close it, then explicitly confirm and send. Target, draft,
+source, model or context changes invalidate the preview. Reload restores this
+page tab's target draft identity and revalidates the saved block; it never
+restores consent or sends automatically. **Leave block target** keeps draft text
+and sources, returning to whole-report revision with fresh review. Stale or
+unavailable targets refuse, never silently become whole-report rewrites. Historical
+and archived reports remain read-only.
+
+The provider returns a replacement fragment, labeled as such in the conversation.
+The separately saved full report is exact prefix + actual fragment + suffix,
+preserving unselected bytes and source/version lineage without whitespace cleanup.
+Preview, changes and Markdown/Word exports use this full immutable version. Identical
+replacement creates a version with no text changes. Empty, failed, truncated,
+cancelled or oversized assembly never promotes; preserve the draft and inspect
+the receipt before retry. Original-ID recovery reads the saved result even after
+model/latest-version changes.
+
+V6 data backups use `pocketchat-office-backup.v3`, retaining fragments, assembled
+reports, sources, project metadata, memory and summaries. Page-tab drafts remain
+outside backups. Restore to a new directory; returning to older code requires
+the pre-upgrade v5 backup in another directory, never a manual version downgrade.
+See [the CLI equivalent](cli.md#revise-one-exact-saved-report-block) and
+[the contract and evidence](review-report-target-revision-v1.json). This does not
+claim semantic matching, multi-range editing, verified prose/citations, binary
+reading or completion of full P3.

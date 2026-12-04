@@ -1,0 +1,152 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "5afcfae8f23744993ca78c29dc3be22c9f17fb55",
+  "review_status": "approved-no-actionable-findings",
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 1,
+  "round_decision": "review",
+  "round_scope": "full",
+  "findings": [],
+  "slice_contract": {
+    "goal": "Keep browser report previews bound to their exact saved conversation/version through delayed success/error, close, navigation and newer preview requests; preserve historical preview and the existing report/export loop.",
+    "not_doing": "No new report model, paragraph editing/diff, binary reading, request/provider behavior, CLI/API/schema/storage changes, broad UI redesign, release or bypass of denied GitHub writes.",
+    "write_scope": [
+      "pocketchat/office_static/app.js",
+      "pocketchat/office_static/index.html",
+      "tests/office_p1_browser.cjs",
+      "tests/test_office_report_preview.py",
+      "docs/office-web.md",
+      "docs/office-web.zh-CN.md",
+      "docs/review-report-preview-isolation-v1.json",
+      "CHANGELOG.md"
+    ],
+    "done_when": "Observe regression failures before runtime edits. A user can open an exact historical or current report from Materials & drafts, see loading and its version identity, close during loading, reopen after an error and reload without a stale body/error appearing. Newer preview and conversation switches invalidate older responses; mismatched CID/AID refuses before render. Viewing preserves drafts/consent/source selection and adds no provider request. Verify real Chrome at desktop and 320/390-pixel widths, the existing cross-client revision/export journey, matching VM/HTTP checks, independent review and exact-candidate CI.",
+    "evidence_location": "This record, existing browser/HTTP fixtures and private raw red/green/browser/CI artifacts.",
+    "budget_stop": "One browser report-preview repair package. Reuse verified parent source/export lifecycle evidence; no full local suite/build without a new concern. Stop conflicting writes or missing authority; record any uncovered acceptance explicitly.",
+    "rollback": "Ordinary revert of this additive browser preview repair and its matching tests/help; no stored state, migration, model side effect or source/version history changes."
+  },
+  "design": {
+    "alternatives": "A navigation lock for a read-only fetch would block ordinary conversation use. Aborting a fetch alone does not establish ownership of already-resolved callbacks. Adapt the existing material-viewer sequence and exact-identity guards, and retain native dialog focus behavior.",
+    "chosen_flow": "Open the native report dialog immediately with a loading status, track a per-preview sequence, and render only when the request still owns the open dialog/current conversation and returned CID/AID match. Close/switch/new-chat invalidates and clears the temporary body and version metadata. Errors belong only to that same live dialog. Preserve native historical read-only access, explicit Close/Escape and existing exports.",
+    "layout": "Real Chrome on the unchanged report dialog passed 320/390-pixel bounds. Existing CSS is preserved; add only accessible title, version metadata and loading/error status inside the native dialog."
+  },
+  "implementation_plan": [
+    "Extend the existing app-handler VM fixture and add its Python unittest entry; run only new report-preview cases against the unchanged app and retain meaningful failures.",
+    "Add the real loopback Chrome preview journey using controlled delayed view responses, native Close/Escape, exact version readback, reload, current-dialog navigation and phone bounds; observe its relevant failure before changing runtime.",
+    "Replace the inline async preview callback with one sequence/identity-bound view helper; hook close and restore/navigation invalidation, immediate loading, scoped metadata/status, and a narrow layout correction only if reproduced.",
+    "Run all existing app races, matching material/service/HTTP regressions and the preview plus reverse-export Chrome journeys once; verify provider counts, docs/lint/scope hashes and independent standard review.",
+    "Commit with published identity, non-force push the existing PR branch after remote-head readback, retain exact-candidate CI/PR receipts outside the source tree, and keep main integration/publication separate."
+  ],
+  "references": {
+    "source_type": "reverse-engineering finding (R)",
+    "status": "verified",
+    "scope": "Reuse the versioned synthesis M03/M04/M06/M08: ChatGPT R-G-STORE and R-G-FLOW, Claude R-C-RESTORE and R-C-FLOW; no new target run or original research.",
+    "decision": "Adapt durable results as the authority and browser previews as disposable projections of exact saved versions. Neither reference line proves JavaScript race isolation, report rendering or citation truth; local handler and Chrome evidence must supply those checks."
+  },
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27.0 arm64; CPython 3.9.6 and Node 22.23.4; unchanged app at candidate_base",
+      "command": "python3 -m unittest tests.test_office_report_preview -v",
+      "exit_code": 1,
+      "result": "Meaningful RED: one unittest executed all nine real-handler cases; 0/9 passed. Observed stale success replacing newer body, late report reopening after switch, old failure replacing current notice, old-card dispatch while opening, missing closeable loading/version identity, mismatch rendered and temporary content retained. No import/dependency failure."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Node 24.22.3, real headless Chrome 158.0.8127.89 and owned loopback fixture; CPython 3.12.16; unchanged app before runtime edit",
+      "command": "OFFICE_REPORT_PREVIEW_ONLY=1 node tests/office_p1_browser.cjs",
+      "exit_code": 1,
+      "result": "Observed missing exact version metadata and closeable loading in real Chrome; temporary report text was also retained by the old close path. Phone 320/390 bounds passed, so no CSS change. Later fixture timeouts and the old-body observation during the mismatch check did not isolate additional product behaviors and are not separate diagnoses. Exactly two explicit CLI setup provider requests. The meaningful stale/mismatched-response regressions are established by the separately observed real-handler VM RED, then by the corrected post-fix Chrome identity-refusal wait."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Node 24.22.3; real current app callbacks with controlled asynchronous I/O, not provider/rendering verification",
+      "command": "OFFICE_RACE_ONLY=1 node tests/office_p1_browser.cjs",
+      "exit_code": 0,
+      "result": "All 32 state-machine cases passed: nine new report-preview cases and 23 existing draft/upload/navigation/branch/receipt races."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.12.16 on macOS; Node 22.23.4 via Python subprocess test entry",
+      "command": "python -m unittest tests.test_office_report_preview tests.test_office_materials_browser tests.test_office_service tests.test_office_web -v",
+      "exit_code": 0,
+      "result": "28 tests passed in 13.527 seconds, no skips. Includes nine report handler cases, four material viewer races and shared-service/HTTP admission, ownership and exact-version lifecycle regressions."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Same Chrome/Node/optional-office Python runtime; owned delayed-response fixture only",
+      "command": "OFFICE_REPORT_PREVIEW_ONLY=1 node tests/office_p1_browser.cjs",
+      "exit_code": 0,
+      "result": "Six real-browser checks passed: historical identity, Enter/Escape focus return and retained draft/consent; 320/390 viewport bounds; close during loading and newer preview discarding an older success; late error after conversation switch; wrong CID refused and explicit reopen; reload retaining draft with consent revoked and exact saved preview. Zero page errors, only the two explicit CLI setup sends reached the synthetic provider. One earlier post-fix fixture assertion read loading before response processing; replaced network-idle assumption with an explicit identity-refusal DOM wait. Product code did not change for that fixture correction."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Same Chrome/Node/CPython runtime with python-docx 1.2.0; real cross-client report and download fixture",
+      "command": "OFFICE_REVERSE_EXPORT_ONLY=1 node tests/office_p1_browser.cjs",
+      "exit_code": 0,
+      "result": "Existing read/select/report/CLI revision/browser revision/reload journey passed; six exact-version Markdown/Word downloads with matching source maps, CLI/browser Markdown bytes and visible/core Word identifiers. Preview waits for the selected version identity, rather than merely visible loading. Earlier legacy fixture failed at empty loading body before this necessary wait adaptation. Synthetic provider repeats the second revision prose; semantic quality and a second substantive prose change are not verified."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.12.16; documentation and Ruff 0.17.3 CI rules",
+      "command": "python -m unittest tests.test_release_process_docs -v; ruff check --select E9,F pocketchat tests; git diff --check",
+      "exit_code": 0,
+      "result": "16 documentation guards passed in 0.028 seconds; all Ruff checks passed and whitespace clean. No full local suite/build repeated."
+    }
+  ],
+  "independent_review": {
+    "reviewer": "Dirac (fresh-context read-only agent)",
+    "depth": "standard",
+    "round": 1,
+    "decision": "Approved for exact-candidate CI and receipt preparation; no actionable findings.",
+    "source_type": "current code/tests/schema (C) and local run (V)",
+    "status": "verified",
+    "scope": "All eight staged paths against candidate_base and seven non-self hashes. Traced sequence/current-CID/opening/dialog ownership, CID/AID validation, scoped errors, Close/Escape/navigation/draft invalidation, historical reads and unchanged exports/source-view helper. Assessed all eight completion exits.",
+    "evidence_reviewed": "Qualified VM/Chrome RED; 32 handler cases; 28 focused tests; six Chrome checks; reverse-export journey; documentation, Ruff and whitespace logs. No suites or browser journeys rerun.",
+    "independent_checks": "Scope/index/worktree/hash assertions, base-to-VM-RED binding, unchanged source-helper comparison and staged whitespace check passed. Reopened all six supplied exports: Markdown matched CLI bytes, stored bodies and source maps; DOCX visible/core version IDs, source manifests and lineage matched. Preview fixture recorded exactly two synthetic setup requests.",
+    "limits": "No screenshot appearance, human usability, Word pagination, real-provider quality, second substantive revision transformation or full P3 acceptance. Delivery/maintenance still requires exact-candidate CI and authorized integration. No edits, commits, remote writes or provider calls by reviewer."
+  },
+  "unverified_scope": "Final-candidate CI and main integration pending. Local full suite/build, manual screenshot appearance, human usability, real-provider quality, a second substantive revision transformation, manual Word pagination, other local platforms, binary reading and full P2/P3 not run. No formal publication.",
+  "completion_exits": {
+    "entry": "Current browser Materials & drafts report-card Preview. CLI/API behavior unchanged; matching shared HTTP ownership and exact-version tests reused.",
+    "input": "An exact saved CID/AID, including historical/archived versions. Opening-state guard refuses stale card clicks and response CID/AID is verified before render.",
+    "usable_result": "Native accessible dialog shows loading, exact version identity and rendered saved body. Original preview/export pipeline remains usable across both clients.",
+    "failure_cancellation": "Close/Escape, new chat and conversation switching invalidate the sequence and clear temporary content; only the live dialog can show its read error. The local GET may finish; no claim of transport cancellation or model-side cancellation.",
+    "recovery": "Explicit reopen retries only the read. Real Chrome reload restores the existing tab draft without consent or model replay and can preview exact history again.",
+    "data_lifecycle": "Temporary body, status and version metadata cleared on close/navigation; no new persisted state, migration, deletion or report/source rewrite. Parent backup/archive/restore contracts unchanged.",
+    "verification_help": "Observed VM and real-browser failures precede runtime repair; matching tests, current-dialog Chrome fixtures and English/Chinese browser help record actual scope. Screenshot files retained but visual inspection not run in this client.",
+    "integration_maintenance": "Fresh independent standard review approved with no actionable findings; exact-candidate CI and authorized main integration pending. Final SHA/CI/main receipts external to the frozen tree. Ordinary revert preserves saved history; existing PR-write restriction is not bypassed."
+  },
+  "paths": [
+    "CHANGELOG.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/review-report-preview-isolation-v1.json",
+    "pocketchat/office_static/app.js",
+    "pocketchat/office_static/index.html",
+    "tests/office_p1_browser.cjs",
+    "tests/test_office_report_preview.py"
+  ],
+  "file_hashes": {
+    "CHANGELOG.md": "dc125b9960c0bdd21da63eed933cfaf599577ad6078ab8d23b5a71ebd2e4df81",
+    "docs/office-web.md": "91832f3f370ca63908b2a30cea3572f2194bc6849b980d028c1c28eb33ba75d5",
+    "docs/office-web.zh-CN.md": "185680a3180696869b66ff392d05f8a366421b81d368e4636fc83e04fc7cee83",
+    "pocketchat/office_static/app.js": "760a8b1b5ac4b4f7a5dfb24bccc66138acf1c802c3cf18afd09bd0da0d330cd1",
+    "pocketchat/office_static/index.html": "4781f9e6c8aecc5dce29e88554569406adbdcca4acbd2fe3b4f9328ba350c7aa",
+    "tests/office_p1_browser.cjs": "c22a8f135688a97549fcba247940917295bb6adaef018a3dba77726d76472f32",
+    "tests/test_office_report_preview.py": "e92d714c1dd45a5f356d399a3e9ff29e35416555de74c5f202a490f49f720995"
+  },
+  "candidate_binding": "Base SHA plus exact paths and non-self file hashes. Final commit/CI/remote receipts are retained outside the frozen source tree."
+}

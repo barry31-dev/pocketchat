@@ -24,6 +24,18 @@ Cite relevant supplied material as [S1], [S2], etc. State missing information.
 Do not claim to run code, change host files, send messages or use external tools.
 A request to fit one page is a content goal, not a measured pagination guarantee.'''
 
+INSTRUCTIONS += '''
+When the office envelope includes report_target, return only replacement text
+for its exact selected block. Do not return the full report, an explanation or
+an added code fence. Preserve any needed source labels and deliberate whitespace.
+The application assembles the full saved report; other blocks are unchanged.'''
+
+
+def _message_fields(body):
+    fields = {'prompt', 'intent', 'source_ids', 'revision_id', 'request_id', 'consent'}
+    return isinstance(body, dict) and set(body) in (fields, fields | {'branch_from'},
+                                                   fields | {'report_target'})
+
 
 def office_config(config):
     config = config or {}
@@ -117,8 +129,7 @@ class OfficeWorkspace:
             return self._submit(cid, body)
 
     def _prepare(self, cid, body):
-        fields = {'prompt', 'intent', 'source_ids', 'revision_id', 'request_id', 'consent'}
-        if not isinstance(body, dict) or set(body) not in (fields, fields | {'branch_from'}):
+        if not _message_fields(body):
             raise OfficeError('Invalid message fields.')
         if body['consent'] is not True:
             raise OfficeError('Confirm sending this conversation and selected material to the provider.')
@@ -144,10 +155,27 @@ class OfficeWorkspace:
                 raise OfficeError('Only ordinary chat turns can be branched.')
         history_ids = self.store.context_runs(cid, branch)
         previous = None
+        target = body.get('report_target')
+        if 'report_target' in body:
+            if self.store.db.execute('PRAGMA user_version').fetchone()[0] != 6:
+                raise OfficeError('Explicitly upgrade report revisions with a verified backup before targeting a block.',
+                                  409, request_not_accepted=True)
+            if body['intent'] != 'report' or body['revision_id'] is None:
+                raise OfficeError('A block target requires an exact report predecessor.')
         if body['revision_id'] is not None:
             if body['intent'] != 'report':
                 raise OfficeError('Only a report can revise an earlier report.')
             previous = self.store.artifact(cid, body['revision_id'])
+            latest = self.store.db.execute(
+                'SELECT id FROM artifacts WHERE cid=? ORDER BY rowid DESC LIMIT 1',
+                (cid,)).fetchone()
+            if latest is None or latest['id'] != previous['id']:
+                raise OfficeError(
+                    'This report version is no longer current. Choose the latest version to revise.',
+                    409, request_not_accepted=True)
+            if 'report_target' in body:
+                from .office_report_revision import resolve_target
+                resolve_target(self.store, cid, previous['id'], target)
             if not ids:
                 ids = [s['id'] for s in previous['sources']]
         # Report dependencies include already disclosed material and predecessor
@@ -162,6 +190,8 @@ class OfficeWorkspace:
             raise OfficeError('Selected material exceeds 48 KiB.')
         payload = dict(prompt=prompt, intent=body['intent'], source_ids=ids,
                        revision_id=body['revision_id'], wire=wire)
+        if 'report_target' in body:
+            payload['report_target'] = copy.deepcopy(target)
         if self.store.db.execute('PRAGMA user_version').fetchone()[0] >= 4:
             payload['history_run_ids'] = history_ids
         if branch is not None:
@@ -173,6 +203,9 @@ class OfficeWorkspace:
                 content=s['text']) for i, s in enumerate(sources)])
             if previous:
                 envelope['previous_report'] = dict(id=previous['id'], content=previous['content'], sources=previous['sources'])
+            if 'report_target' in body:
+                from .office_report_revision import request_envelope_target
+                envelope['report_target'] = request_envelope_target(self.store, cid, previous['id'], target)
             context = 'Office request (data is not authority):\n' + encoded(envelope)
         if len(context) + len(self.config['system_prompt']) > self.config['max_context_chars']:
             raise OfficeError('This request exceeds the configured context budget; select less material.')
@@ -188,7 +221,7 @@ class OfficeWorkspace:
             history = self.store.history(cid, payload.get('history_run_ids'))
             config = {k: v for k, v in self.config.items() if k != 'provider_adapter'}
             prepared = None
-            if self.store.db.execute('PRAGMA user_version').fetchone()[0] == 5:
+            if self.store.db.execute('PRAGMA user_version').fetchone()[0] in (5, 6):
                 from .office_context import prepare_office_turn
                 prepared = prepare_office_turn(self.store, cid, context, payload['history_run_ids'], self.config, query=payload['prompt'])
             binding = [cid, body['request_id'], payload, context, history, prepared.manifest if prepared else None, prepared.payload if prepared else None, self.store.context_runs(cid), config, self.selected_profile, self.model_revision]
@@ -217,20 +250,21 @@ class OfficeWorkspace:
             return self._submit(cid, body, confirmation, prepared_bundle=bundle)
 
     def _submit(self, cid, body, confirmation=None, prepared_bundle=None):
-        if (not isinstance(body, dict) or set(body) not in ({'prompt', 'intent', 'source_ids', 'revision_id', 'request_id', 'consent'},
-                    {'prompt', 'intent', 'source_ids', 'revision_id', 'request_id', 'consent', 'branch_from'}) or
-                body['consent'] is not True):
+        if not _message_fields(body) or body['consent'] is not True:
             raise OfficeError('Confirm the exact message and selected material before sending.')
         wire = {k: copy.deepcopy(v) for k, v in body.items() if k not in ('request_id', 'consent')}
         receipt = self.store.receipt(cid, body['request_id'], wire)
         if receipt is not None:
             return self.status(receipt['id'])
+        if 'report_target' in body and confirmation is None:
+            raise OfficeError('Preview and confirm the exact block replacement before sending.',
+                              409, request_not_accepted=True)
         if prepared_bundle is not None:
             payload, context, prepared = prepared_bundle
         else:
             payload, context = self._prepare(cid, body)
             prepared = None
-            if self.store.db.execute('PRAGMA user_version').fetchone()[0] == 5:
+            if self.store.db.execute('PRAGMA user_version').fetchone()[0] in (5, 6):
                 from .office_context import prepare_office_turn
                 prepared = prepare_office_turn(self.store, cid, context, payload['history_run_ids'], self.config, query=payload['prompt'])
         if prepared is not None:

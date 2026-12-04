@@ -44,6 +44,31 @@ class SharedOfficeTests(unittest.TestCase):
         self.addCleanup(client.close)
         return client
 
+    def test_material_snapshot_readback_is_owned_immutable_and_no_provider(self):
+        client = self.connect()
+        cid = self.app.store.create('Read sources')['id']
+        sid = self.app.store.add_source(cid, 'notes.md', '原始 <script>not executed</script>')['id']
+        prefix = '/api/conversations/' + cid + '/sources/'
+        old = client.request(prefix + sid)
+        self.assertEqual(old['conversation_id'], cid)
+        self.assertEqual(old['id'], sid)
+        self.assertEqual(old['citation'], 'S1')
+        self.assertEqual(old['text'], '原始 <script>not executed</script>')
+        self.assertEqual(old['bytes'], len(old['text'].encode()))
+        import hashlib
+        self.assertEqual(old['sha256'], hashlib.sha256(old['text'].encode()).hexdigest())
+        self.app.store.add_source(cid, 'notes.md', 'Changed copy')
+        self.assertEqual(client.request(prefix + sid), old)
+        self.app.store.archive(cid, True)
+        self.assertEqual(client.request(prefix + sid), old)
+        foreign = self.app.store.create('Other')['id']
+        for path in ('/api/conversations/' + foreign + '/sources/' + sid,
+                     prefix + 'f'*32, prefix + 'bad'):
+            with self.assertRaises(OfficeError):
+                client.request(path)
+        self.assertEqual(self.adapter.calls, [])
+        self.assertEqual(self.app.store.get(cid)['runs'], [])
+
     def test_shared_conversation_report_old_version_and_backup(self):
         client = self.connect()
         self.assertTrue(client.remote)
@@ -63,6 +88,101 @@ class SharedOfficeTests(unittest.TestCase):
         backup = client.request('/api/backup', {})
         self.assertIn(c['id'].encode(), backup)
         self.assertEqual(len(self.adapter.calls), 2)
+
+    def test_markdown_export_binds_version_and_source_map_across_restart(self):
+        client = self.connect()
+        conversation = client.request('/api/conversations', {'title': 'Source identity'})
+        source = client.request('/api/conversations/%s/sources' % conversation['id'],
+                                {'name': 'notes```report.md', 'text': 'Sales: 12'})
+        body = dict(prompt='Draft', intent='report', source_ids=[source['id']],
+                    revision_id=None, request_id='request-export-identity', consent=True)
+        run = client.request('/api/conversations/%s/runs' % conversation['id'], body)
+        self.app.wait(run['id'], 3)
+        artifact = self.app.store.get(conversation['id'])['artifacts'][0]
+        route = '/api/conversations/%s/artifacts/%s/md' % (conversation['id'], artifact['id'])
+        first = client.request(route)
+
+        for expected in (artifact['id'], source['id'], source['sha256'], 'S1', 'notes```report.md'):
+            with self.subTest(expected=expected):
+                self.assertIn(expected.encode('utf-8'), first)
+        self.assertIn(b'````json', first)
+        self.assertTrue(first.endswith(b'# First [S1]'))
+
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(2)
+        self.app.close()
+        self.app = OfficeWorkspace(self.root, self.config)
+        self.server = create_server(self.app)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        reopened = self.connect()
+        self.assertEqual(reopened.request(route), first)
+
+    def test_stale_report_predecessor_is_refused_before_run_or_provider_call(self):
+        client = self.connect()
+        conversation = client.request('/api/conversations', {'title': 'Version lineage'})
+        cid = conversation['id']
+        source_id = client.request(
+            '/api/conversations/%s/sources' % cid,
+            {'name': 'notes.md', 'text': 'Revenue: 12'})['id']
+        first = client.request('/api/conversations/%s/runs' % cid, dict(
+            prompt='Draft report', intent='report', source_ids=[source_id],
+            revision_id=None, request_id='report-first', consent=True))
+        self.app.wait(first['id'], 3)
+        old_id = self.app.store.get(cid)['artifacts'][0]['id']
+        second = client.request('/api/conversations/%s/runs' % cid, dict(
+            prompt='Revise report', intent='report', source_ids=[],
+            revision_id=old_id, request_id='report-second', consent=True))
+        self.app.wait(second['id'], 3)
+        latest_id = self.app.store.get(cid)['artifacts'][0]['id']
+        self.assertNotEqual(old_id, latest_id)
+
+        stale = dict(prompt='Revise the old version', intent='report', source_ids=[],
+                     revision_id=old_id, request_id='report-stale', consent=True)
+        run_count = self.app.store.db.execute(
+            'SELECT count(*) FROM runs WHERE cid=?', (cid,)).fetchone()[0]
+        artifact_ids = [row['id'] for row in self.app.store.get(cid)['artifacts']]
+        with self.assertRaisesRegex(OfficeError, 'no longer current') as preview_error:
+            client.request('/api/conversations/%s/preview' % cid, stale)
+        self.assertEqual(preview_error.exception.status, 409)
+        with self.assertRaisesRegex(OfficeError, 'no longer current') as run_error:
+            client.request('/api/conversations/%s/runs' % cid, stale)
+        self.assertEqual(run_error.exception.status, 409)
+
+        self.assertEqual(len(self.adapter.calls), 2)
+        self.assertEqual(self.app.store.db.execute(
+            'SELECT count(*) FROM runs WHERE cid=?', (cid,)).fetchone()[0], run_count)
+        self.assertEqual([row['id'] for row in self.app.store.get(cid)['artifacts']], artifact_ids)
+        self.assertEqual(client.request(
+            '/api/conversations/%s/artifacts/%s/view' % (cid, old_id))['id'], old_id)
+        self.assertIn(b'# First', client.request(
+            '/api/conversations/%s/artifacts/%s/md' % (cid, old_id)))
+
+    def test_stale_confirmed_revision_is_definitively_not_accepted(self):
+        client = self.connect()
+        cid = self.app.store.create('Confirmation race')['id']
+        first = self.app.submit(cid, dict(
+            prompt='Draft', intent='report', source_ids=[], revision_id=None,
+            request_id='confirmed-first', consent=True))
+        self.app.wait(first['id'], 3)
+        old_id = self.app.store.get(cid)['artifacts'][0]['id']
+        body = dict(prompt='Keep this draft', intent='report', source_ids=[],
+                    revision_id=old_id, request_id='confirmed-stale', consent=True)
+        prefix = '/api/conversations/' + cid
+        proof = client.request(prefix + '/preview', body)['confirmation']
+        second = self.app.submit(cid, dict(body, request_id='confirmed-second'))
+        self.app.wait(second['id'], 3)
+        artifacts = self.app.store.get(cid)['artifacts']
+        runs = self.app.store.db.execute('SELECT count(*) FROM runs').fetchone()[0]
+        with self.assertRaisesRegex(OfficeError, 'no longer current') as error:
+            client.request(prefix + '/confirmed', dict(message=body, confirmation=proof))
+        self.assertEqual(error.exception.status, 409)
+        self.assertTrue(error.exception.request_not_accepted)
+        self.assertEqual(len(self.adapter.calls), 2)
+        self.assertEqual(self.app.store.get(cid)['artifacts'], artifacts)
+        self.assertEqual(self.app.store.db.execute(
+            'SELECT count(*) FROM runs').fetchone()[0], runs)
 
     def test_receipt_recovery_and_conflicting_request_content(self):
         c = self.app.store.create('Same request')

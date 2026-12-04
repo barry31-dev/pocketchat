@@ -1,0 +1,275 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "d979b2a5e86c1cd3a840f55715b7a6f8a18360ef",
+  "review_status": "approved-no-actionable-findings",
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 3,
+  "round_scope": "new-diff",
+  "findings": [],
+  "slice_contract": {
+    "goal": "Complete the existing text-report delivery route by combining the reviewed Markdown identity, stale-revision and literal-DOCX candidates, binding optional Word output to its saved version, and demonstrating cross-client revision and exact-version exports.",
+    "not_doing": "Binary input, new storage formats, PDF export, templates, new provider behavior, real-provider quality claims or formal publication. P2 and full P3 remain incomplete.",
+    "write_scope": [
+      "pocketchat/office_docx.py",
+      "pocketchat/office_service.py",
+      "tests/test_office_docx.py",
+      "tests/test_office_cli.py",
+      "tests/test_office_service.py",
+      "tests/office_p1_browser.cjs",
+      "docs/office-text-subset.md",
+      "docs/office-docx-export.md",
+      "docs/office-web.md",
+      "docs/office-web.zh-CN.md",
+      "docs/cli.md",
+      "docs/cli.zh-CN.md",
+      "docs/review-p3-text-delivery-v1.json",
+      "CHANGELOG.md"
+    ],
+    "done_when": "Focused tests observe the integration mismatch and missing Word version identity before correction; real loopback browser/CLI fixtures create a report, revise across clients and download selected immutable versions; saved versions survive restart, failure/cancellation preserve history, and the complete combined candidate receives proportionate independent review. Remote integration is separately recorded.",
+    "evidence_location": "This record, existing source review records, matching tests and private command/browser artifacts.",
+    "budget_stop": "One bounded text-delivery package; preserve checkpoints and record any unavailable tool, permission or verification. Do not reopen binary parser experiments or bypass repository permissions.",
+    "rollback": "Revert delivery changes normally; no workspace migration, downgrade, source rewrite or repeated provider side effect."
+  },
+  "references": {
+    "source_type": "reverse-engineering finding (R)",
+    "status": "verified",
+    "scope": "Reuse of the versioned synthesis only: ChatGPT R-G-CTX/R-G-STORE/R-G-FLOW and Claude R-C-CTX/R-C-RESTORE/R-C-FLOW; M01/M03/M04/M08.",
+    "decision": "Adapt explicit selection, immutable version lineage and recorded-outcome recovery. Neither reference line proves office-format identity, rendering, citation correctness or quality; local fixtures supply the bounded evidence. No new target execution or original research revalidation."
+  },
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27.0 arm64; CPython 3.12.16; python-docx 1.2.0; real CLI subprocesses",
+      "command": "python -m unittest tests.test_office_cli.OfficeCLITests.test_docx_export_preserves_literal_markers_in_exact_saved_versions -v",
+      "exit_code": 1,
+      "result": "Observed RED twice before the corresponding corrections: first one test/two subtest failures at the obsolete raw-Markdown equality assertion; after adapting metadata/body expectations, one test/two subtest failures at the missing Word core identifier. No import failures or skips."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Same macOS/CPython/office-extra runtime; shared service, real CLI processes, Word files and docs guard",
+      "command": "python -m unittest tests.test_office_docx tests.test_office_cli tests.test_office_service tests.test_release_process_docs -v",
+      "exit_code": 0,
+      "result": "69 tests passed in 21.477 seconds; no skips. Covers old/new exact Word identity, literal markers, source history, exclusive export, Markdown restart identity, stale confirmation and pending/draft recovery."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Same runtime; existing office request, store and backup lifecycle",
+      "command": "python -m unittest tests.test_office tests.test_office_store tests.test_office_backup -v",
+      "exit_code": 0,
+      "result": "109 tests passed in 5.075 seconds; no skips. Covers cancellation/worker ownership, truncated results, foreign sources, confirmed input, restart unknown receipts, archive/restore and preserved source/version backup lineage."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27.0 arm64; Node 24.22.3; headless Chrome 158.0.8127.89 against an owned loopback fixture; CPython 3.12.16/python-docx 1.2.0",
+      "command": "OFFICE_REVERSE_EXPORT_ONLY=1 OFFICE_PYTHON=<office-extra interpreter> OFFICE_OUTPUT=<private evidence directory> node tests/office_p1_browser.cjs",
+      "exit_code": 0,
+      "result": "Browser report, CLI revision, browser second revision and reload passed. Six selected-version downloads across three saved versions; browser/CLI Markdown bytes and exact source maps agree. Actual Word files reopen with matching core/visible version IDs and source digests; no page errors. Synthetic provider only; screenshot captured but no manual layout acceptance claimed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Ruff 0.17.3; repository CI rule selection; all product/tests Python files",
+      "command": "ruff check --select E9,F pocketchat tests",
+      "exit_code": 0,
+      "result": "All checks passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Changed bilingual guidance and all public docs; CPython 3.12.16",
+      "command": "python -m unittest tests.test_release_process_docs.ReleaseProcessDocsTests.test_public_docs_do_not_link_to_internal_paths -v; git diff --check",
+      "exit_code": 0,
+      "result": "Public documentation guard passed after guidance changes; whitespace check clean."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Twenty-one combined changed paths and twenty non-self content hashes; static source and public docs",
+      "command": "python inline scope/hash/JSON/link/privacy assertions; git diff --check",
+      "exit_code": 0,
+      "result": "Exact changed-path set and all hashes match; 93 relative local links resolve; JSON, conflict-marker, private-path/token and whitespace checks clean."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Owned Chrome fixture provider request log; no live provider",
+      "command": "python inline request-count and predecessor/source-map readback",
+      "exit_code": 0,
+      "result": "Exactly three requests: original report, revision of the original ID, then revision of the middle ID. Each carries exactly two selected sources. Six saved browser exports recorded; no implicit send or extra request observed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Independent standard integration-delta review; saved browser and CLI artifacts",
+      "result": "No actionable findings; reviewer independently reopened all six downloaded files and matched all twenty source hashes. Final metadata only was completed after approval."
+    }
+  ],
+  "unverified_scope": "Exact final committed-candidate CI and main integration pending. Full local product suite/build, real-provider quality, human acceptance, a second substantive revision transformation, manual Word pagination, other local platforms, binary reading and formal publication not run. Original parent CI does not cover this delivery delta.",
+  "paths": [
+    "CHANGELOG.md",
+    "docs/chat-office-roadmap.zh-CN.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/office-document-boundary-decision.md",
+    "docs/office-docx-export.md",
+    "docs/office-text-subset.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/review-docx-literal-emphasis-v1.json",
+    "docs/review-p3-stale-revision-v1.json",
+    "docs/review-p3-text-delivery-v1.json",
+    "docs/review-p3-text-export-v1.json",
+    "docs/review-p3-text-subset-contract-v1.json",
+    "pocketchat/office.py",
+    "pocketchat/office_docx.py",
+    "pocketchat/office_service.py",
+    "tests/office_p1_browser.cjs",
+    "tests/test_office_cli.py",
+    "tests/test_office_docx.py",
+    "tests/test_office_service.py"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "round_decision": "review",
+  "source_candidates": [
+    {
+      "sha": "471c59235736f940057445207ae8b42336023ad8",
+      "scope": "Complete 13-path text-export and stale-revision candidate",
+      "reviewer_id": "01a23bad-b286-7343-94e4-6bec3eab9072",
+      "review_status": "approved-no-actionable-findings",
+      "verification": "Independent standard review of complete source diff and both merge parents; exact-source GitHub run 46950790055 has seven successful jobs. This does not cover the new delivery delta."
+    },
+    {
+      "sha": "96d141d9658bf57756133bc7ebfca21e97f4ea50",
+      "scope": "Six-path DOCX literal marker maintenance",
+      "reviewer_id": "01a23594-94b1-7ce1-9b81-683cab63b16b",
+      "review_status": "approved-no-blocking-findings",
+      "verification": "Reuse of the original full six-path source review and exact-source seven-job GitHub run 46831007895; no claim of a repeated original review."
+    }
+  ],
+  "operational_limits": [
+    {
+      "action": "merge PR #86 at 96d141d9658bf57756133bc7ebfca21e97f4ea50 through the existing GitHub CLI",
+      "status": "refused",
+      "result": "GitHub GraphQL returned Resource not accessible by personal access token (mergePullRequest); no merge occurred. No alternate credential or direct-main bypass attempted."
+    },
+    {
+      "action": "read main required-status-check protection",
+      "status": "unverified",
+      "result": "GitHub API returned HTTP 403. Seven observed workflow jobs are not presented as independently inspected branch-protection requirements."
+    },
+    {
+      "action": "resolve a fresh test environment from the package index",
+      "status": "unavailable",
+      "result": "Package-index connection timed out. Used the existing bundled CPython/python-docx runtime and cached pinned Ruff; no credential or account changes."
+    }
+  ],
+  "reviewed_files": [
+    {
+      "path": "CHANGELOG.md",
+      "sha256": "55dc1c6a4cc26a2a2688c73be6f32b88d01f05136a3f1087ee0480ea3aa6d564"
+    },
+    {
+      "path": "docs/chat-office-roadmap.zh-CN.md",
+      "sha256": "054d009e255d3a126d8c4b01ba25df821e7b0f1cf5f8661c3c4dc242c50ba8fa"
+    },
+    {
+      "path": "docs/cli.md",
+      "sha256": "3610fad6d0986e249c41a4f74ae9a66f607be069c3c0c16ea0c9d1e9de09de89"
+    },
+    {
+      "path": "docs/cli.zh-CN.md",
+      "sha256": "7111110e94f767b6fdd2682f35dd6e038865c34ff5a892eebb8317fa464981cb"
+    },
+    {
+      "path": "docs/office-document-boundary-decision.md",
+      "sha256": "1fab520ff02d124a592fae66d43eb7572aed26bb3df8571161c3d279600a306d"
+    },
+    {
+      "path": "docs/office-docx-export.md",
+      "sha256": "444ebe390ddeca9a2eff853f0dbe784f12d4ac02354b93f13d7aec033dc5d134"
+    },
+    {
+      "path": "docs/office-text-subset.md",
+      "sha256": "bc2aaa8918f4744ab40b3f64dc830a519acad11e4b78291525404f496054f567"
+    },
+    {
+      "path": "docs/office-web.md",
+      "sha256": "9e523ba905fc967db2cd61f4f1e578fe405aa533741b2642791555a7a0f6610c"
+    },
+    {
+      "path": "docs/office-web.zh-CN.md",
+      "sha256": "5addf261029cc890eff40576a6cefe2cb498a84ffa32fdbf26df351293371542"
+    },
+    {
+      "path": "docs/review-docx-literal-emphasis-v1.json",
+      "sha256": "eb71b0b536026cccfd8d7e411627709c6241c5ec2520ab1953e16d0b4bd8f788"
+    },
+    {
+      "path": "docs/review-p3-stale-revision-v1.json",
+      "sha256": "4cb4c8fa04511908ba50696344662fb76909709b3804e724303d564d77a4a27c"
+    },
+    {
+      "path": "docs/review-p3-text-export-v1.json",
+      "sha256": "61faf4df5a1c3fb2b104be19a72b064a7e3c5fe078e46e51ebfed4dfcfc588f6"
+    },
+    {
+      "path": "docs/review-p3-text-subset-contract-v1.json",
+      "sha256": "5c3ac5c194b7e4aa65a2abc71d7d817c93d5117225e6609089b978a05711a93d"
+    },
+    {
+      "path": "pocketchat/office.py",
+      "sha256": "419944617fbfeaa64914be84e2de2efe7054193fc910e72f76a0795311bd7e93"
+    },
+    {
+      "path": "pocketchat/office_docx.py",
+      "sha256": "cc2b162548bfef0397fb398ac82039aea7dd93f41e90cf2ed4471b530f95acfe"
+    },
+    {
+      "path": "pocketchat/office_service.py",
+      "sha256": "5bed7f52c8d1093aec1524376ea1a7f37e32807abfeb5dc673f6dc6c8efa3255"
+    },
+    {
+      "path": "tests/office_p1_browser.cjs",
+      "sha256": "ac80f69310a4254d6ae228690c12394f1c44daf69588c275c28dab6f62619cb3"
+    },
+    {
+      "path": "tests/test_office_cli.py",
+      "sha256": "acf26b4f51c110239130c866509890a0440c940824a0026e15d7cfb5fe6f8179"
+    },
+    {
+      "path": "tests/test_office_docx.py",
+      "sha256": "e78701705ccb45b894a6a7237685ad4504402129318867e7f1a609dfd09e2da6"
+    },
+    {
+      "path": "tests/test_office_service.py",
+      "sha256": "e7ff5bca9ca39125ea21003aacdf2b448939ed85feb11a0b6becf470765b437d"
+    }
+  ],
+  "reviewed_diff_sha256": "9352e390133d4ad14ce3e22ef00ae7ae3d6e6099e7572a9d9fbceb2920cf56af",
+  "review_history": [
+    {
+      "reviewer_id": "01a23bad-b286-7343-94e4-6bec3eab9072",
+      "phase": "complete-13-path-parent-candidate",
+      "candidate_sha": "471c59235736f940057445207ae8b42336023ad8",
+      "status": "approved-no-actionable-findings",
+      "coverage": "Entire source candidate against d979b2a, both merge parents/resolution, applicable contracts, source records, export metadata, stale confirmation, receipt-before-admission recovery and exact-source seven-job CI. No source edits or broad suite reruns."
+    },
+    {
+      "reviewer_id": "01a23bad-b286-7343-94e4-6bec3eab9072",
+      "phase": "new-integration-delta-only",
+      "status": "approved-no-actionable-findings",
+      "coverage": "All eleven unstaged paths plus this new delivery record; interactions with both approved parents; all twenty non-self hashes and the exact twenty-one-path aggregate. Independently reopened all six browser artifacts, compared three Markdown files to CLI bytes and checked all three Word core/visible IDs and manifests. Reused raw red/green and lint logs; static syntax, links, whitespace and privacy checks passed. No repeated full review or suite.",
+      "reviewed_diff_sha256": "9352e390133d4ad14ce3e22ef00ae7ae3d6e6099e7572a9d9fbceb2920cf56af",
+      "security_and_rollback": "Exact stored artifact ID is supplied by the existing read route; optional import refusal and exclusive output behavior retained; no new stored data, provider permission, binary-input or migration boundary. Ordinary revert preserves workspace data.",
+      "limitations": "Synthetic first and second revision prose is identical: distinct saved identity/lineage are verified, not a second substantive prose transformation. Dependency-unavailable behavior comes from the retained forced-refusal test, not this dependency-installed browser run. Final review metadata is author-completed."
+    }
+  ]
+}
