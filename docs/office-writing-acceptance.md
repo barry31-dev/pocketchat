@@ -121,3 +121,13 @@ layout; the observed samples address only their recorded configuration.
 
 Rollback: ordinary revert of guidance; keep every saved artifact, source,
 request receipt and backup. No workspace migration or history rewrite.
+
+### Integration checkpoint (2026-12-04)
+
+PR #91 candidate `4f66e25d6d5db9690855cbffb4c894fe817fd424` received all seven
+successful checks in workflow run `47253037865`. A single normal merge attempt
+then returned `GraphQL: Resource not accessible by personal access token
+(mergePullRequest)`; no merge commit was created. The PR remains open, so this
+records candidate CI as verified while main integration remains blocked. No
+alternate account, credential, API path or retry was used. Under the plan's
+serial P0 → S1 → S2 sequence, dependent S2 work has not started.
