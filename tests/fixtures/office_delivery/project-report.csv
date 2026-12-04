@@ -1,0 +1,7 @@
+metric,value,unit,status
+project,Cedar pilot,,active
+budget,20000,EUR,approved
+spent,12000,EUR,recorded
+usage,60,percent,provided ratio not a new calculation
+next milestone,2026-12-15,date,planned
+risk,access request unresolved,,open

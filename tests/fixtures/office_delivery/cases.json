@@ -1,0 +1,137 @@
+{
+  "schema": "pocketchat-office-delivery-samples.v1",
+  "synthetic": true,
+  "quality_scope": "Independent sample facts; text matching alone is not semantic acceptance.",
+  "cases": [
+    {
+      "template": "email",
+      "source": "email.txt",
+      "audience": "Pilot customer",
+      "tone": "formal",
+      "brief": "Write an English email draft about the revised delivery date. Preserve the explicit acknowledgement request and mark missing names and commitments. Do not send it.",
+      "target_terms": [
+        "message",
+        "reason",
+        "delivery"
+      ],
+      "required_facts": [
+        "2026-12-09",
+        "2026-12-11",
+        "blocking acceptance test"
+      ],
+      "missing_facts": [
+        "recipient name",
+        "sender name",
+        "compensation",
+        "further delivery promise"
+      ],
+      "round_one": "Make this selected block more concise and considerate. Preserve its facts, dates, source labels and missing information. Return only the replacement block.",
+      "round_two": "Shorten the whole email for a busy customer. Retain the old and revised dates, supplied reason and acknowledgement request. Keep unknown names and compensation explicitly missing; add no promises."
+    },
+    {
+      "template": "weekly-report",
+      "source": "weekly-report.md",
+      "audience": "Team leads",
+      "tone": "concise",
+      "brief": "Write an English weekly report. Preserve the reporting period, three work items and exact owner/date gaps.",
+      "target_terms": [
+        "risk",
+        "blocked",
+        "deployment"
+      ],
+      "required_facts": [
+        "2026-12-01",
+        "2026-12-04",
+        "12",
+        "Morgan",
+        "Casey",
+        "access request"
+      ],
+      "missing_facts": [
+        "deployment owner",
+        "deployment date"
+      ],
+      "round_one": "Reword this selected risk block as an actionable next step. Do not assign an owner or date that was not supplied. Preserve other facts and source labels; return only the replacement block.",
+      "round_two": "Rewrite the whole report as a short management summary. Keep all three work items, period, count and named owners. Explicitly retain the missing deployment owner and date."
+    },
+    {
+      "template": "meeting-minutes",
+      "source": "meeting-minutes.txt",
+      "audience": "Meeting participants",
+      "tone": "neutral",
+      "brief": "Write English meeting minutes from the bilingual notes. Distinguish the settled decision from the pending retention question. Keep both actions and their known or missing deadlines.",
+      "target_terms": [
+        "action",
+        "Lin",
+        "Alex"
+      ],
+      "required_facts": [
+        "2026-12-03",
+        "Lin",
+        "Alex",
+        "2026-12-08",
+        "current export format",
+        "retention"
+      ],
+      "missing_facts": [
+        "retention decision",
+        "Alex deadline"
+      ],
+      "round_one": "Clarify this selected actions block. Keep Lin responsible for migration notes by 2026-12-08 and Alex responsible for reviewing retention options with no supplied deadline. Keep source labels; return only the replacement block.",
+      "round_two": "Reorganize the whole minutes so the decision, pending question and two actions are easy to scan. Keep the date, participants and deadlines. Do not turn the retention question into a decision."
+    },
+    {
+      "template": "project-report",
+      "source": "project-report.csv",
+      "audience": "Project sponsor",
+      "tone": "formal",
+      "brief": "Write an English project report using only the supplied CSV facts. Treat the 60 percent ratio as supplied evidence. Mark unsupported objectives, owners or dates rather than inventing them.",
+      "target_terms": [
+        "risk",
+        "access"
+      ],
+      "required_facts": [
+        "20000",
+        "12000",
+        "60",
+        "EUR",
+        "2026-12-15",
+        "access request"
+      ],
+      "missing_facts": [
+        "risk owner",
+        "risk resolution date"
+      ],
+      "round_one": "Clarify this selected risk block without adding an owner, resolution date, new number or calculation. Preserve source labels; return only the replacement block.",
+      "round_two": "Add a brief executive conclusion to the whole report. Preserve all budget/spending figures, EUR units, supplied 60 percent ratio, planned milestone and unresolved access risk. Explicitly mark the missing risk owner and resolution date."
+    },
+    {
+      "template": "proposal",
+      "source": "proposal.md",
+      "audience": "Operations manager",
+      "tone": "concise",
+      "brief": "Write an English proposal. Recommend option A according to the stated spending priority while retaining option B and its time advantage. Preserve the success criterion and all supplied cost/time facts; explicitly mark missing benefits and owner.",
+      "target_terms": [
+        "approach",
+        "recommend",
+        "option A"
+      ],
+      "required_facts": [
+        "8000",
+        "12000",
+        "10",
+        "6",
+        "EUR",
+        "five",
+        "2 minutes"
+      ],
+      "missing_facts": [
+        "financial benefits",
+        "projected savings",
+        "implementation owner"
+      ],
+      "round_one": "Explain this selected recommendation in plainer language. Preserve the spending priority, stated facts, source labels and missing benefits. Do not invent savings or an implementation owner; return only the replacement block.",
+      "round_two": "Rewrite the whole proposal for a nontechnical audience. Keep both options, all costs and durations, the recommendation rationale and the five-reviewer/two-minute success criterion. Keep financial benefits, savings and owner explicitly missing."
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+Project: Cedar pilot handover.
+The delivery date moves from 2026-12-09 to 2026-12-11.
+Reason: a blocking acceptance test remains unresolved.
+No recipient name, sender name, compensation or further delivery promise has been supplied.
+The draft must request acknowledgement of the revised date.
