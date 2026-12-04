@@ -13,6 +13,10 @@
 当前任务、独占范围和批准在 [slice queue](slice-queue.md)、其引用 issue 或任务审查记录；
 发布只查 [release ledger](release-ledger.md)。本页不复制实时状态、租约或第二份发布记录。
 
+**2026-12-04 版本规划入口**：[Office Delivery／文稿交付版](superpowers/plans/2026-12-04-office-delivery-next-version.md)
+将 P3／A10–A12 收敛为下一功能版本，列明后续源码基线、既有候选整合、真实内容验收、
+Word／PDF 与资料清理的依赖、停止条件和回退；它不改变本页原基线状态表，也不代表实现或发布。
+
 ## 1. 先校准现状，避免重复建设
 
 本次静态读取基线：`fdf823f6227ad000f3aae584a1db5fa0f94029eb`。

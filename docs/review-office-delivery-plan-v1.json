@@ -1,0 +1,103 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "paths": [
+    "docs/chat-office-roadmap.zh-CN.md",
+    "docs/review-office-delivery-plan-v1.json",
+    "docs/superpowers/plans/2026-12-04-office-delivery-next-version.md"
+  ],
+  "candidate_base": "afd713562e480ab439a45c1bd8512c68dd72f263",
+  "categories": [
+    "docs"
+  ],
+  "tier": "low",
+  "review_depth": "quick",
+  "rounds": 1,
+  "round_decision": "review",
+  "round_scope": "new-diff-only",
+  "scope": "Documentation-only next functional version plan for the approved P3 text-authoring and delivery boundary; no product, package version, queue, publication ledger or automation changes.",
+  "review_status": "approved-planning-only",
+  "findings": [],
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS; CPython 3.9.6; three documentation paths",
+      "command": "python3 - (inline documentation scope/link/hash/privacy/acceptance assertions)",
+      "exit_code": 0,
+      "result": "Exact three-path docs-only scope; 35 local links resolve; two content hashes match; privacy and placeholder scans clean. Roadmap differs only by the four-line discovery pointer; existing acceptance definitions and the original snapshot remain byte-identical."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.9.6; existing documentation/process guards only",
+      "command": "python3 -m unittest tests.test_release_process_docs -v",
+      "exit_code": 0,
+      "result": "16 documentation/process guards passed in 0.028s. No product tests/build or acceptance performed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Tracked documentation diff at candidate base",
+      "command": "git diff --check",
+      "exit_code": 0,
+      "result": "No whitespace errors. New-file whitespace is checked separately when staged."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "2026-12-04 Asia/Shanghai; named repository refs and PR87 readback only",
+      "command": "git ls-remote origin refs/heads/main refs/heads/codex/report-writing-templates refs/heads/codex/p3-text-contract; gh pr view 87 --json number,title,state,baseRefName,headRefName,headRefOid,mergeStateStatus,statusCheckRollup",
+      "exit_code": 0,
+      "result": "main d979b2a5e86c1cd3a840f55715b7a6f8a18360ef; writing afd713562e480ab439a45c1bd8512c68dd72f263; parent 8c5bdcc703f0b5e190ae6ce985495a96c2709ba8. PR87 OPEN, base main, seven successful jobs in run47214331968 at the parent head. No external write or retry of prior denied actions."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "All proposed version implementation and acceptance, full product tests/build/install, real-provider quality, Word/PDF rendering, new cleanup operations, cross-platform acceptance, new candidate CI, integration and formal publication: not run.",
+      "result": "Planning only; proposed work remains unimplemented and unaccepted."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "All three staged documentation files; macOS; pre-commit",
+      "command": "git diff --cached --check; git diff --cached --name-only",
+      "exit_code": 0,
+      "result": "No whitespace errors. Exact three-document scope; no media, archives, .DS_Store, code, package-version, queue or release-ledger changes."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Independent QUICK review; three documentation files",
+      "command": "Fresh-context read-only review and bounded JSON/link/hash/whitespace/acceptance checks",
+      "exit_code": 0,
+      "result": "Approved with no findings, within the scope and limits in review_history. Final review/check metadata is author-recorded afterward; plan and roadmap content were not changed after approval."
+    }
+  ],
+  "reference_consumption": {
+    "source_type": "reverse-engineering finding (R)",
+    "status": "verified",
+    "scope": "Bounded reuse of the repository synthesis dated 2026-12-01, its studied-product/version limits, M01-M08 and both named research lines; source-document inspection only.",
+    "limits": "Original proprietary archives, target execution and refreshed third-party documentation were not read or run for this plan. Neither reference line proves prose quality, PDF isolation, layout or deletion correctness."
+  },
+  "unverified_scope": "All proposed version implementation and acceptance, full product tests/build/install, real-provider quality, Word/PDF rendering, new cleanup operations, cross-platform acceptance, new candidate CI, integration and formal publication: not run.",
+  "source_hashes": {
+    "docs/chat-office-roadmap.zh-CN.md": "ea50999b7068f1cf8b9163f0ec333bdc67f91cb20bbc0534290858e1dcc2bad3",
+    "docs/superpowers/plans/2026-12-04-office-delivery-next-version.md": "a2f70f429bfe0dc0f55eb359f033fbea10e4064d0d840580437f7fcf37b36fcd"
+  },
+  "review_history": [
+    {
+      "reviewer_id": "01a23e76-2ad3-7500-b091-b94a036071d3",
+      "round": 1,
+      "depth": "quick",
+      "decision": "approved-no-findings",
+      "scope": "Full three-file planning candidate; independent fresh-context read-only review.",
+      "result": "No actionable findings. Complete-user-outcome, scope, budgets, P0/S1-S4/RC dependencies, A10-A12, additive v1.3 semantics, failure/recovery/lifecycle and both reference-line limits reviewed. JSON parses; 35 local links resolve; no trailing whitespace; two content hashes match; original A10-A12 unchanged. No product tests/build, provider requests, app access or file edits. Remote CI/integration and proposed product behavior not independently verified."
+    }
+  ],
+  "reviewed_evidence": [
+    "C: current source version, office CLI/store/export boundaries and existing feature review receipts inspected at candidate_base; static inspection is not a new product pass.",
+    "R: both research lines reused through the repository synthesis, with studied-product/version limits and M08 evidence gaps; no fresh research or competitor execution.",
+    "Project interpretation: recommend the additive v1.3 Office Delivery milestone, serial P0/S1-S4/RC scope, explicit binary-input exclusions, fixed acceptance samples, budgets and rollback.",
+    "V: named remote readbacks and documentation-only checks recorded separately above; historical fixture-backed checks do not establish prose quality or Office rendering."
+  ]
+}
