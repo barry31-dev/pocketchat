@@ -1,6 +1,6 @@
 # Five-document writing acceptance
 
-## Contract and baseline
+## Initial acceptance contract and baseline
 
 Goal: evaluate the existing five writing briefs with independent synthetic facts,
 one exact-block revision and one whole-document revision per document. This is
@@ -63,3 +63,61 @@ Failure/cancellation and request-recovery regressions reuse their existing
 recorded scope. The new acceptance checks source/version identity after
 cross-client use, service restart and new-directory restore. MD and optional
 DOCX readback here do not close PDF, actual Office pagination, cleanup or full P3.
+
+## S1 writing fidelity follow-up (2026-12-04)
+
+P0 is complete at main 3e13a88c915e53faaea489ba64bdcb85710b3870, with
+seven successful jobs in run 47247866977; see the
+[integration receipt](review-office-delivery-integration-v1.json). This follow-up
+contract narrows the actual acceptance failures within the approved S1 scope.
+
+Goal: make the existing editable writing brief explicitly distinguish desired
+requirements from established capabilities, and request translated headings and
+labels when the user asks for one output language. Preserve the actual failed
+initial outputs and use an explicit message-body selector for the email check.
+
+Not doing: deterministic factual or language scoring, automatic correction,
+repeated generation until acceptance, new providers, translations of proper
+names/identifiers or source quotations, schema changes, new UI, PDF or cleanup.
+The product still produces drafts whose claims require user review.
+
+Exclusive write scope: pocketchat/office_writing.py; tests/test_office_writing.py;
+docs/office-writing-briefs.md; docs/office-writing-acceptance.md;
+docs/review-office-writing-fidelity-v1.json. A bounded fixture-selector correction
+may change tests/fixtures/office_delivery/cases.json; retain the original case
+facts and the initial results in review-office-writing-acceptance-v1.json.
+
+Done checks: first add a failing prompt-contract regression at the actual
+composed/previewed request boundary, covering single-language headings/labels
+and requirements versus confirmed capability in recommendations/tables. The
+regression proves emitted guidance, not model compliance. Keep composition
+unsent, preserve source data and user brief verbatim, and verify existing
+UTF-8 bounds and no automatic retries. Apply the smallest shared-composer text
+change. Run only the matching writing/client tests and lint.
+
+Real acceptance: because all five briefs share the changed composer, conduct
+one new serial five-case pass with the same independent facts and fixed existing
+route: five first drafts plus one exact-block and one whole revision per case.
+Use a fresh isolated workspace and distinct request IDs. Before each block
+request, inspect the exact selected block against the intended case target; the
+email block must contain both delivery dates and the blocking-test explanation,
+not its subject. Preview and confirm using existing clients, preserve receipts,
+then read all fifteen MD/DOCX exports and reopen/restore the new workspace.
+Independently review all fifteen actual contents. Do not remove, overwrite or
+reinterpret the original fifteen failed/diagnostic versions. One re-evaluation
+only, 120 seconds per request and no retry/fallback/model switch. Stop an
+unknown/failed case and inspect its receipt; any repeated quality failure keeps
+S1 incomplete rather than adding another blind generation.
+
+Evidence: original initial-run record remains unchanged; the fidelity review
+records the actual RED/GREEN, exact source hashes, new real-run identities,
+export/recovery checks, independent findings and precise not-run scopes.
+Neither a green prompt test nor a traceable source marker proves prose quality.
+
+References: reuse ChatGPT R-G-CTX/R-G-FLOW and Claude R-C-CTX/R-C-RESTORE from the
+versioned synthesis, adapting M01/M04 frozen context and immutable versions.
+Neither line proves output-language fidelity, requirement grounding or office
+layout; the observed samples address only their recorded configuration.
+
+Rollback: ordinary revert of guidance; keep every saved artifact, source,
+request receipt and backup. No workspace migration or history rewrite.

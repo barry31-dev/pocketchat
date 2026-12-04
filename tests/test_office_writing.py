@@ -78,6 +78,37 @@ class WritingBriefTests(unittest.TestCase):
         self.assertEqual(self.app.store.list(), before)
         self.assertEqual(self.adapter.calls, [])
 
+    def test_preview_keeps_source_facts_and_explicit_language_and_requirement_guidance(self):
+        cases = [
+            ('meeting-minutes', 'Write English minutes from the bilingual notes.',
+             'Pending / 待定: retention period; no decision or deadline supplied.'),
+            ('proposal', 'Write an English proposal comparing the supplied options.',
+             'Priority: an editable guide. Option A: EUR 8000, 10 working days. '
+             'The option capability is not confirmed.'),
+        ]
+        for choice, brief, evidence in cases:
+            with self.subTest(template=choice):
+                cid = self.app.store.create('Fidelity ' + choice)['id']
+                source = self.app.store.add_source(cid, 'facts.txt', evidence)
+                prompt = self.writing(self.fields(template=choice, brief=brief))['prompt']
+                body = dict(prompt=prompt, intent='report', source_ids=[source['id']],
+                            revision_id=None, request_id='fidelity-' + choice, consent=True)
+                preview = self.app.preview(cid, body)
+                envelope = json.loads(preview['message'].split('\n', 1)[1])
+                self.assertEqual(envelope['sources'][0]['content'], evidence)
+                self.assertIn(json.dumps(brief, ensure_ascii=False), envelope['request'])
+                self.assertIn(preview['message'], preview['prepared_payload']['messages'][-1]['content'])
+                for guidance in (
+                    'Translate headings, labels and descriptions into the requested language',
+                    'unless bilingual output was requested',
+                    'A requirement is not evidence that an option satisfies it',
+                    'including in recommendations and tables',
+                ):
+                    with self.subTest(guidance=guidance):
+                        self.assertIn(guidance, envelope['request'])
+                self.assertEqual(self.app.store.get(cid)['artifacts'], [])
+        self.assertEqual(self.adapter.calls, [])
+
     def test_invalid_choice_fields_and_utf8_bounds_refuse_without_mutation(self):
         self.writing()
         invalid = [dict(template='unknown'), dict(template=[]), dict(tone='angry'), dict(tone=[]),

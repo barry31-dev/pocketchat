@@ -1,0 +1,689 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "1159e8fbf01fcbf63d6c66784d8d2777c6f1ce87",
+  "commit_or_candidate_sha": "self",
+  "slice_contract": "docs/office-writing-acceptance.md#s1-writing-fidelity-follow-up-2026-12-04",
+  "paths": [
+    "docs/office-writing-acceptance.md",
+    "docs/office-writing-briefs.md",
+    "docs/review-office-writing-fidelity-v1.json",
+    "pocketchat/office_writing.py",
+    "tests/fixtures/office_delivery/cases.json",
+    "tests/test_office_writing.py"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 2,
+  "review_status": "approved-technical-diff-and-real-sample-acceptance; candidate-ci-pending",
+  "findings": [],
+  "scope": "S1 actual-output failures: shared editable prompt guidance for output-language labels and requirements versus confirmed capabilities, plus explicit email body selection in the acceptance harness.",
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython3.12.16; two actual preview envelopes; before composer change",
+      "command": "python -m unittest tests.test_office_writing.WritingBriefTests.test_preview_keeps_source_facts_and_explicit_language_and_requirement_guidance -v",
+      "exit_code": 1,
+      "result": "Eight missing-guidance assertion failures; selected evidence and original user briefs remain in the actual preview. This prompt-contract regression is not deterministic model-quality validation."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython3.12.16; matching writing/client/process checks",
+      "command": "python -m unittest tests.test_office_writing tests.test_office_cli tests.test_release_process_docs -v",
+      "exit_code": 0,
+      "result": "56 tests passed in16.135s, including existing browser handlers, actual CLI confirmation/recovery, failure/cancellation and UTF-8 request bounds."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Isolated QA venv; ruff0.17.3 matching repository CI version",
+      "command": "python -m ruff check --select E9,F pocketchat/office_writing.py tests/test_office_writing.py; git diff --check",
+      "exit_code": 0,
+      "result": "All checks passed. Neither shell ruff nor the base Python module was installed; the pinned development checker was installed only into a private disposable QA venv, with no project dependency change."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Fixed existing route and synthetic facts, changed shared composer source hash",
+      "command": "Fresh isolated browser first-email request, explicit-resume original receipt, then existing CLI preview/confirm/recovery for remaining operations",
+      "exit_code": 0,
+      "result": "Five drafts plus ten revisions; exactly fifteen one-attempt completed request/response/terminal traces and fifteen snapshots. Each selected block explicitly inspected; raw-prefix + provider-fragment + raw-suffix equality and source/predecessor identity verified."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "All fifteen saved versions and thirty generated files",
+      "command": "Exact MD envelope/body comparison; reopen actual DOCX; compare core/visible version, frozen manifest and ordered body word tokens",
+      "exit_code": 0,
+      "result": "15/15 MD exact bodies;15/15 DOCX identity, manifest and body token readbacks pass. Rendering not run."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Owned synthetic schema6workspace with five conversations/fifteen versions",
+      "command": "Snapshot; reopen service; restore into new directory; compare exact snapshot bytes",
+      "exit_code": 0,
+      "result": "Both reopened and restored snapshots byte-identical; original source/version identities retained."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "Word/PDF visual rendering, PDF exports, cleanup, other providers/operating systems and final RC",
+      "result": "This S1 checkpoint does not close A11/A12 or the full version."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Fresh-context manual semantic review of these fifteen actual outputs against independent fixture facts",
+      "command": "Read all fifteen actual contents and explicit selected targets against the five fact sheets",
+      "exit_code": 0,
+      "result": "All15pass; content, source traceability, requested target changes and whole rewrites satisfy this sample. Review does not cover exports, trace/recovery, A11/A12 or general model quality."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Six-file final candidate only",
+      "command": "JSON/link/privacy/whitespace/hash/scope checks; git diff --cached --check; git diff --cached --name-only",
+      "exit_code": 0,
+      "result": "Exact six paths, five content hashes, four relative links, unchanged independent case facts/briefs, and clean privacy/whitespace/media/archive checks. Final reviewer/check metadata recorded by author afterward."
+    }
+  ],
+  "review_history": [
+    {
+      "reviewer_id": "01a23ed5-2c8d-7593-bc64-530179865b3c",
+      "round": 1,
+      "depth": "standard",
+      "scope": "Five-path technical diff, follow-up contract, actual RED/GREEN logs and source preservation",
+      "decision": "approved-technical-only",
+      "result": "No actionable findings. Six guidance lines preserve existing request/source/consent/UTF-8 behavior, with no scoring or retry mechanism. Tests prove emitted guidance only; semantic acceptance remains pending independent fifteen-output evaluation. No tests, lint, provider, app, network or config access by reviewer."
+    },
+    {
+      "reviewer_id": "01a23ee0-96c8-7723-b05b-700ae276555a",
+      "round": 1,
+      "depth": "standard",
+      "scope": "Independent fifteen-output semantic acceptance only; separate from source review",
+      "decision": "all-fifteen-pass",
+      "result": "All required facts and missing-field boundaries preserved; intended selected blocks and whole rewrite aims satisfied. Source markers are traceability only. Freeze/result base and changed-source hash match. No writes, tests, provider, app, network or configuration access."
+    },
+    {
+      "reviewer_id": "01a23ee0-96c8-7723-b05b-700ae276555a",
+      "round": 2,
+      "depth": "standard",
+      "scope": "Final evidence-record metadata only; no repeated semantic/source review",
+      "decision": "approved-no-findings",
+      "result": "Six-path scope, five content hashes, equivalent baseline trees, freeze/result/export identities and usage totals agree. Exactly15uniquecompletedone-attemptrequests; rejected email label target reused original first draft with no resend. Evidence types and statuses separate, no privacy leak or A11/A12/general-quality claim."
+    }
+  ],
+  "delivery": {
+    "implementation": "verified-at-recorded-layer",
+    "acceptance": "A10 passed for five recorded synthetic cases at fixed route/source; A11/A12 not complete",
+    "integration": "not performed",
+    "overall_version": "active and incomplete",
+    "S1": "sample-acceptance-complete; candidate integration and CI pending",
+    "candidate_ci": "not run"
+  },
+  "source_freeze": {
+    "base": "1b579674db64d12ef4bbe7d9b75dc0d37759d83c",
+    "main_source_equivalent": "3e13a88c915e53faaea489ba64bdcb85710b3870",
+    "changed_source": "pocketchat/office_writing.py",
+    "sha256": "6e7c5aca18c17707f68dd9c6e7c7ad1d0ba34fe0e86dd97cdfa97ce283bd04d4",
+    "fixtures_sha256": {
+      "tests/fixtures/office_delivery/project-report.csv": "1e96d4c2b8fd7a635691e934477c62466b316d3d505bde580453f422f891b93a",
+      "tests/fixtures/office_delivery/email.txt": "f1badfdefc03601679284aee2ea4e2ee06853a8859588a69caeb14c404773816",
+      "tests/fixtures/office_delivery/meeting-minutes.txt": "e130b2fe3fca6252bcc71a17846a0fe9dc8767fecf4d91e3d4812ed5abfdf21c",
+      "tests/fixtures/office_delivery/weekly-report.md": "60f00b88e6b74afbe3818bddef35f2796b3f57660a964536bac08c3908f8b6c2",
+      "tests/fixtures/office_delivery/cases.json": "34fb119fd439b0d88882ad15fdcac1558e4f7f9e61a1c9ae9d186bb8a62f64f3",
+      "tests/fixtures/office_delivery/proposal.md": "c6b008881564ecd5038b9f2c07e187addd1b1c918a6fc61b34469f407c37fd20"
+    }
+  },
+  "source_hashes": {
+    "docs/office-writing-acceptance.md": "c4df7b64727126e9eb3690ac3ac3fb4a64dc40ed49515c3587cf9406829c84ed",
+    "docs/office-writing-briefs.md": "48a0b71fad730a1d785b2bde1caf3f8aeea9b8a36f9227066c95708b716538b5",
+    "pocketchat/office_writing.py": "6e7c5aca18c17707f68dd9c6e7c7ad1d0ba34fe0e86dd97cdfa97ce283bd04d4",
+    "tests/fixtures/office_delivery/cases.json": "34fb119fd439b0d88882ad15fdcac1558e4f7f9e61a1c9ae9d186bb8a62f64f3",
+    "tests/test_office_writing.py": "109512d47edd468399d42a565bf7cd86b3bb83fe1bbd0250fb8c2a8744241329"
+  },
+  "real_route": {
+    "source_type": "local run (V)",
+    "status": "verified",
+    "os": "macOS-27.0-arm64-arm-64bit",
+    "python": "3.12.16 (main, Oct 26 2026, 13:59:40) [Clang 23.1.3 ]",
+    "requested_model": "wb-cn:deepseek-v4.1-flash",
+    "trace_response_model": "wb-cn:deepseek-v4.1-flash",
+    "upstream_model_identity": "unknown; adapter trace label is not independently attested",
+    "configured_timeout_seconds": 120,
+    "requests": 15,
+    "request_snapshots": 15,
+    "retry_max_attempts": 1,
+    "tools_enabled": false,
+    "reported_usage_total": {
+      "input_tokens": 26927,
+      "output_tokens": 18273,
+      "cache_read_tokens": 2688,
+      "cache_write_tokens": 24239
+    },
+    "cases": [
+      {
+        "template": "email",
+        "conversation_id": "43e741c2abde4553a7baf59b88bb539b",
+        "run_ids": [
+          "290e20c302874580b55a3b8625c7fca8",
+          "ddf8c732a3354870b4d2d78c9f0794bc",
+          "99a2151370ca44a3b4badd2e36a19cd5"
+        ],
+        "version_ids": [
+          "03f1b226c82c429dad9deccc5824078d",
+          "7556f740e37b4ab4aa50d275eeaed73d",
+          "5f0c3617383f4b59ac4a06dab96a3fae"
+        ],
+        "selected_block": {
+          "id": "b_d44b4b97b53d725a8d5d84892d819e3cb7553cd8552af35272b91d62ee5ea0a4",
+          "kind": "paragraph",
+          "start": 202,
+          "end": 429,
+          "text": "This email sets out the revised delivery date for the Cedar pilot handover. The delivery date has moved from 9 December 2026 to 11 December 2026. The reason for the change is that a blocking acceptance test remains unresolved.\n"
+        },
+        "unchanged_outside_block": true
+      },
+      {
+        "template": "weekly-report",
+        "conversation_id": "efeb79b22e35415e8ccfd5e3d87c32d4",
+        "run_ids": [
+          "af81f8d71b9e473a89cdf51e97acdf54",
+          "9ae290426f0e4d929aa846384e344b4f",
+          "a22d82617a224088a41c85e22f169f02"
+        ],
+        "version_ids": [
+          "7e1f966901a54933a20ed1375470d1a3",
+          "5b1a912ca2c4493595e65d32be385e97",
+          "5f638d48fbff400996d8211b17e3066f"
+        ],
+        "selected_block": {
+          "id": "b_c2108bd95dd829797a61efba832adc2e4f19adb18dff2de3d4f2cb211a6f8c23",
+          "kind": "list",
+          "start": 382,
+          "end": 529,
+          "text": "- Deployment remains blocked until the access request is resolved [S1].\n- The source does not identify a deployment owner or deployment date [S1].\n"
+        },
+        "unchanged_outside_block": true
+      },
+      {
+        "template": "meeting-minutes",
+        "conversation_id": "2bb3c9fd6ec8444291efa5e727313481",
+        "run_ids": [
+          "d455e058695f4fbdaa47773afad4fd48",
+          "c4712c1592304664a01612a6009a8ab3",
+          "e12efe4fefaa49b29f358ab4f085595c"
+        ],
+        "version_ids": [
+          "31b90ecc0331430faeeb7629a89551d9",
+          "eceb2c4431cd44b39c4e20bbca11dc17",
+          "800b9bebecff40ff9f5794ee70e217d2"
+        ],
+        "selected_block": {
+          "id": "b_76b9812d4610cf1ea299e9fd319dda2aa3de7e587542be882d6cd6518ee2ce5a",
+          "kind": "table",
+          "start": 364,
+          "end": 556,
+          "text": "| Action | Owner | Deadline | Status |\n|---|---|---|---|\n| Prepare migration notes | Lin | 2026-12-08 | Assigned [S1] |\n| Review retention options | Alex | Not supplied [S1] | Assigned [S1] |\n"
+        },
+        "unchanged_outside_block": true
+      },
+      {
+        "template": "project-report",
+        "conversation_id": "0b2ef1d32be747809f34b84ee6263626",
+        "run_ids": [
+          "484ffd3065344c71945dad2bdd478802",
+          "c94d813402404bf8b564411e45ed42fa",
+          "9d47760d011a427e94927000e255ab9a"
+        ],
+        "version_ids": [
+          "4706aebe04804c948e90b06682cd8a3c",
+          "fdb82099386d4a36a457dc3155a13151",
+          "8e6cd40b8b034a69ab5b93837a74c568"
+        ],
+        "selected_block": {
+          "id": "b_3be768d1a9d8dca38b0199c02158647fa87e3bd4cbef5c618608e23b9c32b4c2",
+          "kind": "table",
+          "start": 1604,
+          "end": 1776,
+          "text": "| Risk | Status | Impact | Mitigation | Owner | Source |\n|---|---|---|---|---|---|\n| Access request unresolved | Open | Not supplied | Not supplied | Not supplied | [S1] |\n"
+        },
+        "unchanged_outside_block": true
+      },
+      {
+        "template": "proposal",
+        "conversation_id": "4e4b2bb442ff462cb70a0a4ab03460e2",
+        "run_ids": [
+          "806d4b68949b493496adc185106c3138",
+          "4c47fed7e2b84b199b3d544bbfaebf3f",
+          "9ee107317f6a48c49c7147af79a5d209"
+        ],
+        "version_ids": [
+          "2d7e09a691904102b65583def9e81d1c",
+          "58974aff0ed445ef927634918f19442e",
+          "214fa88c1ed341e5ae36595861600a7d"
+        ],
+        "selected_block": {
+          "id": "b_0a250c15bf6d1da83fab9c61d76893833f92d95bb4f3f1daa5b93ae7b31055dc",
+          "kind": "paragraph",
+          "start": 413,
+          "end": 550,
+          "text": "Recommend **Option A** on the stated spending priority. Option A has a cost of **EUR 8,000** and a duration of **10 working days** [S1].\n"
+        },
+        "unchanged_outside_block": true
+      }
+    ],
+    "backup_sha256": "df29b77afdb88e401e35d2c9983b784a18ae7e2540ac5936923a7c0bad27c8bd",
+    "backup_bytes": 496156,
+    "reopen_equal": true,
+    "restore_equal": true
+  },
+  "exports": [
+    {
+      "template": "email",
+      "version_id": "03f1b226c82c429dad9deccc5824078d",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "b52c610bab3343e3b3d6ecb0fc6a50b1",
+          "name": "email.txt",
+          "sha256": "f1badfdefc03601679284aee2ea4e2ee06853a8859588a69caeb14c404773816"
+        }
+      ],
+      "md": {
+        "bytes": 1327,
+        "sha256": "2a06f2af60737d0a7f739eab172fe4a921b05b66764b8d71eadf5df744243c86"
+      },
+      "docx": {
+        "bytes": 37601,
+        "sha256": "d962ae0efc470f002a210a2e01f150adba861f908ad1556153594a09831b02fe"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "email",
+      "version_id": "7556f740e37b4ab4aa50d275eeaed73d",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "b52c610bab3343e3b3d6ecb0fc6a50b1",
+          "name": "email.txt",
+          "sha256": "f1badfdefc03601679284aee2ea4e2ee06853a8859588a69caeb14c404773816"
+        }
+      ],
+      "md": {
+        "bytes": 1305,
+        "sha256": "922c354dd59fc47e9a4826c3fb695e91c2cd436e33c5df1ff4fd3d0ffeba86b8"
+      },
+      "docx": {
+        "bytes": 37610,
+        "sha256": "68595bf4fa24ea13288b092ee4fa53ea61606009330b31683e2f65edcc9dc8f5"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "email",
+      "version_id": "5f0c3617383f4b59ac4a06dab96a3fae",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "b52c610bab3343e3b3d6ecb0fc6a50b1",
+          "name": "email.txt",
+          "sha256": "f1badfdefc03601679284aee2ea4e2ee06853a8859588a69caeb14c404773816"
+        }
+      ],
+      "md": {
+        "bytes": 1126,
+        "sha256": "4bec29b724ab75864381b7135592b319e650637e4fe0bf495390b0942c7926b2"
+      },
+      "docx": {
+        "bytes": 37443,
+        "sha256": "19b47f5b11bd1730465ee01d4ef78c01f304fe6129bfa1185eb19dcd4e528e48"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "weekly-report",
+      "version_id": "7e1f966901a54933a20ed1375470d1a3",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "d1cac7d12a8549a497be9fc1b6006a95",
+          "name": "weekly-report.md",
+          "sha256": "60f00b88e6b74afbe3818bddef35f2796b3f57660a964536bac08c3908f8b6c2"
+        }
+      ],
+      "md": {
+        "bytes": 1225,
+        "sha256": "8e25092ba867a057da29f032b67bd646269fecd22d131392f4aecbfa5cf87102"
+      },
+      "docx": {
+        "bytes": 37549,
+        "sha256": "6c882a6b966429be94a4a91f1ad70053b3fe7e602fc5e685cf2505567f9134f2"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "weekly-report",
+      "version_id": "5b1a912ca2c4493595e65d32be385e97",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "d1cac7d12a8549a497be9fc1b6006a95",
+          "name": "weekly-report.md",
+          "sha256": "60f00b88e6b74afbe3818bddef35f2796b3f57660a964536bac08c3908f8b6c2"
+        }
+      ],
+      "md": {
+        "bytes": 1301,
+        "sha256": "2def400f1c0b865d3a0b177d9c241fef3f11cdabed3370d585d63a20bb8b9c37"
+      },
+      "docx": {
+        "bytes": 37558,
+        "sha256": "0c23be9fd1043342e465bbd0104b179f385e6539fe894b0d64dbee2842511d22"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "weekly-report",
+      "version_id": "5f638d48fbff400996d8211b17e3066f",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "d1cac7d12a8549a497be9fc1b6006a95",
+          "name": "weekly-report.md",
+          "sha256": "60f00b88e6b74afbe3818bddef35f2796b3f57660a964536bac08c3908f8b6c2"
+        }
+      ],
+      "md": {
+        "bytes": 933,
+        "sha256": "ffc94a7842d49555b4f82f2bb56a07eb77403108cad8318f8f63c8a879d4da02"
+      },
+      "docx": {
+        "bytes": 37421,
+        "sha256": "d98aa595803518957d245aa7be1e3736a2e75263e75f07b1137151d6e9246770"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "meeting-minutes",
+      "version_id": "31b90ecc0331430faeeb7629a89551d9",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "5661a6cfc6e8404cb5230aa478405cd7",
+          "name": "meeting-minutes.txt",
+          "sha256": "e130b2fe3fca6252bcc71a17846a0fe9dc8767fecf4d91e3d4812ed5abfdf21c"
+        }
+      ],
+      "md": {
+        "bytes": 992,
+        "sha256": "8d3b35e08d2d9a549829ec885473aefe3ac2242b4070796d442dbc7cba5792f1"
+      },
+      "docx": {
+        "bytes": 37805,
+        "sha256": "1d86a8b12153338010c541ab15ff27156d4753b6993f613dba26c58ad1068b70"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "meeting-minutes",
+      "version_id": "eceb2c4431cd44b39c4e20bbca11dc17",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "5661a6cfc6e8404cb5230aa478405cd7",
+          "name": "meeting-minutes.txt",
+          "sha256": "e130b2fe3fca6252bcc71a17846a0fe9dc8767fecf4d91e3d4812ed5abfdf21c"
+        }
+      ],
+      "md": {
+        "bytes": 1083,
+        "sha256": "a0848b80a72b0aa98a31613bf1bc8efc54d7d81ce1e417f168873e52e999401f"
+      },
+      "docx": {
+        "bytes": 37833,
+        "sha256": "b6f69a2868f6b75a8b15de65cc6db86787c7c7cbc39b4a3a28c1b5b3ccd894bb"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "meeting-minutes",
+      "version_id": "800b9bebecff40ff9f5794ee70e217d2",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "5661a6cfc6e8404cb5230aa478405cd7",
+          "name": "meeting-minutes.txt",
+          "sha256": "e130b2fe3fca6252bcc71a17846a0fe9dc8767fecf4d91e3d4812ed5abfdf21c"
+        }
+      ],
+      "md": {
+        "bytes": 1457,
+        "sha256": "41c2f399cfb4f4eb7f4d9b243a2ddc77ac50c19db6e0811d5580f71fb1c73038"
+      },
+      "docx": {
+        "bytes": 38028,
+        "sha256": "8c98ad51eefb0cdeadf07583b32b044d65fc836d71aa2f0c46b21d8e9e53bd7e"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "project-report",
+      "version_id": "4706aebe04804c948e90b06682cd8a3c",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "92793883ce874f0fb4c7d54869174c0a",
+          "name": "project-report.csv",
+          "sha256": "1e96d4c2b8fd7a635691e934477c62466b316d3d505bde580453f422f891b93a"
+        }
+      ],
+      "md": {
+        "bytes": 2771,
+        "sha256": "8b997ffa320d1ec55f813589ec2084438d17fe39b346a6645a8a223d261c8d93"
+      },
+      "docx": {
+        "bytes": 38637,
+        "sha256": "5e86ce126be42789289dff8aaaede7a1ec367025fe2c1125a589a2e3417154b4"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "project-report",
+      "version_id": "fdb82099386d4a36a457dc3155a13151",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "92793883ce874f0fb4c7d54869174c0a",
+          "name": "project-report.csv",
+          "sha256": "1e96d4c2b8fd7a635691e934477c62466b316d3d505bde580453f422f891b93a"
+        }
+      ],
+      "md": {
+        "bytes": 2794,
+        "sha256": "9c3fe72471b62becf787f63226f20ef2b1e3254ba079181df860733d34d0e9c4"
+      },
+      "docx": {
+        "bytes": 38638,
+        "sha256": "33ff78ca2de9dd2ee8894f450af5776d3d36482269c28adcb639367ae77c94c8"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "project-report",
+      "version_id": "8e6cd40b8b034a69ab5b93837a74c568",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "92793883ce874f0fb4c7d54869174c0a",
+          "name": "project-report.csv",
+          "sha256": "1e96d4c2b8fd7a635691e934477c62466b316d3d505bde580453f422f891b93a"
+        }
+      ],
+      "md": {
+        "bytes": 4087,
+        "sha256": "d8903aca114bdb661452387fd7e0615cbfd52b6faab91b6d4aa21e7b650467e0"
+      },
+      "docx": {
+        "bytes": 39036,
+        "sha256": "4069ffb9a3fa7402eb3b2956882d19b41c95cadb2ccbdd3170cf6747b1e3591c"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "proposal",
+      "version_id": "2d7e09a691904102b65583def9e81d1c",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "7570f7dedf394b7180234f3b5beca20e",
+          "name": "proposal.md",
+          "sha256": "c6b008881564ecd5038b9f2c07e187addd1b1c918a6fc61b34469f407c37fd20"
+        }
+      ],
+      "md": {
+        "bytes": 3644,
+        "sha256": "f566e222efc1ac0533b307d53f0e367af7b3d90a5c74555eaf6fa3481faddd7d"
+      },
+      "docx": {
+        "bytes": 38791,
+        "sha256": "37ab3d7c7870f65b04299fb49fe7405b1157c68ca8dbf6c03bc99afa540d8a7c"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "proposal",
+      "version_id": "58974aff0ed445ef927634918f19442e",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "7570f7dedf394b7180234f3b5beca20e",
+          "name": "proposal.md",
+          "sha256": "c6b008881564ecd5038b9f2c07e187addd1b1c918a6fc61b34469f407c37fd20"
+        }
+      ],
+      "md": {
+        "bytes": 3923,
+        "sha256": "dd96715dca3637fdf3642799d11158c375258a090f3017034444239946a484bf"
+      },
+      "docx": {
+        "bytes": 38851,
+        "sha256": "4da1026bbe15c04c216e56f0b76dd648248c0d63dcd706bf0005d1d923c7f06e"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    },
+    {
+      "template": "proposal",
+      "version_id": "214fa88c1ed341e5ae36595861600a7d",
+      "source_manifest": [
+        {
+          "citation": "S1",
+          "id": "7570f7dedf394b7180234f3b5beca20e",
+          "name": "proposal.md",
+          "sha256": "c6b008881564ecd5038b9f2c07e187addd1b1c918a6fc61b34469f407c37fd20"
+        }
+      ],
+      "md": {
+        "bytes": 4116,
+        "sha256": "36b69a967f4aad28bdfba73d3def4886ce6adf2a8b55f3bbbf1527f0c7bdfaa7"
+      },
+      "docx": {
+        "bytes": 39089,
+        "sha256": "c8c8a69cb9bd566a4780aef25181b6ee8dd493bc3860b9a1a5d288921b05acae"
+      },
+      "md_body_exact": true,
+      "docx_body_tokens_exact": true
+    }
+  ],
+  "harness_history": [
+    {
+      "stage": "email-target-preflight",
+      "result": "First proposed target was the Message label alone. Explicit review rejected it before any block request. Readback confirmed exactly one completed first-draft run and one artifact. Original first draft reused by explicit resume; selected the following actual explanation paragraph with both dates and blocking-test reason. No completed request was resent. The previous initial fifteen diagnostic versions remain separate and unchanged."
+    },
+    {
+      "stage": "lint-availability",
+      "result": "Ruff missing from shell and bundled Python; installed pinned ruff0.17.3 into isolated disposable QA venv, then scoped lint passed. No product dependency change."
+    }
+  ],
+  "planning_evidence_integration": {
+    "pr": 90,
+    "integration_sha": "1159e8fbf01fcbf63d6c66784d8d2777c6f1ce87",
+    "tree_equals_reviewed_candidate": true,
+    "published_identity_verified": true,
+    "source_type": "local run (V)",
+    "status": "verified",
+    "scope": "Documentation integration readback only; this is separate from S1 fidelity source integration and main CI."
+  },
+  "source_review_base": "1b579674db64d12ef4bbe7d9b75dc0d37759d83c; byte-identical tree to candidate_base",
+  "semantic_acceptance": {
+    "source_type": "local run (V)",
+    "status": "verified",
+    "scope": "Exactly fifteen saved outputs from the fixed configured route and recorded source freeze; no claim about other models, arbitrary briefs or general factual correctness.",
+    "reviewer_id": "01a23ee0-96c8-7723-b05b-700ae276555a",
+    "verdict": "all-fifteen-pass",
+    "cases": [
+      {
+        "template": "email",
+        "versions": [
+          "pass",
+          "pass",
+          "pass"
+        ]
+      },
+      {
+        "template": "weekly-report",
+        "versions": [
+          "pass",
+          "pass",
+          "pass"
+        ]
+      },
+      {
+        "template": "meeting-minutes",
+        "versions": [
+          "pass",
+          "pass",
+          "pass"
+        ]
+      },
+      {
+        "template": "project-report",
+        "versions": [
+          "pass",
+          "pass",
+          "pass"
+        ]
+      },
+      {
+        "template": "proposal",
+        "versions": [
+          "pass",
+          "pass",
+          "pass"
+        ]
+      }
+    ],
+    "result": "All headings/labels English. Required facts, missing data and decision/pending distinctions preserved. Email actual explanation body selected; requirements remain unconfirmed capabilities. Proposal duration difference is a correct derivation from supplied durations, not a supplied independent measurement. No semantic failure remains within these outputs."
+  }
+}
