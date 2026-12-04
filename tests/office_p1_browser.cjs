@@ -98,6 +98,72 @@ async function raceAcceptance() {
  }
  const tests = [];
  const test = (name, action) => tests.push({name, action});
+ const writingCatalog={templates:[{id:'email',title:'Email draft',sections:['Subject','Message']},
+  {id:'weekly-report',title:'Weekly report',sections:['Progress','Risks']}],tones:['neutral','concise']};
+ const writingHarness=()=>{
+  const h=harness();h.init(conversation(A));h.edit('Original brief');
+  assert.equal(typeof h.el('writing-open').onclick,'function','Writing brief requires an explicit opener.');
+  h.route=call=>{assert.equal(call.path,'/api/writing-briefs');return call.method==='GET'?writingCatalog:{prompt:'Composed exact brief'};};
+  return h;
+ };
+ test('writing brief composes only after apply and preserves sources without consent',async()=>{
+  const h=writingHarness();h.run("selected.add('"+SID+"')");h.el('consent').checked=true;
+  await h.el('writing-open').onclick();
+  assert.equal(h.el('writing-dialog').open,true);assert.equal(h.el('writing-brief').value,'Original brief');
+  assert.equal(h.el('prompt').value,'Original brief');assert.equal(h.calls.filter(c=>c.method==='POST').length,0);
+  h.el('writing-template').value='email';h.el('writing-audience').value='Managers';h.el('writing-tone').value='concise';
+  await h.el('writing-apply').onclick();
+  assert.deepEqual(h.calls.at(-1).body,{template:'email',audience:'Managers',tone:'concise',brief:'Original brief'});
+  assert.equal(h.el('prompt').value,'Composed exact brief');assert.equal(h.el('consent').checked,false);
+  assert.equal(h.read('report'),true);assert.equal(h.read('revision'),null);assert.deepEqual(h.read('[...selected]'),[SID]);
+  assert.equal(h.el('writing-dialog').open,false);assert.equal(h.draft(A).prompt,'Composed exact brief');
+ });
+ test('writing brief composed text survives refresh as editable ordinary draft',async()=>{
+  const h=writingHarness();await h.el('writing-open').onclick();await h.el('writing-apply').onclick();
+  h.run("$('prompt').value='';restoreDraft()");assert.equal(h.el('prompt').value,'Composed exact brief');
+  h.edit('Edited composed brief');assert.equal(h.draft(A).prompt,'Edited composed brief');assert.equal(h.el('consent').checked,false);
+ });
+ test('writing brief cancellation and failed composition preserve original text',async()=>{
+  const h=writingHarness();await h.el('writing-open').onclick();h.el('writing-brief').value='Dialog only';
+  h.el('writing-close').onclick();assert.equal(h.el('prompt').value,'Original brief');
+  await h.el('writing-open').onclick();h.route=call=>{if(call.method==='GET')return writingCatalog;throw new Error('Brief too long.');};
+  await h.el('writing-apply').onclick();assert.equal(h.el('prompt').value,'Original brief');
+  assert.match(h.el('writing-status').textContent,/Brief too long/);assert.equal(h.el('writing-dialog').open,true);
+ });
+ test('writing brief blocked during revision archive branch pending or active run',async()=>{
+  for(const condition of ["setReport(true,'"+'1'.repeat(32)+"')","current.archived=true","branchFrom='branch'",'lastSubmission={}',"activeRun='run'"]){
+   const h=writingHarness();h.run(condition);h.run('busy(false)');assert.equal(h.el('writing-open').disabled,true);
+   await h.el('writing-open').onclick();assert.equal(h.calls.length,0);assert.equal(h.el('prompt').value,'Original brief');
+  }
+ });
+ test('writing brief delayed catalog cannot open after navigation or cancel',async()=>{
+  const h=writingHarness(),gate=deferred();h.route=()=>gate.promise;
+  const loading=h.el('writing-open').onclick();h.init(conversation(B));gate.resolve(writingCatalog);await loading;
+  assert.equal(Boolean(h.el('writing-dialog').open),false);assert.equal(h.el('prompt').value,'');
+ });
+ test('writing brief delayed composition cannot overwrite changed draft or another conversation',async()=>{
+  for(const change of [h=>h.edit('New draft'),h=>h.init(conversation(B)),h=>h.el('writing-close').onclick()]){
+   const h=writingHarness();await h.el('writing-open').onclick();const gate=deferred();h.route=()=>gate.promise;
+   const applying=h.el('writing-apply').onclick();change(h);const before=h.el('prompt').value;
+   gate.resolve({prompt:'Stale composed text'});await applying;assert.equal(h.el('prompt').value,before);
+  }
+ });
+ test('writing brief exact fields invalidate in flight composition without sending',async()=>{
+  const h=writingHarness();await h.el('writing-open').onclick();const gate=deferred();h.route=()=>gate.promise;
+  const applying=h.el('writing-apply').onclick();h.el('writing-audience').value='Changed audience';
+  gate.resolve({prompt:'Stale audience'});await applying;assert.equal(h.el('prompt').value,'Original brief');
+  assert.equal(h.calls.filter(c=>c.path.includes('/runs')||c.path.includes('/confirmed')).length,0);
+ });
+ test('writing brief storage failure keeps an explicit copy warning instead of success',async()=>{
+  const h=writingHarness();await h.el('writing-open').onclick();h.el('writing-brief').value='New dialog-only requirements';
+  h.run("sessionStorage.setItem=()=>{throw new Error('Storage unavailable.');}");
+  await h.el('writing-apply').onclick();
+  assert.equal(h.el('prompt').value,'Composed exact brief');assert.equal(h.el('consent').checked,false);
+  assert.equal(h.draft(A).prompt,'Original brief');
+  assert.match(h.el('notice').textContent,/could not be saved/i);assert.match(h.el('notice').textContent,/copy.*before/i);
+  assert.doesNotMatch(h.el('notice').textContent,/then confirm before sending/);
+  assert.equal(h.calls.filter(c=>c.path.includes('/runs')||c.path.includes('/confirmed')).length,0);
+ });
  const AID='1'.repeat(32), NEW_AID='2'.repeat(32);
  const reportCopy=(id=AID,content='Saved report',cid=A)=>({id,cid,content,sources:[],predecessor:id===NEW_AID?AID:null});
  const previewButton=(h,index=0)=>h.el('artifacts').children[index].querySelectorAll('button').find(b=>b.textContent==='Preview');
@@ -1842,6 +1908,62 @@ async function reportTargetAcceptance(page,cli,send,fixtureRoot) {
  await save();return result;
 }
 
+async function writingBriefAcceptance(page,cli,send,fixtureRoot) {
+ const choices=['email','weekly-report','meeting-minutes','project-report','proposal'],checks=[];
+ const brief='Write in English using the selected evidence. Mark missing owner and date.';
+ const sourceFile=path.join(output,'writing-evidence.md');await fs.writeFile(sourceFile,'Completed 12 customer follow-ups. Owner and date are missing.');
+ const prepared=[],receipts=[];
+ for(const choice of choices){
+  await materialsPanel(page,false);await page.locator('#new-chat').click();
+  await page.locator('#upload').setInputFiles(sourceFile);await page.locator('.source input').waitFor();
+  await materialsPanel(page,false);await page.locator('#prompt').fill(brief);
+  await page.locator('#writing-open').click();await page.locator('#writing-dialog').waitFor({state:'visible'});
+  assert.equal(await page.locator('#writing-template option').count(),5);
+  await page.locator('#writing-template').selectOption(choice);await page.locator('#writing-audience').fill('Team leads');
+  await page.locator('#writing-tone').selectOption('concise');
+  const expected=await page.evaluate(async fields=>{
+   const csrf=(await(await fetch('/api/bootstrap')).json()).csrf;
+   const response=await fetch('/api/writing-briefs',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify(fields)});
+   if(!response.ok)throw new Error('Writing composer failed '+response.status);return (await response.json()).prompt;
+  },{template:choice,audience:'Team leads',tone:'concise',brief});
+  if(choice==='email'){
+   for(const width of [320,390]){
+    await page.setViewportSize({width,height:844});
+    const box=await page.locator('#writing-dialog').boundingBox();assert.ok(box.x>=0&&box.x+box.width<=width);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await page.screenshot({path:path.join(output,'writing-dialog-'+width+'.png')});
+   }
+   await page.setViewportSize({width:1440,height:1000});
+  }
+  await page.locator('#writing-apply').click();await page.locator('#writing-dialog').waitFor({state:'hidden'});
+  assert.equal(await page.locator('#prompt').inputValue(),expected);assert.equal(await page.locator('#consent').isChecked(),false);
+  await page.reload();await page.waitForFunction(()=>!document.getElementById('prompt').disabled);
+  assert.equal(await page.locator('#prompt').inputValue(),expected);assert.equal(await page.locator('#consent').isChecked(),false);
+  await page.locator('#preview-request').click();await page.locator('#context-preview').waitFor({state:'visible'});
+  const payload=JSON.parse(await page.locator('#context-payload').textContent());
+  assert.equal(JSON.parse(payload.messages.at(-1).content.split('\n').slice(1).join('\n')).request,expected);
+  await page.locator('#close-context-preview').click();await page.locator('#consent').check();await page.locator('#send').click();
+  await page.waitForFunction(()=>document.querySelectorAll('.artifact').length===1&&!document.getElementById('prompt').disabled);
+  const c={id:await page.evaluate(()=>current.id)};
+  let snapshot=cli(['conversations','show','--conversation',c.id]);const first=snapshot.artifacts[0].id;
+  assert.equal(snapshot.messages[0].content,expected);assert.equal(snapshot.sources.length,1);
+  const versions=[first];
+  for(let round=1;round<=2;round++){
+   const r=send(['report','revise','--conversation',c.id,'--version',versions.at(-1),'--prompt','Revision '+round+': retain evidence and unresolved facts.','--request-id','writing-'+choice+'-'+round]);
+   receipts.push(r.id);snapshot=cli(['conversations','show','--conversation',c.id]);versions.push(snapshot.artifacts[0].id);
+  }
+  assert.equal(snapshot.artifacts.length,3);
+  for(const version of versions){
+   const destination=path.join(output,choice+'-'+version+'.md');cli(['export','--conversation',c.id,'--version',version,'--format','md','--out',destination]);
+   assert.ok((await fs.readFile(destination,'utf8')).includes(version));
+  }
+  prepared.push({template:choice,conversation:c.id,prompt:expected,versions});checks.push(choice+': browser compose/refresh/preview/send, two CLI revisions and three historical exports');
+  await page.reload();await page.waitForFunction(()=>!document.getElementById('prompt').disabled);
+  assert.equal(await page.locator('#writing-open').isDisabled(),true);
+ }
+ return {mode:'five-writing-briefs',fixture:true,quality_claim:false,checks,prepared,receipts};
+}
+
 async function browserAcceptance() {
  const composerOnly=process.env.OFFICE_COMPOSER_ONLY==='1';
  const layoutOnly=process.env.OFFICE_LAYOUT_ONLY==='1';
@@ -1853,6 +1975,7 @@ async function browserAcceptance() {
  const documentOnly=process.env.OFFICE_REPORT_DOCUMENT_ONLY==='1';
  const docxOnly=process.env.OFFICE_DOCX_STRUCTURE_ONLY==='1';
  const targetOnly=process.env.OFFICE_REPORT_TARGET_ONLY==='1';
+ const writingOnly=process.env.OFFICE_WRITING_ONLY==='1';
  const targetServer="import json,sys,threading,time\nfrom pathlib import Path\nfrom http.server import BaseHTTPRequestHandler,ThreadingHTTPServer\nfrom pocketchat.config import load_config,profile_config\nfrom pocketchat.office import OfficeWorkspace\nfrom pocketchat.office_web import create_server\nfrom pocketchat.office_backup import snapshot\nroot=Path(sys.argv[1]).resolve();root.mkdir(mode=0o700)\nclass Provider(BaseHTTPRequestHandler):\n def log_message(self,*args): pass\n def do_POST(self):\n  data=json.loads(self.rfile.read(int(self.headers['Content-Length'])))\n  provider.requests.append(data)\n  envelope=json.loads(data['messages'][-1]['content'].split('\\n',1)[1]);prompt=envelope['request']\n  if prompt=='Target cancel':\n   (root/'cancel.started').touch()\n   deadline=time.monotonic()+12\n   while not (root/'cancel.release').exists() and time.monotonic()<deadline: time.sleep(.02)\n  if prompt=='Target failure':\n   self.send_response(500);self.send_header('Content-Length','0');self.end_headers();return\n  fragments={'CLI targeted':'CLI replacement \u5468\u62a5 [S1].\\r\\n','Browser targeted':'Browser replacement \ud83d\ude42 [S1].\\r\\n','Target cancel':'Cancelled fragment [S1].\\r\\n'}\n  if prompt not in fragments: raise AssertionError('Unexpected provider call: '+prompt)\n  text=fragments[prompt]\n  body=json.dumps({'choices':[{'message':{'role':'assistant','content':text},'finish_reason':'stop'}],'model':'offline-fixture','usage':{'prompt_tokens':50,'completion_tokens':8}}).encode()\n  self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(body)));self.end_headers()\n  try:self.wfile.write(body)\n  except (BrokenPipeError,ConnectionResetError):pass\nprovider=ThreadingHTTPServer(('127.0.0.1',0),Provider);provider.requests=[]\nthreading.Thread(target=provider.serve_forever,daemon=True).start()\nconfig=profile_config(load_config(Path('examples/config.json')))\nconfig.update(model='offline-fixture',base_url='http://127.0.0.1:%d/v1'%provider.server_port,requires_api_key=False,timeout_seconds=15,max_context_chars=60000)\napp=OfficeWorkspace(root/'workspace',config)\ncid=app.store.create('Targeted report fixture')['id']\nsource=app.store.add_source(cid,'evidence.md','Owned evidence citation remains [S1].')\noriginal='# Original \u5468\u62a5\\r\\n\\r\\nKeep \ud83d\udc4b [S1].\\r\\n\\r\\nChange this block.\\r\\n\\r\\nKeep final citation [S1].\\r\\n'\npayload=dict(prompt='Seed report',intent='report',source_ids=[source['id']],revision_id=None)\npayload['wire']=dict(payload)\nrun=app.store.begin(cid,'target-seed',payload);app.store.finish(run['id'],'completed',original,None)\naid=app.store.get(cid)['artifacts'][0]['id']\n(root/'seeded.json').write_text(json.dumps(dict(conversation_id=cid,source_id=source['id'],artifact=app.store.artifact(cid,aid))))\n(root/'baseline.json').write_bytes(snapshot(app.store))\nserver=create_server(app)\nprint(json.dumps(dict(origin=server.origin,token=server.bootstrap_token,fixture=True)),flush=True)\ntry:server.serve_forever(poll_interval=.01)\nexcept KeyboardInterrupt:pass\nfinally:\n server.server_close();app.close();provider.shutdown();provider.server_close()\n (root/'provider-requests.json').write_text(json.dumps(provider.requests,indent=2))\n";
  const {chromium} = require('playwright');
  if (!output) throw new Error('Set OFFICE_OUTPUT to an existing private evidence directory.');
@@ -1905,15 +2028,16 @@ async function browserAcceptance() {
    assert.equal(cli([...args, '--confirm', preview.confirmation]).id, done.id);
    return done;
   };
-  if (targetOnly || docxOnly || documentOnly || remainingOnly || reverseOnly || previewOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly) {
+  if (writingOnly || targetOnly || docxOnly || documentOnly || remainingOnly || reverseOnly || previewOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly) {
    browser = await chromium.launch({headless:true,channel:'chrome'});
    const page = await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
-   if(targetOnly || documentOnly || docxOnly)await fs.writeFile(path.join(output,'runtime.json'),JSON.stringify({node:process.version,chrome:browser.version(),channel:'chrome',python},null,2));
+   if(writingOnly || targetOnly || documentOnly || docxOnly)await fs.writeFile(path.join(output,'runtime.json'),JSON.stringify({node:process.version,chrome:browser.version(),channel:'chrome',python},null,2));
    await page.goto(launch.origin+'/#'+launch.token);
    await page.waitForFunction(() => document.getElementById('model').textContent === 'offline-fixture');
    let result,filename;
-   if(targetOnly){result=await reportTargetAcceptance(page,cli,send,fixtureRoot);filename='report-target-result.json';}
+   if(writingOnly){result=await writingBriefAcceptance(page,cli,send,fixtureRoot);filename='writing-brief-result.json';}
+   else if(targetOnly){result=await reportTargetAcceptance(page,cli,send,fixtureRoot);filename='report-target-result.json';}
    else if(docxOnly){result=await docxStructureAcceptance(page,cli,fixtureRoot);filename='docx-structure-result.json';}
    else if(documentOnly){result=await reportDocumentAcceptance(page,cli,send);filename='report-document-result.json';}
    else if(previewOnly){result=await reportPreviewAcceptance(page,cli,send);filename='report-preview-result.json';}

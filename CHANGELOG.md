@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — five writing briefs
+
+- Prepare email drafts, weekly reports, meeting minutes, project reports and proposals
+  with a visible outline, audience and tone in the CLI and browser.
+- Keep composed prompts editable and unsent until the existing request confirmation;
+  preserve materials, immutable revisions, exports and receipt recovery.
+- Refuse invalid choices and stale dialog results without replacing a user draft.
+
 ## Unreleased — exact block report revision
 
 - Select one exact saved report block in the browser or CLI, review its frozen

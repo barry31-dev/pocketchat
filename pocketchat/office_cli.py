@@ -107,7 +107,11 @@ def add_parser(subparsers):
         command = commands.add_parser(name, help='preview a request, then send with its exact confirmation hash')
         if name == 'report':
             actions = command.add_subparsers(dest='action', required=True)
+            actions.add_parser('templates', help='list five writing structures and available tones; no sending')
             targets = [actions.add_parser('create'), actions.add_parser('revise')]
+            targets[0].add_argument('--template', help='writing template ID from report templates')
+            targets[0].add_argument('--audience', help='intended reader, up to 160 UTF-8 bytes; requires --template')
+            targets[0].add_argument('--tone', help='neutral, concise, formal or friendly; requires --template')
             targets[1].add_argument('--version', required=True, help='immutable predecessor version')
             targets[1].add_argument('--block', help='exact saved block ID; return a replacement fragment only')
             inspect = actions.add_parser('inspect', help='read saved blocks and exact predecessor text changes; no sending')
@@ -137,6 +141,8 @@ def add_parser(subparsers):
 
 def _operate(args, client):
     command = args.office_command
+    if command == 'report' and args.action == 'templates':
+        return client.request('/api/writing-briefs'), 0
     prefix = '/api/conversations'
     if getattr(args, 'conversation', None):
         prefix += '/' + identifier(args.conversation)
@@ -215,6 +221,12 @@ def _operate(args, client):
     body = dict(prompt=args.prompt, intent='report' if command == 'report' else 'chat',
                 source_ids=args.source, revision_id=getattr(args, 'version', None),
                 request_id=identifier(args.request_id), consent=True)
+    if getattr(args, 'template', None) is not None:
+        body['prompt'] = client.request('/api/writing-briefs', dict(
+            template=args.template, audience=args.audience if args.audience is not None else 'General reader',
+            tone=args.tone if args.tone is not None else 'neutral', brief=args.prompt))['prompt']
+    elif getattr(args, 'audience', None) is not None or getattr(args, 'tone', None) is not None:
+        raise OfficeError('Audience and tone require --template for a new report.')
     if getattr(args, 'block', None) is not None:
         document = client.request(prefix + '/artifacts/' + identifier(args.version) + '/document')
         blocks = [b for b in document['blocks'] if b['id'] == args.block and b['kind'] != 'separator']

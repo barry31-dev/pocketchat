@@ -12,6 +12,7 @@ let renameTarget = null, renameSaving = false;
 let composing = false, restoreComposerFocus = false;
 let watchSequence = 0;
 let databaseVersion = null, reportTarget = null, reportTargetText = '', reportTargetSequence = 0;
+let writingSequence = 0, writingSession = null, writingBusy = false;
 const reportReceiptLabels = new Map();
 // Native dialogs keep narrow-screen navigation and document controls keyboard reachable.
 const narrowLayout = window.matchMedia('(max-width: 767px)');
@@ -109,6 +110,8 @@ function markdown(parent, content) {
 function busy(value) {
   value = value || editingBlocked();
   const readOnly = value || Boolean(current?.archived);
+  $('writing-open').disabled = readOnly || writingBusy || Boolean(revision || reportTarget || branchFrom);
+  for(const id of ['writing-template','writing-audience','writing-tone','writing-brief','writing-apply'])$(id).disabled=writingBusy;
   const choice=$('model-choice');if(choice)choice.disabled=value;
   for (const id of ['send','upload','prompt','consent','report-toggle','leave-branch']) $(id).disabled = readOnly;
   for (const e of $('project-settings')?.querySelectorAll('button, input, textarea') || []) e.disabled = value;
@@ -147,11 +150,12 @@ function focusComposer() {
 }
 function draftValue() { return {prompt:$('prompt').value, report, revision, sources:[...selected], branch_from:branchFrom, ...(reportTarget ? {report_target:reportTarget,report_target_text:reportTargetText} : {})}; }
 function saveDraft() {
-  if (!draftPrefix || !draftReady) return;
-  try { sessionStorage.setItem(draftPrefix + (current?.id || 'new'), JSON.stringify(draftValue())); }
-  catch { notice('Draft could not be saved in this browser. Copy it before leaving.'); }
+  if (!draftPrefix || !draftReady) return false;
+  try { sessionStorage.setItem(draftPrefix + (current?.id || 'new'), JSON.stringify(draftValue())); return true; }
+  catch { notice('Draft could not be saved in this browser. Copy it before leaving.'); return false; }
 }
 function restoreDraft() {
+  closeWriting();
   closeMaterial();
   closeReportPreview();
   contextReview=null;summaryState=null;
@@ -175,7 +179,52 @@ function restoreDraft() {
   $('consent').checked = false; draftReady = true;
   try { sessionStorage.setItem(viewKey, current?.id || 'new'); } catch { /* Draft save reports unavailable storage. */ }
 }
-function changedDraft() { contextReview=null; if($('context-preview').open)$('context-preview').close(); $('context-payload').textContent='';$('context-manifest').textContent=''; $('consent').checked = false; $('composer').classList.remove('needs-consent'); branchReview=null; $('branch-preview').hidden=true; saveDraft(); busy(false); }
+function changedDraft() { contextReview=null; if($('context-preview').open)$('context-preview').close(); $('context-payload').textContent='';$('context-manifest').textContent=''; $('consent').checked = false; $('composer').classList.remove('needs-consent'); branchReview=null; $('branch-preview').hidden=true; const saved=saveDraft(); busy(false); return saved; }
+function writingAllowed() { return !editingBlocked() && !current?.archived && !revision && !reportTarget && !branchFrom; }
+function writingKey() { return JSON.stringify([current?.id || null,draftValue()]); }
+function writingFields() { return {template:$('writing-template').value,audience:$('writing-audience').value,tone:$('writing-tone').value,brief:$('writing-brief').value}; }
+function closeWriting() {
+  writingSequence++;writingSession=null;writingBusy=false;
+  if($('writing-dialog').open)$('writing-dialog').close();
+  busy(false);
+}
+$('writing-open').onclick=async()=>{
+  if(!writingAllowed() || writingBusy)return;
+  const sequence=++writingSequence,key=writingKey();writingBusy=true;busy(false);
+  try{
+    const catalog=await api('/api/writing-briefs');
+    if(sequence!==writingSequence || key!==writingKey() || !writingAllowed())return;
+    $('writing-template').replaceChildren(...catalog.templates.map(item=>{const option=node('option',item.title);option.value=item.id;option.dataset.outline=item.sections.join(' · ');return option;}));
+    $('writing-tone').replaceChildren(...catalog.tones.map(tone=>{const option=node('option',tone);option.value=tone;return option;}));
+    $('writing-template').value=catalog.templates[0].id;$('writing-tone').value='neutral';
+    $('writing-audience').value='General reader';$('writing-brief').value=$('prompt').value;
+    $('writing-outline').textContent=catalog.templates[0].sections.join(' · ');$('writing-status').textContent='';
+    writingSession={key};$('writing-dialog').showModal();$('writing-template').focus();
+  }catch(e){if(sequence===writingSequence)notice(e.message);}
+  finally{if(sequence===writingSequence){writingBusy=false;busy(false);}}
+};
+$('writing-template').onchange=()=>{
+  const option=[...$('writing-template').children].find(item=>item.value===$('writing-template').value);
+  $('writing-outline').textContent=option?.dataset.outline || '';
+};
+$('writing-close').onclick=closeWriting;
+$('writing-dialog').oncancel=()=>{closeWriting();};
+$('writing-apply').onclick=async()=>{
+  if(!writingAllowed() || writingBusy || !writingSession || !$('writing-dialog').open)return;
+  if(writingSession.key!==writingKey()){$('writing-status').textContent='Draft changed. Close and reopen the writing brief.';return;}
+  const sequence=++writingSequence,key=writingKey(),fields=writingFields();writingBusy=true;busy(false);
+  $('writing-status').textContent='Preparing editable writing brief…';
+  try{
+    const result=await api('/api/writing-briefs',fields);
+    if(sequence!==writingSequence || !$('writing-dialog').open)return;
+    if(key!==writingKey() || JSON.stringify(fields)!==JSON.stringify(writingFields()) || !writingAllowed()){
+      $('writing-status').textContent='Draft changed. Close and reopen the writing brief.';return;
+    }
+    $('prompt').value=result.prompt;setReport(true);const saved=changedDraft();closeWriting();
+    notice(saved ? 'Writing brief prepared. Edit it, preview the request, then confirm before sending.' : 'This writing brief could not be saved. Copy it before refreshing or leaving.');$('prompt').focus();
+  }catch(e){if(sequence===writingSequence)$('writing-status').textContent=e.message;}
+  finally{if(sequence===writingSequence){writingBusy=false;busy(false);}}
+};
 async function searchMessages({throwOnError = false} = {}) {
   const sequence = ++searchSequence, query = $('search').value.trim();
   $('search-results').replaceChildren(); renderList();

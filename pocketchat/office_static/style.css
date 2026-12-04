@@ -202,4 +202,12 @@ input[type=file] { width: 1px; height: 1px; position: absolute; opacity: 0; }
 #report-target-text { max-height: 180px; overflow: auto; }
 #report-target button, .report-target-action, .report-response-action { min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
 #report-target :focus-visible { outline: 3px solid #5976a1; outline-offset: 2px; }
+#writing-dialog { width: 560px; max-height: 85dvh; overflow: auto; box-sizing: border-box; }
+#writing-dialog label { display: block; margin: 14px 0 6px; }
+#writing-dialog select, #writing-dialog textarea { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); }
+#writing-dialog input { box-sizing: border-box; }
+#writing-dialog textarea { resize: vertical; }
+#writing-dialog p { overflow-wrap: anywhere; line-height: 1.5; }
+#writing-dialog button { min-height: 44px; }
+#writing-dialog :focus-visible { outline: 3px solid #5976a1; outline-offset: 2px; }
 .report-response-label { color: var(--muted); font-size: 12px; }

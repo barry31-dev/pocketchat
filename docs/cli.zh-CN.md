@@ -1060,3 +1060,24 @@ pocketchat office --data-dir PRIVATE_DIR --json report revise --conversation CID
 schema 6 使用 `pocketchat-office-backup.v3`，保留项目指令、记忆和摘要。只恢复到新目录；
 退回旧程序时把已验证的升级前 v5 备份恢复到另一目录，不能原地降级。见
 [功能契约与证据](review-report-target-revision-v1.json)。
+
+
+### 五类文稿模板
+
+`pocketchat office --data-dir PRIVATE_DIR report templates` 列出结构和语气，不调用模型。
+创建示例：
+
+```sh
+pocketchat office --data-dir PRIVATE_DIR report create --conversation CID --request-id draft-1 --template weekly-report --audience "Team leads" --tone concise --prompt "Summarize the selected material." --source SOURCE_ID
+```
+
+模板 ID 为 `email`、`weekly-report`、`meeting-minutes`、`project-report`、`proposal`；
+语气为 `neutral`、`concise`、`formal`、`friendly`，默认一般读者／中性语气。受众／语气
+须与 `--template` 一起用于新建。受众最多 160 UTF-8 字节，原始要求 10,000 字节；
+生成后的完整提示仍受 12,000 字节限制。未知选项、非法文本或超限具名拒绝。
+
+先返回包含完整写作要求的请求预览；相同参数和 request ID 加 `--confirm HASH` 才发送。
+需要修改生成的提示时，以编辑后的文本走普通新建并重新预览确认。后续使用
+`report revise --version`，沿用指定版本、来源继承、恢复和导出。交互式 office CLI 可
+接续／导出，模板编写使用上述单命令。缺失事实留空是模型要求，不是事实核验；
+邮件只生成草稿。见[契约和限制](office-writing-briefs.md)。
