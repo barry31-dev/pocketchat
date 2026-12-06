@@ -484,7 +484,10 @@ pocketchat rewind before-retry --name notes-rewound --json
 
 `rewind` 创建只包含 checkpoint 消息的新 session 分支；源 session 与 trace
 永不回写。目标创建前先写 prepared 事务，目标通过边界摘要校验后才写 completed；
-进程崩溃后重试可以完成事务或替换半成品目标。它不会自动重放既有证据，也不会
+进程崩溃后重试可以补建不存在的目标，或校验该事务已有目标。创建时持有 session writer
+claim，并以不覆盖方式发布完整文件。未知半成品、其他会话或活动 claim 均保留并报告冲突；
+只有独立确认归属后才可处理冲突。已完成回执的目标若被删除或替换，也拒绝报告成功。
+它不会自动重放既有证据，也不会
 发送 provider 请求。
 
 ## 有界任务执行

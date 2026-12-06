@@ -66,6 +66,13 @@ remote framing. Complete malformed JSON remains non-retryable
 unchanged. The adapter does not retry; only the configured Session recovery
 policy may retry a request, which does not prove the provider did no work.
 
+Provider HTTP redirects are refused for buffered and streamed requests, including
+same-origin redirects. Configure the final endpoint explicitly. A redirect
+returns non-retryable HTTP error with its original status, without forwarding
+the credential/body, following Location, or recording the redirect target.
+The redirect handler rejects the response before parsing Location, including
+malformed URLs that could otherwise reflect remote text in exceptions.
+
 ## Session integration
 
 A session reads `config["provider_adapter"]` when present; otherwise it uses

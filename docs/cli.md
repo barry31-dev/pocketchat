@@ -609,7 +609,12 @@ pocketchat rewind before-retry --name notes-rewound --json
 messages. The source session and trace are never rewritten. A prepared
 transaction is recorded before the target is created and completed only after
 the target verifies against the boundary digest; retrying after a process
-crash finishes or replaces a partial generated target. Existing evidence is
+crash completes an absent target or verifies the existing transaction-owned
+target. Creation holds the session writer claim and publishes a complete file
+without replacement. Unknown partial files, foreign sessions and active writer
+claims are conflicts: preserve them for inspection, and remove a conflict only
+after establishing ownership independently. A completed receipt whose target
+was removed or replaced also refuses instead of reporting success. Existing evidence is
 never replayed automatically and no provider request is sent.
 
 ## Bounded task run

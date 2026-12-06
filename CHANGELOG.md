@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased — recovery and request boundary corrections
+
+- Refuse provider HTTP redirects so credentials and request bodies stay at the
+  configured endpoint, for both buffered and streamed calls.
+- Use exclusive temporary files for explicit overwrites and preserve unrelated
+  adjacent files; refuse conflicting rewind targets and active session writers.
+- Bind office send confirmations to the physical workspace, preserve receipt
+  recovery after restore, and refuse summary edits during active requests.
+- Close in-memory backup snapshot connections on success and failure.
+- Align the documented Ruff command with CI and refresh browser keyboard/error
+  assertions for writing templates and the dedicated report preview.
+
 ## Unreleased — five writing briefs
 
 - Prepare email drafts, weekly reports, meeting minutes, project reports and proposals

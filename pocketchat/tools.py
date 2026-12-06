@@ -9,6 +9,7 @@ or writes the target file.
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, Iterable, Set
 
@@ -256,11 +257,13 @@ def execute_write_file(root: Path, path: str, content: str, *,
             "tool": "write_file", "tool_call_id": tool_call_id,
             "args_summary": "write %s" % normalized,
         })
-    temporary = candidate.with_name(candidate.name + ".tmp")
+    temporary = None
     data = content.encode("utf-8")
     try:
         if overwrite:
-            with temporary.open("wb") as handle:
+            descriptor, name = tempfile.mkstemp(prefix='.' + candidate.name + '.', suffix='.tmp', dir=str(candidate.parent))
+            temporary = Path(name)
+            with os.fdopen(descriptor, "wb") as handle:
                 handle.write(data)
                 handle.flush()
                 os.fsync(handle.fileno())
@@ -272,10 +275,11 @@ def execute_write_file(root: Path, path: str, content: str, *,
                 handle.flush()
                 os.fsync(handle.fileno())
     except (OSError, FileExistsError) as exc:
-        try:
-            temporary.unlink()
-        except OSError:
-            pass
+        if temporary is not None:
+            try:
+                temporary.unlink()
+            except OSError:
+                pass
         if recorder is not None:
             recorder.append("tool.call.failed", {
                 "tool": "write_file", "tool_call_id": tool_call_id,

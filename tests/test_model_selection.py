@@ -42,7 +42,7 @@ class ModelSelectionTests(unittest.TestCase):
         profiles = copy.deepcopy(self.profiles)
         models = dict(self.models)
         with mock.patch("builtins.open", side_effect=AssertionError("file access")), \
-                mock.patch("urllib.request.urlopen",
+                mock.patch("urllib.request.OpenerDirector.open",
                            side_effect=AssertionError("network access")):
             response = self.command("/model --id vendor/new-model:latest")
         self.assertEqual(asdict(self.state), {

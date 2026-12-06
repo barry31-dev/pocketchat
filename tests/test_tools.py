@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import hashlib
+import concurrent.futures
 import json
 import os
 import tempfile
+import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from pocketchat.file_change_store import FileChangeStore
 from pocketchat.tools import (ToolError, ToolPermissionError,
@@ -171,6 +174,56 @@ class ReadFileToolTests(unittest.TestCase):
                     execute_write_file(
                         self.root, path, content, allowed_paths=[path],
                         recorder=recorder)
+
+    def test_overwrite_preserves_unrelated_adjacent_temporary_file(self):
+        (self.root / 'target.txt').write_text('old')
+        adjacent = self.root / 'target.txt.tmp'
+        adjacent.write_bytes(b'Unrelated user draft')
+        execute_write_file(self.root, 'target.txt', 'new', allowed_paths=['target.txt'], overwrite=True)
+        self.assertEqual(adjacent.read_bytes(), b'Unrelated user draft')
+        self.assertEqual((self.root / 'target.txt').read_text(), 'new')
+
+    @unittest.skipUnless(os.name != 'nt', 'requires unprivileged symlink creation')
+    def test_overwrite_does_not_follow_adjacent_temporary_symlink(self):
+        with tempfile.TemporaryDirectory() as outside:
+            foreign = Path(outside) / 'foreign.txt'
+            foreign.write_bytes(b'Outside workspace')
+            adjacent = self.root / 'target.txt.tmp'
+            adjacent.symlink_to(foreign)
+            execute_write_file(self.root, 'target.txt', 'new', allowed_paths=['target.txt'], overwrite=True)
+            self.assertEqual(foreign.read_bytes(), b'Outside workspace')
+            self.assertTrue(adjacent.is_symlink())
+
+    def test_failed_overwrite_removes_only_its_owned_temporary_file(self):
+        target = self.root / 'target.txt'
+        target.write_bytes(b'old')
+        adjacent = self.root / 'target.txt.tmp'
+        adjacent.write_bytes(b'Unrelated user draft')
+        before = set(self.root.iterdir())
+        with mock.patch('pocketchat.tools.os.replace', side_effect=OSError('synthetic failure')):
+            with self.assertRaises(ToolError):
+                execute_write_file(self.root, 'target.txt', 'new', allowed_paths=['target.txt'], overwrite=True)
+        self.assertEqual(target.read_bytes(), b'old')
+        self.assertEqual(adjacent.read_bytes(), b'Unrelated user draft')
+        self.assertEqual(set(self.root.iterdir()), before)
+
+    def test_concurrent_overwrites_use_independent_staging_files(self):
+        target = self.root / 'target.txt'
+        target.write_bytes(b'old')
+        barrier = threading.Barrier(2)
+        replace = os.replace
+        def publish(source, destination):
+            barrier.wait(timeout=5)
+            return replace(source, destination)
+        def write(text):
+            return execute_write_file(self.root, 'target.txt', text, allowed_paths=['target.txt'], overwrite=True)
+        with mock.patch('pocketchat.tools.os.replace', side_effect=publish):
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+                futures = [executor.submit(write, text) for text in ('first', 'second')]
+                for future in futures:
+                    future.result(timeout=10)
+        self.assertIn(target.read_text(), ('first', 'second'))
+        self.assertEqual(list(self.root.glob('*.tmp')), [])
 
     @unittest.skipUnless(
         SECURE_FILE_CHANGES, "requires secure descriptor-relative file changes")

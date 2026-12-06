@@ -216,6 +216,7 @@ class OfficeWorkspace:
             return self._preview_plan(cid, body)[0]
 
     def _preview_plan(self, cid, body):
+        from .office_service import workspace_id
         with self.guard:
             payload, context = self._prepare(cid, body)
             history = self.store.history(cid, payload.get('history_run_ids'))
@@ -224,7 +225,7 @@ class OfficeWorkspace:
             if self.store.db.execute('PRAGMA user_version').fetchone()[0] in (5, 6):
                 from .office_context import prepare_office_turn
                 prepared = prepare_office_turn(self.store, cid, context, payload['history_run_ids'], self.config, query=payload['prompt'])
-            binding = [cid, body['request_id'], payload, context, history, prepared.manifest if prepared else None, prepared.payload if prepared else None, self.store.context_runs(cid), config, self.selected_profile, self.model_revision]
+            binding = [workspace_id(self.root), cid, body['request_id'], payload, context, history, prepared.manifest if prepared else None, prepared.payload if prepared else None, self.store.context_runs(cid), config, self.selected_profile, self.model_revision]
             confirmation = hashlib.sha256(encoded(binding).encode('utf-8')).hexdigest()
             result = dict(confirmation=confirmation, request_id=body['request_id'], profile=self.selected_profile, model_revision=self.model_revision,
                         model=self.config['model'], provider=self.config['base_url'],

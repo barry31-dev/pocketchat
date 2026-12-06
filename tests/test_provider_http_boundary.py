@@ -1,13 +1,139 @@
 """Real loopback framing failures, not real-provider behavior."""
 import json
+import io
+import contextlib
 import tempfile
 import unittest
+import urllib.request
+from email.message import Message
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+from unittest import mock
+from urllib.response import addinfourl
 
 from pocketchat.provider import ProviderError, complete
 from pocketchat.session import Session
 from tests import _helpers as hp
+
+
+class ProviderRedirectTests(unittest.TestCase):
+    def test_malformed_redirect_location_never_reaches_errors_or_trace(self):
+        credential = 'fixture-redirect-credential'
+        attempts = []
+        status = 302
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers['Content-Length']))
+                attempts.append(self.path)
+                self.send_response(status)
+                self.send_header('Location', 'http://[%s]/private' % credential)
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        origin = hp.StubHTTPServer(Handler)
+        self.addCleanup(origin.close)
+        config = {'base_url': 'http://127.0.0.1:%d/v1' % origin.port,
+                  'model': 'm', 'api_key_env': 'K', 'timeout_seconds': 5,
+                  'max_context_chars': 1000, 'summary_prefix_chars': 40}
+        for status in (301, 302, 303, 307, 308):
+            for streaming in (False, True):
+                for entry in ('complete', 'session'):
+                    with self.subTest(status=status, streaming=streaming, entry=entry):
+                        attempts.clear()
+                        on_delta = (lambda *args: None) if streaming else None
+                        if entry == 'complete':
+                            with self.assertRaises(ProviderError) as failure:
+                                complete([{'role': 'user', 'content': 'hi'}],
+                                         config, credential, on_delta=on_delta)
+                            self.assertEqual(failure.exception.status_code, status)
+                            self.assertFalse(failure.exception.retryable)
+                            self.assertNotIn(credential, str(failure.exception))
+                        else:
+                            with tempfile.TemporaryDirectory() as directory:
+                                trace = Path(directory) / 'run.jsonl'
+                                session = Session(config, trace, 'redirect',
+                                                  api_key=credential, on_delta=on_delta)
+                                self.assertEqual(session.run(['hi']), 'failed')
+                                recorded = trace.read_text()
+                                self.assertNotIn(credential, recorded)
+                                events = [json.loads(line) for line in recorded.splitlines()]
+                                failure = next(e for e in events
+                                               if e['type'] == 'model.response.failed')
+                                self.assertEqual(failure['payload']['error']['type'],
+                                                 'http_error')
+                        self.assertEqual(attempts, ['/v1/chat/completions'])
+
+    def test_redirects_never_send_a_second_request(self):
+        attempts = []
+        status = 302
+        location = ''
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers['Content-Length']))
+                attempts.append(('POST', self.path))
+                self.send_response(status)
+                self.send_header('Location', location)
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+
+            def do_GET(self):
+                attempts.append(('GET', self.path))
+                body = json.dumps(dict(choices=[dict(message=dict(content='redirected'))])).encode()
+                self.send_response(200)
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        origin = hp.StubHTTPServer(Handler)
+        self.addCleanup(origin.close)
+        other = hp.StubHTTPServer(Handler)
+        self.addCleanup(other.close)
+        config = {'base_url': 'http://127.0.0.1:%d/v1' % origin.port, 'model': 'm'}
+        for status in (301, 302, 303, 307, 308):
+            for destination in (origin, other):
+                for streaming in (False, True):
+                    with self.subTest(status=status, same_origin=destination is origin, streaming=streaming):
+                        attempts.clear()
+                        location = 'http://127.0.0.1:%d/redirected' % destination.port
+                        with self.assertRaises(ProviderError) as failure:
+                            complete([{'role': 'user', 'content': 'private fixture'}], config,
+                                     'synthetic-key', on_delta=(lambda *args: None) if streaming else None)
+                        self.assertEqual(failure.exception.status_code, status)
+                        self.assertFalse(failure.exception.retryable)
+                        self.assertEqual(attempts, [('POST', '/v1/chat/completions')])
+                        self.assertNotIn(location, str(failure.exception))
+
+    def test_https_redirect_cannot_downgrade_or_forward_credentials(self):
+        attempts = []
+
+        def response(request, *, redirected):
+            attempts.append(request.full_url)
+            headers = Message()
+            if not redirected:
+                headers['Location'] = 'http://other.invalid/private'
+            body = json.dumps(dict(choices=[dict(message=dict(content='redirected'))])).encode() if redirected else b''
+            result = addinfourl(io.BytesIO(body), headers, request.full_url, 200 if redirected else 302)
+            result.msg = 'OK' if redirected else 'Found'
+            return result
+
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.object(urllib.request.HTTPSHandler, 'https_open',
+                                                  lambda handler, request: response(request, redirected=False)))
+            stack.enter_context(mock.patch.object(urllib.request.HTTPHandler, 'http_open',
+                                                  lambda handler, request: response(request, redirected=True)))
+            with self.assertRaises(ProviderError) as failure:
+                complete([{'role': 'user', 'content': 'private fixture'}],
+                         {'base_url': 'https://configured.invalid/v1', 'model': 'm'}, 'synthetic-key')
+        self.assertEqual(failure.exception.status_code, 302)
+        self.assertEqual(attempts, ['https://configured.invalid/v1/chat/completions'])
 
 
 class ProviderHttpBoundaryTests(unittest.TestCase):
@@ -237,7 +363,7 @@ class ProviderBodyResetTests(unittest.TestCase):
                 response = mock.MagicMock()
                 response.status = 200
                 response.read.side_effect = error
-                with mock.patch("urllib.request.urlopen") as opener:
+                with mock.patch("urllib.request.OpenerDirector.open") as opener:
                     opener.return_value.__enter__.return_value = response
                     with self.assertRaises(ProviderError) as failure:
                         complete([{"role": "user", "content": "hi"}], config, "k")

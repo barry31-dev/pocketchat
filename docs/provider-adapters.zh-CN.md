@@ -51,6 +51,10 @@ chunked 传输损坏或正文读取阶段连接重置时，以可重试的 `inco
 JSON 仍为不可重试的 `malformed_response`；HTTP 错误状态和超时分类不变。
 适配器本身不重试，仅既有 Session 恢复策略决定是否重试；可重试不证明服务端未执行。
 
+缓冲和流式请求均拒绝 HTTP 重定向，包含同源跳转。请直接配置最终端点。重定向返回不可重试
+的 HTTP 错误并保留原状态码，不转发凭据／正文、不跟随 Location，也不记录跳转目标。
+处理器在解析 Location 前拒绝响应，畸形 URL 也不能通过底层异常反射远端文本。
+
 ## Session 集成
 
 Session 在配置含 `config["provider_adapter"]` 时使用该适配器，否则使用默认适配器。

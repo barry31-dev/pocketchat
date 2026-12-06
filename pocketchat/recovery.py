@@ -14,11 +14,13 @@ import hashlib
 import json
 import os
 import re
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .branching import derive_branch
 from .session import new_run_id
+from .session_writer import SessionWriterBusy, acquire_session_writer
 from .sessions import (SessionFileError, create_branch,
                        new_workspace_id, read_context_messages, read_header,
                        read_turns, resolve_session_argument,
@@ -311,13 +313,21 @@ def _write_target(root: Path, checkpoint: Dict[str, Any],
     described = derive_branch(source, checkpoint["turn_id"],
                               target.name,
                               sessions_dir)
-    if target.exists():
-        target.unlink()
-    create_branch(
-        target, transaction["run_id"], _absolute(transaction["target_trace"], root),
-        "0.3.0", transaction["conversation_id"], transaction["branch_id"],
-        transaction["parent_branch_id"], transaction["parent_turn_id"],
-        described["messages"])
+    descriptor, name = tempfile.mkstemp(prefix='.' + target.name + '.', suffix='.rewind', dir=str(target.parent))
+    os.close(descriptor)
+    staging = Path(name)
+    try:
+        create_branch(
+            staging, transaction["run_id"], _absolute(transaction["target_trace"], root),
+            "0.3.0", transaction["conversation_id"], transaction["branch_id"],
+            transaction["parent_branch_id"], transaction["parent_turn_id"],
+            described["messages"])
+        try:
+            os.link(staging, target)
+        except FileExistsError as exc:
+            raise RecoveryError('rewind target conflicts with an existing file') from exc
+    finally:
+        staging.unlink()
     return described
 
 
@@ -325,19 +335,29 @@ def _finish_transaction(root: Path, checkpoint: Dict[str, Any],
                         transaction: Dict[str, Any],
                         recovered: bool) -> Dict[str, Any]:
     target = _absolute(transaction["target_session"], root)
-    if not _target_matches(root, checkpoint, transaction):
-        try:
-            target.unlink()
-        except OSError:
-            pass
-        _write_target(root, checkpoint, transaction)
+    completed = transaction.get('state') == 'completed'
+    try:
+        writer = acquire_session_writer(target, transaction['rewind_id'])
+    except SessionWriterBusy as exc:
+        raise RecoveryError('rewind target has an existing or conflicting writer claim') from exc
+    try:
         if not _target_matches(root, checkpoint, transaction):
-            raise RecoveryError("rewind target could not be verified")
-    transaction["state"] = "completed"
-    transaction["completed"] = utc_now()
-    manifest = _absolute(transaction["manifest"], root)
-    _atomic_json(manifest, transaction)
-    return {**transaction, "ok": True, "recovered": recovered,
+            if completed:
+                raise RecoveryError('completed rewind target is missing or conflicts with its receipt')
+            if os.path.lexists(target):
+                raise RecoveryError('rewind target conflicts with existing session data')
+            _write_target(root, checkpoint, transaction)
+            if not _target_matches(root, checkpoint, transaction):
+                raise RecoveryError("rewind target could not be verified")
+        writer.require_owned(target)
+        manifest = _absolute(transaction["manifest"], root)
+        if not completed:
+            transaction["state"] = "completed"
+            transaction["completed"] = utc_now()
+            _atomic_json(manifest, transaction)
+    finally:
+        writer.release()
+    return {**transaction, **({'already_completed': True} if completed else {}), "ok": True, "recovered": recovered,
             "session": transaction["target_session"],
             "manifest": _relative(manifest, root)}
 
@@ -364,10 +384,6 @@ def rewind_to_checkpoint(root: Path, checkpoint_id: str,
         raise RecoveryError("multiple rewind transactions name this target")
     if pending:
         transaction = pending[0]
-        if transaction.get("state") == "completed":
-            return {**transaction, "ok": True, "recovered": True,
-                    "session": transaction["target_session"],
-                    "already_completed": True}
         return _finish_transaction(root, checkpoint, transaction, True)
     if target.exists():
         raise RecoveryError("rewind target already exists: %s" % target_rel)
@@ -376,10 +392,6 @@ def rewind_to_checkpoint(root: Path, checkpoint_id: str,
                   checkpoint["turn_id"], target.name, sessions_dir)
     transaction = _prepare_rewind(root, checkpoint, name)
     _atomic_json(_absolute(transaction["manifest"], root), transaction)
-    try:
-        _write_target(root, checkpoint, transaction)
-    except OSError:
-        raise
     return _finish_transaction(root, checkpoint, transaction, False)
 
 
