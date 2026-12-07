@@ -281,6 +281,15 @@ def render_docx(content, sources, version_id=None):
         from docx import Document
     except ImportError as exc:
         raise OfficeError('Word export requires the optional extra: pip install pocketchat[office]', 409) from exc
+    sources = list(sources)
+    # UTF-8 text storage admits these characters; DOCX XML cannot represent them.
+    values = [content] + [str(source.get(field, '')) for source in sources
+                          for field in ('name', 'citation', 'sha256')]
+    if version_id is not None:
+        values.append(str(version_id))
+    if any('\ufffe' in value or '\uffff' in value for value in values):
+        raise OfficeError('Word export cannot represent this saved text. '
+                          'Export Markdown to preserve the original characters.', 409)
     doc = Document()
     _layout(doc)
     doc.core_properties.author = 'PocketChat'

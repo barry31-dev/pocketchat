@@ -24,6 +24,8 @@ from tests._helpers import subprocess_environment
 ROOT = Path(__file__).resolve().parents[1]
 SECURE_IO = hasattr(os, 'O_NOFOLLOW') and os.open in os.supports_dir_fd
 NS = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
+WORD_TEXT_ERROR = ('Word export cannot represent this saved text. '
+                   'Export Markdown to preserve the original characters.')
 
 
 def trace_files(workspace):
@@ -302,6 +304,100 @@ class DocxDeliveryTests(unittest.TestCase):
         self.assertEqual(len(document.tables), 1, 'Successful CLI export must contain a native Word table')
         self.assertEqual([[cell.text for cell in row.cells] for row in document.tables[0].rows],
                          [['Item', 'Owner', 'Count'], ['Original', 'Team', '12']])
+
+    def seed_unrepresentable_versions(self, store):
+        versions = []
+        for index, field in enumerate(('body', 'name')):
+            name = 'private-evidence' + ('\uffff' if field == 'name' else '') + '.md'
+            source = store.add_source(self.cid, name, 'Original evidence 中文.')
+            run = store.begin(self.cid, 'xml-boundary-%d' % index,
+                              dict(prompt='Report', intent='report', source_ids=[source['id']],
+                                   revision_id=None))
+            content = '# Saved report\n\nPrivate body 中文' + ('\ufffe' if field == 'body' else '')
+            store.finish(run['id'], 'completed', content, None)
+            aid = next(a['id'] for a in store.get(self.cid)['artifacts']
+                       if a['run_id'] == run['id'])
+            versions.append(store.artifact(self.cid, aid))
+        return versions
+
+    def assert_exact_markdown(self, raw, artifact):
+        text = raw.decode('utf-8')
+        self.assertTrue(text.endswith('\n---\n\n' + artifact['content']))
+        fence = chr(96) * 3
+        identity = json.loads(text.split(fence + 'json\n', 1)[1].split('\n' + fence, 1)[0])
+        self.assertEqual(identity, dict(version_id=artifact['id'], sources=artifact['sources']))
+
+    def test_cli_word_text_refusal_preserves_markdown_reopen_and_restore(self):
+        store = OfficeStore(self.workspace)
+        try:
+            versions = self.seed_unrepresentable_versions(store)
+        finally:
+            store.close()
+        before = self.read_records()
+        for index, artifact in enumerate(versions):
+            destination = self.base / ('refused-%d.docx' % index)
+            code, payload = self.cli('export', '--conversation', self.cid, '--version', artifact['id'],
+                                     '--format', 'docx', '--out', str(destination))
+            self.assertEqual(code, 2, payload)
+            self.assertFalse(payload['ok'])
+            self.assertEqual(payload['error'], WORD_TEXT_ERROR)
+            self.assertFalse(destination.exists(), 'A refused export must not create a partial file')
+            markdown = self.base / ('preserved-%d.md' % index)
+            code, payload = self.cli('export', '--conversation', self.cid, '--version', artifact['id'],
+                                     '--format', 'md', '--out', str(markdown))
+            self.assertEqual(code, 0, payload)
+            self.assert_exact_markdown(markdown.read_bytes(), artifact)
+        self.assertEqual(self.read_records(), before)
+        backup, restored = self.base / 'text-boundary-backup.json', self.base / 'text-boundary-restored'
+        code, payload = self.cli('backup', '--out', str(backup))
+        self.assertEqual(code, 0, payload)
+        self.assertEqual(backup.read_bytes(), before)
+        code, payload = self.cli('restore', '--from', str(backup), workspace=restored)
+        self.assertEqual(code, 0, payload)
+        store = OfficeStore(restored)
+        try:
+            for artifact in versions:
+                self.assertEqual(store.artifact(self.cid, artifact['id']), artifact)
+        finally:
+            store.close()
+        for index, artifact in enumerate(versions):
+            destination = self.base / ('restored-refused-%d.docx' % index)
+            code, payload = self.cli('export', '--conversation', self.cid, '--version', artifact['id'],
+                                     '--format', 'docx', '--out', str(destination), workspace=restored)
+            self.assertEqual((code, payload.get('error')), (2, WORD_TEXT_ERROR))
+            self.assertFalse(destination.exists())
+            markdown = self.base / ('restored-preserved-%d.md' % index)
+            code, payload = self.cli('export', '--conversation', self.cid, '--version', artifact['id'],
+                                     '--format', 'md', '--out', str(markdown), workspace=restored)
+            self.assertEqual(code, 0, payload)
+            self.assert_exact_markdown(markdown.read_bytes(), artifact)
+        self.assertEqual(self.read_records(restored), before)
+        self.assertEqual(trace_files(self.workspace), [])
+        self.assertEqual(trace_files(restored), [])
+
+    def test_authenticated_http_and_shared_cli_keep_word_refusal_actionable(self):
+        app, server = self.start_server()
+        versions = self.seed_unrepresentable_versions(app.store)
+        before = snapshot(app.store)
+        cookie = self.login(server)
+        with OfficeConnection(self.workspace) as connection:
+            self.assertTrue(connection.remote)
+        for index, artifact in enumerate(versions):
+            path = '/api/conversations/%s/artifacts/%s/' % (self.cid, artifact['id'])
+            status, headers, data = self.request(server, 'GET', path + 'docx', cookie=cookie)
+            self.assertEqual(status, 409)
+            self.assertEqual(json.loads(data), dict(error=WORD_TEXT_ERROR))
+            self.assertNotIn('Content-Disposition', headers)
+            destination = self.base / ('shared-refused-%d.docx' % index)
+            code, payload = self.cli('export', '--conversation', self.cid, '--version', artifact['id'],
+                                     '--format', 'docx', '--out', str(destination))
+            self.assertEqual((code, payload.get('error')), (2, WORD_TEXT_ERROR))
+            self.assertFalse(destination.exists())
+            status, _, data = self.request(server, 'GET', path + 'md', cookie=cookie)
+            self.assertEqual(status, 200)
+            self.assert_exact_markdown(data, artifact)
+        self.assertEqual(snapshot(app.store), before)
+        self.assertEqual(trace_files(self.workspace), [])
 
     def test_cli_old_new_versions_frozen_manifest_markdown_and_overwrite_refusal(self):
         before = self.read_records()

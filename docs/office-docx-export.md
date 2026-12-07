@@ -43,6 +43,15 @@ operation, cancellation path, provider call or admission permission. Binary
 document extraction stays disabled; this fix does not complete P2 or implement
 the future P3 document model.
 
+Saved UTF-8 text can contain U+FFFE or U+FFFF, which Word's XML representation
+cannot preserve. If either occurs in the report or exported source/version
+metadata, both clients refuse Word export with status 409 and advise exporting
+Markdown. The renderer does not remove or replace the characters. The Markdown
+download retains the exact saved body and frozen source/version identity,
+including after reopening or restoring a backup into a new directory. A refused
+CLI export creates no partial file. Other valid Unicode text keeps its existing
+behavior. See the [text-boundary contract and checks](review-office-word-text-boundary-v1.json).
+
 ## Reference decision and evidence
 
 The existing [ChatGPT/Claude synthesis](chatgpt-claude-reference.zh-CN.md)

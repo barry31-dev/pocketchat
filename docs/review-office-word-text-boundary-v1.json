@@ -1,0 +1,181 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "12ac2e24eb407db0f908f3008aa201b05aa9224e",
+  "commit_or_candidate_sha": "self",
+  "slice_contract": "docs/superpowers/plans/2026-12-07-office-word-text-boundary.md",
+  "paths": [
+    "CHANGELOG.md",
+    "docs/office-docx-export.md",
+    "docs/review-office-word-text-boundary-v1.json",
+    "docs/superpowers/plans/2026-12-07-office-word-text-boundary.md",
+    "pocketchat/office_docx.py",
+    "tests/test_office_docx.py",
+    "tests/test_office_docx_delivery.py"
+  ],
+  "changed_paths": [
+    "CHANGELOG.md",
+    "docs/office-docx-export.md",
+    "docs/review-office-word-text-boundary-v1.json",
+    "docs/superpowers/plans/2026-12-07-office-word-text-boundary.md",
+    "pocketchat/office_docx.py",
+    "tests/test_office_docx.py",
+    "tests/test_office_docx_delivery.py"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 2,
+  "review_status": "approved at recorded renderer/client failure-recovery layers; visual A11, remote CI and integration outstanding",
+  "scope": "Format-specific Word refusal for U+FFFE/U+FFFF in saved text and emitted metadata, preserving exact Markdown and original durable records.",
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "Maintainer directive on 2026-12-07 to plan and independently develop/test; AGENTS sections 3.1 and 6. Bounded maintenance on the existing reviewed local S2 candidate."
+  },
+  "findings": [],
+  "references": {
+    "source_type": "project interpretation",
+    "status": "verified",
+    "scope": "Existing synthesis readback only: ChatGPT R-G-STORE/R-G-FLOW and Claude R-C-RESTORE/R-C-FLOW, M03/M04/M08. No new target execution.",
+    "decision": "Adapt saved identity/recovery to an explicit format failure and exact-text Markdown path. Neither line establishes XML character support; local regressions provide that evidence. Reject silent mutation and automatic resend."
+  },
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Before production edit, CPython 3.12.16 and python-docx 1.2.0; actual renderer, CLI and authenticated HTTP.",
+      "command": "python -m unittest tests.test_office_docx.DocxTests.test_xml_incompatible_saved_text_has_actionable_content_free_refusal tests.test_office_docx.DocxTests.test_xml_incompatible_export_metadata_has_the_same_refusal tests.test_office_docx_delivery.DocxDeliveryTests.test_cli_word_text_refusal_preserves_markdown_reopen_and_restore tests.test_office_docx_delivery.DocxDeliveryTests.test_authenticated_http_and_shared_cli_keep_word_refusal_actionable -v",
+      "exit_code": 1,
+      "result": "Intended RED: 18 renderer XML ValueError subcases; CLI returned a generic failure; HTTP returned 400 instead of 409. The prior fixture lacked revision_id=None; corrected before this authoritative red run."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Initial 77-test green before the source-iterator correction; macOS arm64; CPython 3.12.16; python-docx 1.2.0.",
+      "command": "python -m unittest tests.test_office_docx tests.test_office_docx_delivery tests.test_office_cli tests.test_release_process_docs -v",
+      "exit_code": 0,
+      "result": "77 tests passed in 18.197 seconds. Covers exact content-free refusal, compatible Unicode roundtrip, offline/shared CLI and authenticated HTTP, no partial CLI file, exact Markdown body/source/version identity, byte-identical snapshots, reopen/new-directory restore, optional-dependency and existing overwrite refusal, and provider tripwires."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Source iterator regression before corrective materialization.",
+      "command": "python -m unittest tests.test_office_docx.DocxTests.test_source_iterator_keeps_manifest_after_word_text_validation -v",
+      "exit_code": 1,
+      "result": "RED: preflight consumed the single-use source iterator and omitted the manifest; preserve the existing direct-renderer input behavior by materializing once."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Final production/test source including iterator correction; CPython 3.12.16; python-docx 1.2.0; macOS arm64.",
+      "command": "python -m unittest tests.test_office_docx tests.test_office_docx_delivery tests.test_office_cli tests.test_release_process_docs -v; python -m ruff check pocketchat tests",
+      "exit_code": 0,
+      "result": "Final 78 tests passed in 18.095 seconds; Ruff 0.17.3 passed. Repeated matching checks because production/test source changed; no broader full-suite/build repetition."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Pinned development-only Ruff 0.17.3 in disposable lint venv; no product dependency changes.",
+      "command": "python -m ruff check pocketchat tests; git diff --check",
+      "exit_code": 0,
+      "result": "All checks passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Existing baseline renderer, bundled LibreOffice local diagnostic only; not a product PDF backend or visual proof.",
+      "command": "Render synthetic 800-token tall table cell and 200-token long code line; read actual PDFs with bundled pdftotext.",
+      "exit_code": 0,
+      "result": "Tall row: 4 pages, all 800 numbered tokens present. Code: 1 page, all 200 numbered tokens present. No clipping/loss defect established by these text checks; layout pixels remain unverified."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "unverified",
+      "scope": "Per-page visual inspection of existing S2 outputs.",
+      "command": "view_image on the locally rendered tall-row page PNG.",
+      "result": "Tool returned Unsupported Image; no pixel inspection claim. Existing S2 visual acceptance remains incomplete."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Read-only GitHub repository permission response on 2026-12-07.",
+      "command": "gh api repos/barry31-dev/pocketchat --jq permissions",
+      "exit_code": 0,
+      "result": "pull=true; push=false; admin=false; maintain=false; triage=false. No denied write retried, no credential/account mutation or alternate publishing path."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "Fresh browser GUI journey, manual Microsoft Word editing, cross-platform runs, full product suite/build, remote CI and integration.",
+      "result": "Focused maintenance reuses recorded baseline evidence only for unchanged paths; no claim that earlier full-suite or CI runs cover this new candidate."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Final help/changelog edits and initial evidence, before author review-status finalization.",
+      "command": "python -m unittest tests.test_release_process_docs -v; six source hash, relative-link and scoped privacy checks; git diff --check",
+      "exit_code": 0,
+      "result": "16 process-document guards passed in 0.027 seconds; all hashes, relative links and seven-path privacy checks passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Final seven-file staged candidate after author review verdict/plan checkbox finalization.",
+      "command": "git diff --cached --name-only; git diff --cached --check; exact scope/hash/link/privacy/media checks",
+      "exit_code": 0,
+      "result": "Exactly seven declared paths, six matching source hashes, valid relative links, clean scoped privacy/whitespace checks, no media/archive/DS_Store entries. Review record itself excluded from self-hashing."
+    }
+  ],
+  "environment": {
+    "python": "3.12.16 (main, Oct 26 2026, 13:59:40) [Clang 23.1.3 ]",
+    "os": "macOS-27.0-arm64-arm-64bit",
+    "python_docx": "1.2.0",
+    "ruff": "0.17.3"
+  },
+  "source_hashes": {
+    "CHANGELOG.md": "0d54b9e1f52bb2841d3c902eace2c5c40c870357bfe55bc2c94029ec61cbb992",
+    "docs/office-docx-export.md": "e23c35a129e6ca54dbf4d3f7783d5c9b33b1f810a280d945af568d860c629085",
+    "docs/superpowers/plans/2026-12-07-office-word-text-boundary.md": "df541f6f5baca2a03af0b71e7b277f3e1d88057c7912d6f5bd2c8fc234b898d0",
+    "pocketchat/office_docx.py": "2d5ec5a9b7abf32687befc55850b7f353ea49334c79f10c11f486e7a78e85135",
+    "tests/test_office_docx.py": "20ac6586dcae69e7860bb3a2fe651363009ca946a4101b11ff0595c25c07f45b",
+    "tests/test_office_docx_delivery.py": "fd8eee74ce110479b784561616103639c9994c22bf4fe268227decf9550ca302"
+  },
+  "private_evidence_hashes": {
+    "red-clients.log": "9eb7c1e6385492fad086379a90437657c7b5bf71b8a534db8c65a58758dda5bf",
+    "iterator-red.log": "72607fbd555e1466580c51fc47f6489fa84b318901498085c7dba42c32ae5a5a",
+    "green.log": "81f1bc5b6f5e77193dcf6b1052f1a6dda549531e3192926fc02ba7d5b0ae3b07",
+    "final-green.log": "704d8a39af8d23f507a4466f0b14af267800096886681c0dd23beabada40cbaa",
+    "lint.log": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+    "final-lint.log": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+    "docs-final.log": "f6c0bd3e15c1f7eddacc454b04faa477e223a43da8bc497659f342bc45012e5a"
+  },
+  "review_history": [
+    {
+      "reviewer_id": "01a250c9-ad64-7a30-8a77-2c44a6c8a72b",
+      "round": 1,
+      "depth": "standard",
+      "decision": "approved-initial-diff-no-actionable-findings",
+      "scope": "Initial renderer/CLI/HTTP/Markdown/reopen/restore diff and new seven-path review metadata before source-iterator correction.",
+      "result": "Approved at recorded layer; reviewer read 77-test/Ruff evidence and reported final 16-test documentation check, did not rerun checks or modify files. Visual/A11, cross-platform, remote CI and integration excluded."
+    },
+    {
+      "reviewer_id": "01a250c9-ad64-7a30-8a77-2c44a6c8a72b",
+      "round": 2,
+      "depth": "standard",
+      "decision": "approved-new-delta-no-actionable-findings",
+      "scope": "Only source-iterator materialization, regression, updated plan and final evidence after initial approval.",
+      "result": "Reviewer confirmed intended iterator missing-manifest RED and final 78-test/18.095s GREEN, passing lint and 16 documentation guards. No checks rerun/files modified. Author finalized this verdict, plan checkbox and matching plan hash afterward; acceptance limits unchanged."
+    }
+  ],
+  "security_and_rollback": "Constant content-free refusal; no report/source text in errors, no character replacement, no new I/O/provider request/schema/dependency, no partial CLI output. Existing optional-dependency check retains precedence. Ordinary revert; saved workspaces need no migration.",
+  "delivery": {
+    "implementation": "complete at tested renderer/client failure-recovery layers",
+    "user_acceptance": "Recorded synthetic CLI/HTTP and exact Markdown/reopen/restore cases pass; full S2 visual/A11 remains incomplete",
+    "integration": "not performed; read-only repository permissions retain existing blocker",
+    "publication": "no tag, Release or package upload",
+    "next": "Complete S2 visual acceptance when image inspection works; evaluate bounded S3 PDF next, then S4 cleanup. Resume routine integration through existing authorized path when permissions allow."
+  },
+  "round_scope": "Initial full bounded diff and metadata; then only iterator/test/plan/evidence delta. No repeated full review."
+}

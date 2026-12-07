@@ -51,6 +51,56 @@ class DocxTests(unittest.TestCase):
         with patch.dict('sys.modules', {'docx': None}), self.assertRaises(OfficeError):
             render_docx('Report', [])
 
+    @unittest.skipUnless(importlib.util.find_spec('docx'), 'optional office extra not installed')
+    def test_xml_incompatible_saved_text_has_actionable_content_free_refusal(self):
+        shapes = ['Private body %s', '# Private heading %s', '- Private item %s',
+                  '```text\nPrivate code %s\n```',
+                  '| A | B |\n| --- | --- |\n| Private cell %s | value |']
+        for character in ('\ufffe', '\uffff'):
+            for shape in shapes:
+                with self.subTest(character=ord(character), shape=shape):
+                    with self.assertRaises(OfficeError) as caught:
+                        render_docx(shape % character, [])
+                    self.assertEqual(caught.exception.status, 409)
+                    self.assertEqual(str(caught.exception),
+                                     'Word export cannot represent this saved text. '
+                                     'Export Markdown to preserve the original characters.')
+
+    @unittest.skipUnless(importlib.util.find_spec('docx'), 'optional office extra not installed')
+    def test_xml_incompatible_export_metadata_has_the_same_refusal(self):
+        source = dict(name='private-evidence.md', sha256='a' * 64, citation='S1')
+        for character in ('\ufffe', '\uffff'):
+            for field in ('name', 'sha256', 'citation', 'version_id'):
+                with self.subTest(character=ord(character), field=field):
+                    changed = dict(source)
+                    version = 'version-id'
+                    if field == 'version_id':
+                        version += character
+                    else:
+                        changed[field] += character
+                    with self.assertRaises(OfficeError) as caught:
+                        render_docx('Saved report', [changed], version)
+                    self.assertEqual(caught.exception.status, 409)
+                    self.assertIn('Export Markdown', str(caught.exception))
+                    self.assertNotIn('private-evidence', str(caught.exception))
+                    self.assertNotIn(character, str(caught.exception))
+
+    @unittest.skipUnless(importlib.util.find_spec('docx'), 'optional office extra not installed')
+    def test_xml_compatible_unicode_is_not_sanitized_or_over_rejected(self):
+        from docx import Document
+        content = 'Saved 中文 café e\u0301 😀 𠀀 \ufdd0 \U0001fffe\tEnd'
+        document = Document(io.BytesIO(render_docx(content, [], 'unicode-version')))
+        self.assertEqual(document.paragraphs[0].text, content)
+        self.assertEqual(document.core_properties.identifier, 'unicode-version')
+
+    @unittest.skipUnless(importlib.util.find_spec('docx'), 'optional office extra not installed')
+    def test_source_iterator_keeps_manifest_after_word_text_validation(self):
+        from docx import Document
+        source = dict(name='evidence.md', sha256='a' * 64, citation='S1')
+        document = Document(io.BytesIO(render_docx('Saved report', iter([source]))))
+        self.assertIn('[S1] evidence.md\nSHA-256: ' + 'a' * 64,
+                      [paragraph.text for paragraph in document.paragraphs])
+
 
 @unittest.skipUnless(importlib.util.find_spec('docx'), 'optional office extra not installed')
 class WordLayoutTests(unittest.TestCase):

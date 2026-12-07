@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Word text boundary
+
+- Explain when saved Unicode text cannot be represented in Word and offer the
+  existing Markdown export without replacing characters or changing history.
+- Preserve the same refusal in CLI and authenticated browser downloads, with
+  no partial output and exact Markdown/source identities after backup restore.
+
 ## Unreleased — Word page layout
 
 - Export saved Word reports with explicit Latin and East Asian fonts, fixed
