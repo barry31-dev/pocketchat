@@ -71,6 +71,8 @@ Word export uses the shared saved-report block boundaries for native simple
 tables, flat lists, six heading levels and literal fenced code. Unsupported
 tables remain complete literal text; the original Markdown is unchanged.
 See [the supported subset and limits](office-docx-export.md#structured-word-export-increment).
+Word also uses a report-title header, native page numbers and fixed Letter
+layout; see [reader and font requirements](office-docx-export.md#business-page-layout).
 The root is a private operator-owned directory; this is not an OS sandbox against
 another process with the same account privileges.
 

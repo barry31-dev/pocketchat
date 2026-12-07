@@ -132,6 +132,10 @@ def inspect_docx_delivery(data, artifact):
     texts = [p.text for p in paragraphs]
     assert 'Report version: ' + version in texts
     assert texts[0] == label + ' report 周报'
+    assert document.sections[0].header.paragraphs[0].text == 'PocketChat: ' + texts[0]
+    footer = document.sections[0].footer.paragraphs[0]
+    assert footer.text == 'Page 1'
+    assert [node.text.strip() for node in footer._p.xpath('.//w:instrText')] == ['PAGE']
     expected_headings = [label + ' report 周报', 'Summary', 'Decisions', 'Details', 'Evidence', 'Next action']
     for level, text in enumerate(expected_headings, 1):
         assert any(p.text == text and p.style.name == 'Heading %d' % level for p in paragraphs)

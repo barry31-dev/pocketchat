@@ -112,3 +112,39 @@ restore do not change which version is exported. No binary document import,
 storage upgrade, PDF output, targeted model revision or complete A11 claim is
 introduced. Native-part checks, actual client downloads, bounded rendering and
 remaining unverified scope are recorded separately in the review.
+
+## Business page layout
+
+The browser Word download and CLI DOCX export share one fixed layout: Letter
+portrait, 0.8-inch top/bottom and 0.9-inch side margins, 11-point body text and
+1.15 line spacing. Headings stay with the following content; long body and code
+paragraphs may cross pages. Native tables retain repeating headers and request
+that rows fitting on a page stay together. A row taller than a page still depends
+on the reader's pagination; arbitrary-width content and arbitrary Markdown are
+outside the supported subset.
+
+The header contains `PocketChat:` and the first nonempty level-one report
+heading, with whitespace collapsed and titles over 64 characters shortened to
+63 characters plus an ellipsis. Reports without that heading use `Office report`.
+Header shortening affects presentation only. The body, version identifier and
+source manifest keep their existing content. The centered footer contains
+`Page` and a native PAGE field, with 1 as its saved initial value. The reader
+updates that field when paginating; a reader that does not update fields can
+show the initial value on later pages. Report text never supplies field
+instructions, links or external relationships.
+
+Styles explicitly request Arial for Latin text, PingFang SC for East Asian text
+and Courier New for Latin code. Conflicting theme-font attributes are removed;
+fonts are neither embedded, bundled nor installed. The receiving reader must
+have these fonts or suitable substitutes. Font substitution can change glyphs
+and pagination, so a DOCX structural pass does not establish readable rendering
+on another machine. Keep Markdown for exact original syntax.
+
+The [layout contract](superpowers/plans/2026-12-07-office-word-layout.md) and
+[acceptance record](review-office-layout-acceptance-v1.json) distinguish native
+structure, exact-version client delivery, actual reader/font/text checks and
+visual inspection. Local acceptance uses the bundled LibreOffice with an
+isolated font configuration pointing to already installed fonts; no product
+dependency or system setting changes. Pixel inspection and Microsoft Word UI
+editing are not certified by headless rendering or library edits. Full A11,
+PDF delivery, integration and publication remain separate.

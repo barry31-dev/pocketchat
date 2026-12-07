@@ -1,0 +1,343 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "a7dbaa5738d1982f473c9f1b05e64d7f541884df",
+  "commit_or_candidate_sha": "self",
+  "slice_contract": "docs/superpowers/plans/2026-12-07-office-word-layout.md",
+  "paths": [
+    "CHANGELOG.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/office-docx-export.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/review-office-layout-acceptance-v1.json",
+    "docs/superpowers/plans/2026-12-04-office-delivery-next-version.md",
+    "docs/superpowers/plans/2026-12-07-office-word-layout.md",
+    "pocketchat/office_docx.py",
+    "tests/test_office_docx.py",
+    "tests/test_office_docx_delivery.py"
+  ],
+  "changed_paths": [
+    "CHANGELOG.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/office-docx-export.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/review-office-layout-acceptance-v1.json",
+    "docs/superpowers/plans/2026-12-04-office-delivery-next-version.md",
+    "docs/superpowers/plans/2026-12-07-office-word-layout.md",
+    "pocketchat/office_docx.py",
+    "tests/test_office_docx.py",
+    "tests/test_office_docx_delivery.py"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 2,
+  "review_status": "approved at recorded implementation/text-render layer; visual acceptance, remote CI and integration remain outstanding",
+  "scope": "Bounded S2 deterministic Word layout on a frozen reviewed QA baseline; no new model, storage, PDF or import path.",
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "2026-12-07 maintainer directive to plan and independently develop/test; AGENTS routine slice and technical-review delegation. The dated plan explicitly permits this bounded local S2 branch while retaining P0 integration dependencies."
+  },
+  "findings": [],
+  "observed_corrections": [
+    {
+      "id": "THEME-CASE",
+      "source_type": "local run (V)",
+      "status": "verified",
+      "result": "Initial font cleanup left OOXML cstheme due to case-sensitive matching; actual attribute readback identified it. Case-insensitive theme removal passed the existing red regression."
+    },
+    {
+      "id": "ROW-CONTINUATION",
+      "source_type": "local run (V)",
+      "status": "verified",
+      "result": "Actual rendering split the final character of rows24and49 across pages. A failing native cantSplit regression preceded the correction. Final rendering contains60complete rows and repeating headers on all6table pages."
+    },
+    {
+      "id": "READER-FONT-CONFIG",
+      "source_type": "local run (V)",
+      "status": "verified",
+      "result": "Default bundled reader substituted fonts and repeated CJK characters. A private per-process fontconfig file exposes already installed Arial/PingFang/Courier fonts; final PDF font identities and body text match. SAL_FONTPATH_PRIVATE alone did not repair the rendering. No product/system configuration, font installation or redistribution."
+    }
+  ],
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython3.12.16, python-docx1.2.0; pre-implementation layout regression",
+      "command": "python -m unittest tests.test_office_docx.WordLayoutTests -v",
+      "exit_code": 1,
+      "result": "4tests;17intendedmissing-layoutfailures covering explicit fonts, header/footer and page distances."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Same runtime; pre-correction row pagination regression",
+      "command": "python -m unittest tests.test_office_docx.StructuredDocxTests.test_rectangular_table_is_native_aligned_and_has_repeating_header -v",
+      "exit_code": 1,
+      "result": "1expectedfailure:table rows did not carry cantSplit."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Final production/tests and updated client help; macOS27.0arm64; CPython3.12.16; python-docx1.2.0",
+      "command": "python -m unittest tests.test_office_docx tests.test_office_docx_delivery tests.test_office_cli tests.test_release_process_docs -v",
+      "exit_code": 0,
+      "result": "72tests passed in16.784s. Actual CLI and authenticated loopback HTTP exports of old/new versions preserve body, frozen manifest and IDs; archive/reopen/new-directory backup restore, create-only overwrite and ownership/dependency refusals retained. Tripwires observed no provider call."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Ruff0.17.3 in disposable QA venv, existing project E9/F rules",
+      "command": "python -m ruff check pocketchat/office_docx.py tests/test_office_docx.py tests/test_office_docx_delivery.py; git diff --check",
+      "exit_code": 0,
+      "result": "All checks passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Five synthetic DOCX files,17pages; bundled LibreOfficeDev26.8.0.0.alpha0 commit2c87e51eeaa2b413ff4ae097b2705eea1995d8e5; isolated existing-font configuration",
+      "command": "Bundled render_docx.py for each sample; pypdf exact normalized body-fragment readback; pdfplumber per-page character bounds",
+      "exit_code": 0,
+      "result": "All paragraph/cell fragments present after whitespace and page-furniture normalization. Header and correct PAGE value on17/17pages;60/60rows and6/6table-page headers. No nonwhitespace character bounding box outside the page. Real PDF resources identify ArialMT/ArialBold/ArialItalic, PingFangSCRegular/Semibold and CourierNewPSMT as applicable. Geometry and extraction do not prove visual quality."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Separate editable synthetic DOCX file, not workspace content",
+      "command": "Change a native heading and table cell with python-docx; save; reopen; render",
+      "exit_code": 0,
+      "result": "Edits retained in editable native structures and rendered text; version/source provenance remains attached. This does not attest integrity after external edits or prove consumer Word UI behavior."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "unverified",
+      "scope": "Every-page pixel inspection",
+      "result": "Local image display and local-browser screenshot returned Unsupported Image. PNG files exist but their pixels were not inspected; no visual clipping/overlap/glyph-quality claim."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "Microsoft Word UI editing, other OS/readers/font sets, final15S1versions/45exports, product PDF, full suite/build/clean installation, exact-candidate remote CI and integration",
+      "result": "These are separate acceptance or RC surfaces; this scoped increment does not inherit the QA base commit evidence as candidate passes."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "2026-12-07 remote read-only state",
+      "command": "git fetch origin; gh pr view 91 --repo barry31-dev/pocketchat --json number,state,headRefOid,baseRefOid,mergeable,mergeStateStatus,statusCheckRollup; gh api repos/barry31-dev/pocketchat --jq permissions",
+      "exit_code": 0,
+      "result": "PR91 OPEN at4f66e25, main1159e8f, seven successful historical checks for PR91 only; token push=false. No remote mutation, alternate account or credential attempted."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Final12path candidate metadata, source hashes,105relative documentation links and staged scope",
+      "command": "JSON/path/source-hash/status/link/added-text privacy checks; git diff --cached --name-only; git diff --cached --check",
+      "exit_code": 0,
+      "result": "Exact12source/docs/test paths;11non-self source hashes;closed evidence statuses;no added private paths, credentials, media, archives or DS_Store. Published repository identity confirmed. Final reviewer/checklist metadata updated afterward without product changes."
+    }
+  ],
+  "references": {
+    "source_type": "project interpretation",
+    "status": "verified",
+    "scope": "Read existing ChatGPT R-G-STORE/R-G-FLOW and Claude R-C-RESTORE/R-C-FLOW synthesis, M03/M04/M08; no new underlying target execution.",
+    "decision": "Adopt selected saved identity and separate artifact acceptance; adapt to the existing shared exporter. Neither reference proves Office fonts/pagination. No new competitor execution, proprietary source or Notes access."
+  },
+  "rendered_samples": [
+    {
+      "sample": "bilingual",
+      "pages": 2,
+      "pngs": 2,
+      "missing_paragraphs_or_cells": [],
+      "page_labels": [
+        true,
+        true
+      ],
+      "header_on_all_pages": true,
+      "version_id": "layout-bilingual",
+      "docx_sha256": "d1467da3c70f2d217cfc96125bfcbe0c984c91e8fdbb52e9b51ac6240e3941fc",
+      "pdf_sha256": "31dc2910036831b797e377a7bad2e94ae8d13cbe61ca0e41b7cd421c46f94b58",
+      "font_families": [
+        "Arial-BoldMT",
+        "Arial-ItalicMT",
+        "ArialMT",
+        "CourierNewPSMT",
+        "PingFangSC-Regular",
+        "PingFangSC-Semibold"
+      ],
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "DOCX identity, rendered text, page labels, fonts and geometry only; pixel inspection is separately unverified."
+    },
+    {
+      "sample": "long-narrative",
+      "pages": 6,
+      "pngs": 6,
+      "missing_paragraphs_or_cells": [],
+      "page_labels": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "header_on_all_pages": true,
+      "version_id": "layout-long-narrative",
+      "docx_sha256": "f28bd9df8751b27c024b7c144c3127fad1c55ca06b3746773ef27da5e9af5459",
+      "pdf_sha256": "a9aba0c229182fa00d7f0cc9c4229daa2c310360584ec39c5685d08c3b7db624",
+      "font_families": [
+        "Arial-BoldMT",
+        "ArialMT",
+        "PingFangSC-Regular"
+      ],
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "DOCX identity, rendered text, page labels, fonts and geometry only; pixel inspection is separately unverified."
+    },
+    {
+      "sample": "multipage-table",
+      "pages": 6,
+      "pngs": 6,
+      "missing_paragraphs_or_cells": [],
+      "page_labels": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "header_on_all_pages": true,
+      "version_id": "layout-multipage-table",
+      "docx_sha256": "7a8cb2331777e6e1939786edd4e40d9a8f772ae8066fa9a273245c20ad7aa15e",
+      "pdf_sha256": "021b6e242f81bb7f7bc5953e21b40ba25deac128d85ab5942f185c8c9935f9de",
+      "row_ids_present": true,
+      "table_pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "table_headers_per_page": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "font_families": [
+        "Arial-BoldMT",
+        "ArialMT",
+        "PingFangSC-Regular",
+        "PingFangSC-Semibold"
+      ],
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "DOCX identity, rendered text, page labels, fonts and geometry only; pixel inspection is separately unverified."
+    },
+    {
+      "sample": "literal-fallback",
+      "pages": 1,
+      "pngs": 1,
+      "missing_paragraphs_or_cells": [],
+      "page_labels": [
+        true
+      ],
+      "header_on_all_pages": true,
+      "version_id": "layout-literal-fallback",
+      "docx_sha256": "d2e2428241bedcde1d2563384e3c600124a07c9b13317189f927cc5014c27004",
+      "pdf_sha256": "078ea99d6e09fd99028748a512e79719208429562468563ad5a5a6ca8b3c201f",
+      "font_families": [
+        "Arial-BoldMT",
+        "ArialMT",
+        "PingFangSC-Regular"
+      ],
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "DOCX identity, rendered text, page labels, fonts and geometry only; pixel inspection is separately unverified."
+    },
+    {
+      "sample": "edited-native",
+      "pages": 2,
+      "pngs": 2,
+      "missing_paragraphs_or_cells": [],
+      "page_labels": [
+        true,
+        true
+      ],
+      "header_on_all_pages": true,
+      "version_id": "layout-bilingual",
+      "docx_sha256": "5c34db1f5b3892816f4f7670f7591c5b7d1ed22fa2a2f062195e13bd719f4b50",
+      "pdf_sha256": "51eaee5fdd9a9f501f1400f06a9c0f9fbcfbd81c46844860412b026fb2c6e694",
+      "font_families": [
+        "Arial-BoldMT",
+        "Arial-ItalicMT",
+        "ArialMT",
+        "CourierNewPSMT",
+        "PingFangSC-Regular",
+        "PingFangSC-Semibold"
+      ],
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "DOCX identity, rendered text, page labels, fonts and geometry only; pixel inspection is separately unverified."
+    }
+  ],
+  "review_history": [
+    {
+      "reviewer_id": "01a24f1d-d9ae-74d1-bf73-ebd45f6ab9c9",
+      "round": 1,
+      "depth": "standard",
+      "decision": "approved-code-contract-only",
+      "scope": "Production/tests/contract before table-row delta and final help/evidence",
+      "result": "No actionable findings; literal bounded header, constant PAGE, optional dependency and selected-version behavior fit the contract. Reviewer did not run tests/rendering. New-diff follow-up required."
+    },
+    {
+      "reviewer_id": "01a24f1d-d9ae-74d1-bf73-ebd45f6ab9c9",
+      "round": 2,
+      "depth": "standard",
+      "decision": "approved-no-new-actionable-findings",
+      "scope": "Only cantSplit production/test delta plus final12path help/contract/evidence; final metadata/checklist completion by author afterward",
+      "result": "Exact12paths,11sourcehashes and5privatehashes match. The72testlog and5sample/17page render/geometry summaries agree. Optional dependency, content/source identity, field safety, rollback and evidence limits remain accurate. Reviewer reran no tests/rendering; pixel inspection unverified, Word UI not run, S2/A11 incomplete.",
+      "approved_production_sha256": "1e14554526a46981c73e4935c32bd79f164bb77c9b69524e258a5587e76f5f80"
+    }
+  ],
+  "source_hashes": {
+    "CHANGELOG.md": "e4747ddcd4107adedd8d3f8c6cf745f21e1e5f0925535a15ac8a19408eb3fbfd",
+    "docs/cli.md": "896f9f4bdee6980031774dda907fd8388539c1bb7bb048698a82b89d3522ded1",
+    "docs/cli.zh-CN.md": "dcbdb1c146c3eb3237a2348281667bef1b7c4c216b7bbeda0d76691b4de75046",
+    "docs/office-docx-export.md": "d04a1302eea4815ba08e424815a8e3048350dac428f020587dc9385674890383",
+    "docs/office-web.md": "47f03bd7e9d9071e9c3b681b4a71646292df2d2fbb6de69482105ff7bf434793",
+    "docs/office-web.zh-CN.md": "3c681595f2599a2e8c11d280faf738bc1f0a59212a17e1748cf409a4e22621c4",
+    "docs/superpowers/plans/2026-12-04-office-delivery-next-version.md": "4ae14b7cb686bd59bdef93683d5d4a96471f7acf27081603b146e43575d6035d",
+    "docs/superpowers/plans/2026-12-07-office-word-layout.md": "cc1052f961ed31c07310f0420af5e5909639c8d852853ed2f741c86e773e1970",
+    "pocketchat/office_docx.py": "1e14554526a46981c73e4935c32bd79f164bb77c9b69524e258a5587e76f5f80",
+    "tests/test_office_docx.py": "7f9f84527009a41279f941307b1d5dae3bd2a7f7f59c27331df97fae6b9d0b4e",
+    "tests/test_office_docx_delivery.py": "d293e56eff54f0cc0f8636fc2982fc7573dd90e30d2515474b893d070ce54a37"
+  },
+  "private_evidence_hashes": {
+    "final-green.log": "eb7a4f7c06a69daa261d6c3ada5e6872c10544c16de727d528378e23f2fa83fc",
+    "render-results.json": "6c6e5d395d3bb72c9ce114d1b16a706c6b062b7cedf933ac78c9224213277ccf",
+    "page-geometry.json": "fd81a955b0ae0467f2f7722a641b03e47f860ccfc1ff4d8f03140ac46eaeca2d",
+    "acceptance.py": "3d3a9268b6d668ec00f39ce100af1db4831c1f57d9710247f3c2161ab1782766",
+    "fonts.conf": "2e4c2e16d86a719b457cf10d5215470a819e1ee69c4885148c8c3caeaa3ccb6d"
+  },
+  "security_and_rollback": "Only renderer-owned constant PAGE instructions are created in the footer. Report headings/unsupported markup stay literal and no external relationship is introduced. No new runtime execution, model request, schema, configuration or paid access. Ordinary revert restores prior formatting without migrating or modifying saved workspaces.",
+  "delivery": {
+    "implementation": "complete at tested layer; this candidate checkpoints the local increment",
+    "user_acceptance": "structural, exact-client and17-page rendered-text/bounds checks verified; visual inspection unverified; full S2/A11 incomplete",
+    "integration": "not performed; known push=false and PR91 dependency retained",
+    "publication": "no tag, Release or package upload",
+    "next": "Finish visual Word acceptance when image inspection is available; obtain routine integration through the existing permitted path after access is restored; then evaluate S3 under its own bounded contract."
+  },
+  "round_scope": "Full code/contract review followed by the new row-pagination delta and final help/evidence only."
+}

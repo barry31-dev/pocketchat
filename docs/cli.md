@@ -1128,6 +1128,8 @@ restarts, six heading levels and literal fenced code. Unsupported, ragged or
 oversized tables stay complete literal text. This is a small presentation
 subset; Markdown retains exact original syntax. See
 [Word export details](office-docx-export.md#structured-word-export-increment).
+Word uses a fixed Letter layout, a report-title header and native page numbers.
+Fonts must be available to the reader; see [layout and font limits](office-docx-export.md#business-page-layout).
 Native discovery and explicit file import/export/restore require no-follow,
 directory-descriptor I/O (currently macOS/Linux). They fail closed when unavailable;
 there is no insecure Windows fallback. Existing browser/legacy CLI behavior is

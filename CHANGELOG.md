@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — Word page layout
+
+- Export saved Word reports with explicit Latin and East Asian fonts, fixed
+  Letter pages, consistent heading flow and a bounded plain-text report header.
+- Add native page numbers and keep fitting table rows together across pages;
+  retain editable structures and the selected version's body and source manifest.
+- Document reader/font requirements and keep visual and cross-platform acceptance
+  separate from structural and rendered-text checks.
+
 ## Unreleased — recovery and request boundary corrections
 
 - Refuse provider HTTP redirects so credentials and request bodies stay at the

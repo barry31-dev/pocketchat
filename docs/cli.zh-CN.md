@@ -895,6 +895,8 @@ Word 导出将简单矩形管道表格（2–8 列、最多 2048 个单元格）
 数字列表、六级标题和围栏代码转换为可编辑的原生结构；保留数字起点、显式重置和
 代码字面内容。不支持、缺列／多列或超限的表格完整保留为字面文本。这里只支持有限的
 展示语法，Markdown 保留精确原文，见 [Word 导出说明](office-docx-export.md#structured-word-export-increment)。
+Word 使用固定 Letter 版式、文稿标题页眉和原生页码。阅读器须具备对应字体；
+字体替换及分页限制见 [排版说明](office-docx-export.md#business-page-layout)。
 
 ### Office 日常会话操作
 
