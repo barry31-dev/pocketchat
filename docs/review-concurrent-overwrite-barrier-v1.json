@@ -1,0 +1,107 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "c36eb3f19f92b1e35a382194c5d4be28829d8b08",
+  "commit_or_candidate_sha": "self",
+  "paths": [
+    "docs/review-concurrent-overwrite-barrier-v1.json",
+    "tests/test_tools.py"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 1,
+  "review_status": "approved test-only diff; exact-candidate CI pending",
+  "findings": [],
+  "scope": "Test-only repair of synchronization around the existing bounded Windows overwrite retry; no product implementation or new slice.",
+  "contract": {
+    "goal": "Synchronize both writers before their first replacement attempt while allowing a sole retry after the other writer has completed.",
+    "exclusions": "No production source, retry bound, permissions, package, workflow, shared queue, S2/S3/S4 or publication changes.",
+    "write_scope": [
+      "tests/test_tools.py",
+      "docs/review-concurrent-overwrite-barrier-v1.json"
+    ],
+    "done_when": "An injected single-writer Windows lock reproduces BrokenBarrierError before the fixture repair; both normal and injected cases then pass with two distinct staging files, complete final content and no owned temporary leftovers; independent review and exact-candidate CI are recorded separately.",
+    "evidence": "This record plus exact GitHub Actions run/job and private red/green logs.",
+    "budget": "One bounded test-fixture repair within the current 45-minute round; no new implementation in the final ten minutes.",
+    "rollback": "Ordinary revert of the two-path test/document commit."
+  },
+  "references": {
+    "source_type": "project interpretation",
+    "status": "verified",
+    "scope": "Reuse existing ChatGPT R-G-STORE/R-G-FLOW and Claude R-C-RESTORE/R-C-FLOW synthesis from the parent Windows repair.",
+    "decision": "Adopt separate failure/recovery and evidence states. Neither source establishes Python barrier or Windows filesystem semantics; the observed CI traceback and deterministic local regression own this fixture correction."
+  },
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "PR91 candidate c36eb3f19f92b1e35a382194c5d4be28829d8b08; run 47985767293 job 147205712895, Windows CPython 3.13.17; synthetic merge 250d4a46176883827fe184522116a4c90b6bc860.",
+      "command": "Read exact GitHub Actions job log.",
+      "exit_code": 0,
+      "result": "The suite ran 2141 tests, one error and 489 skips. The error is BrokenBarrierError in the concurrent overwrite fixture after bounded retry reentered barrier.wait; the other six jobs succeeded."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS arm64 CPython 3.9.6; forced single-writer winerror 32 with the original unconditional barrier.",
+      "command": "python3 -m unittest tests.test_tools.ReadFileToolTests.test_concurrent_overwrites_use_independent_staging_files -v",
+      "exit_code": 1,
+      "result": "Observed RED: force_lock=True deterministically raised BrokenBarrierError after the peer completed; normal subcase passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS arm64 CPython 3.9.6; repaired fixture, including normal and forced lock subcases.",
+      "command": "python3 -m unittest tests.test_tools tests.test_release_process_docs -v",
+      "exit_code": 0,
+      "result": "39 tests passed, no skips. Both concurrent writers finish, two distinct staging sources are observed, the injected source retries, final content is complete and no owned temporary files remain."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Ruff 0.17.3, changed Python test only; complete working diff whitespace.",
+      "command": "ruff check tests/test_tools.py; git diff --check",
+      "exit_code": 0,
+      "result": "All checks passed using the existing pinned local Ruff binary."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Fresh-context read-only review of this two-path test/document delta and existing red/green logs.",
+      "result": "Independent reviewer approved without actionable findings; cumulative PR code review and exact-candidate CI remain separate evidence."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "Full local suite/build/install smoke for this test-only delta; S2 pixels, S3/S4, RC and publication.",
+      "result": "Proportionate focused checks only. Parent full-suite/build receipts retain their recorded source/runtime scope; no result inherited as a new candidate run."
+    }
+  ],
+  "delivery": {
+    "implementation": "test-fixture repair reviewed and locally verified; exact-candidate CI pending",
+    "user_acceptance": "S2 pixel acceptance remains unverified at 0/17",
+    "integration": "not performed",
+    "publication": "No tag, Release or package upload",
+    "next": "Update existing PR91 by ordinary non-force push, then read all required checks for its exact new head; integrate only when the candidate is clean and checks pass."
+  },
+  "source_hashes": {
+    "tests/test_tools.py": "ff717861839346362c77649677310da6ac0847019ee9d73c9262b5e0002bd66f"
+  },
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "AGENTS.md sections 3.1 and 6; existing Office Delivery maintenance and reviewed integration authorization."
+  },
+  "review_history": [
+    {
+      "reviewer_id": "01a25444-6298-73b2-abf9-aa468d38b20c",
+      "round": 1,
+      "depth": "standard",
+      "decision": "approved-no-actionable-findings",
+      "scope": "Both changed paths, original barrier traceback, deterministic red/green evidence, unchanged production helper and repository process.",
+      "result": "Lock protects per-source counting and one-time injection; barrier waits outside that lock on first attempts only. Both writers must succeed, two unique staging paths remain required, final content is complete, and owned temporary files are removed. Reviewer ran no new tests or remote operations; author finalized receipt fields afterward."
+    }
+  ]
+}

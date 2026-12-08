@@ -273,22 +273,48 @@ class ReadFileToolTests(unittest.TestCase):
         self.assertEqual(list(self.root.glob('*.tmp')), [])
 
     def test_concurrent_overwrites_use_independent_staging_files(self):
-        target = self.root / 'target.txt'
-        target.write_bytes(b'old')
-        barrier = threading.Barrier(2)
         replace = os.replace
-        def publish(source, destination):
-            barrier.wait(timeout=5)
-            return replace(source, destination)
-        def write(text):
-            return execute_write_file(self.root, 'target.txt', text, allowed_paths=['target.txt'], overwrite=True)
-        with mock.patch('pocketchat.tools.os.replace', side_effect=publish):
-            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
-                futures = [executor.submit(write, text) for text in ('first', 'second')]
-                for future in futures:
-                    future.result(timeout=10)
-        self.assertIn(target.read_text(), ('first', 'second'))
-        self.assertEqual(list(self.root.glob('*.tmp')), [])
+        for force_lock in (False, True):
+            with self.subTest(force_lock=force_lock):
+                target = self.root / 'target.txt'
+                target.write_bytes(b'old')
+                barrier = threading.Barrier(2)
+                attempts = {}
+                attempts_lock = threading.Lock()
+                injected = []
+
+                def publish(source, destination):
+                    with attempts_lock:
+                        attempts[source] = attempts.get(source, 0) + 1
+                        first_attempt = attempts[source] == 1
+                    if first_attempt:
+                        barrier.wait(timeout=5)
+                    with attempts_lock:
+                        inject = force_lock and not injected
+                        if inject:
+                            injected.append(source)
+                    if inject:
+                        error = PermissionError(13, 'file is temporarily locked')
+                        error.winerror = 32
+                        raise error
+                    return replace(source, destination)
+
+                def write(text):
+                    return execute_write_file(
+                        self.root, 'target.txt', text,
+                        allowed_paths=['target.txt'], overwrite=True)
+
+                with mock.patch('pocketchat.tools.os.replace', side_effect=publish):
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+                        futures = [executor.submit(write, text) for text in ('first', 'second')]
+                        for future in futures:
+                            future.result(timeout=10)
+                self.assertEqual(len(attempts), 2)
+                if force_lock:
+                    self.assertEqual(len(injected), 1)
+                    self.assertGreaterEqual(attempts[injected[0]], 2)
+                self.assertIn(target.read_text(), ('first', 'second'))
+                self.assertEqual(list(self.root.glob('*.tmp')), [])
 
     @unittest.skipUnless(
         SECURE_FILE_CHANGES, "requires secure descriptor-relative file changes")
