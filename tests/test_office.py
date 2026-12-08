@@ -241,6 +241,25 @@ class OfficeTransportAdversarialTests(unittest.TestCase):
             stop.set();server.shutdown();server.server_close()
 
 
+class OfficeConfirmationTests(unittest.TestCase):
+    setUp = OfficeTests.setUp
+    tearDown = OfficeTests.tearDown
+
+    def test_pending_confirmation_remains_valid_for_same_workspace_after_restart(self):
+        body = dict(prompt='Unsent reviewed request', intent='chat', source_ids=[], revision_id=None,
+                    request_id='confirmation-same-workspace', consent=True)
+        proof = self.app.preview(self.cid, body)['confirmation']
+        self.assertEqual(self.adapter.calls, [])
+        self.app.close()
+        self.app = OfficeWorkspace(self.root, self.config)
+        run = self.app.submit_confirmed(self.cid, body, proof)
+        self.app.wait(run['id'], 3)
+        self.assertEqual(self.app.status(run['id'])['status'], 'completed')
+        self.assertEqual(len(self.adapter.calls), 1)
+        self.assertEqual(self.app.submit_confirmed(self.cid, body, proof)['id'], run['id'])
+        self.assertEqual(len(self.adapter.calls), 1)
+
+
 class OfficeProfileTests(unittest.TestCase):
     setUp = OfficeTests.setUp
     tearDown = OfficeTests.tearDown
@@ -440,6 +459,62 @@ class OfficeBranchTests(unittest.TestCase):
 
 
 class OfficeFoundationSendTests(OfficeTests):
+    def test_branch_summary_conflict_keeps_preview_backup_and_restart_usable(self):
+        import hashlib
+        from pocketchat.office_backup import snapshot, validate
+        from pocketchat.office_context import office_summary_view, save_office_summary
+        original = self.app.store.begin(self.cid, 'branch-summary-original', dict(
+            prompt='Original decision', intent='chat', source_ids=[], revision_id=None))
+        self.app.store.finish(original['id'], 'completed', 'Original answer', None)
+        view = office_summary_view(self.app.store, self.cid)
+        message = view['original_messages'][0]
+        refs = [dict(message_id=message['id'], run_id=original['id'], start=0,
+                     end=len(message['content']),
+                     sha256=hashlib.sha256(message['content'].encode()).hexdigest())]
+        entered, release = threading.Event(), threading.Event()
+        complete = self.adapter.complete
+        def gated(*args, **kwargs):
+            entered.set()
+            if not release.wait(5):
+                raise AssertionError('Synthetic branch gate timed out')
+            return complete(*args, **kwargs)
+        self.adapter.complete = gated
+        body = dict(prompt='Edited decision', intent='chat', source_ids=[], revision_id=None,
+                    request_id='branch-summary-replacement', consent=True, branch_from=original['id'])
+        proof = self.app.preview(self.cid, body)['confirmation']
+        run = self.app.submit_confirmed(self.cid, body, proof)
+        try:
+            self.assertTrue(entered.wait(3))
+            with self.assertRaises(OfficeError) as refused:
+                save_office_summary(self.app.store, self.cid, view['project_id'], revision=0,
+                    content='Summary of the branch being replaced', refs=refs, accept=True)
+            self.assertEqual(refused.exception.status, 409)
+        finally:
+            release.set()
+            self.app.wait(run['id'], 3)
+        self.assertEqual(self.app.status(run['id'])['status'], 'completed')
+        self.assertIsNone(office_summary_view(self.app.store, self.cid)['summary'])
+        following = dict(prompt='Continue', intent='chat', source_ids=[], revision_id=None,
+                         request_id='branch-summary-followup', consent=True)
+        self.app.preview(self.cid, following)
+        raw = snapshot(self.app.store)
+        validate(raw)
+        self.app.close()
+        self.app = OfficeWorkspace(self.root, self.config)
+        self.app.preview(self.cid, following)
+        self.assertEqual(snapshot(self.app.store), raw)
+        current = office_summary_view(self.app.store, self.cid)
+        message = current['original_messages'][0]
+        current_refs = [dict(message_id=message['id'], run_id=message['run_id'], start=0,
+                             end=len(message['content']),
+                             sha256=hashlib.sha256(message['content'].encode()).hexdigest())]
+        saved = save_office_summary(self.app.store, self.cid, view['project_id'], revision=0,
+            content='Summary of the new branch', refs=current_refs, accept=True)
+        self.assertEqual(saved['summary']['revision'], 1)
+        self.app.preview(self.cid, following)
+        validate(snapshot(self.app.store))
+        self.assertEqual(len(self.adapter.calls), 1)
+
     def test_memory_write_without_no_follow_directories_refuses_without_side_effects(self):
         from unittest import mock
         from pocketchat.office_context import office_memory_action, office_memory_view

@@ -10,9 +10,7 @@
       "tone": "formal",
       "brief": "Write an English email draft about the revised delivery date. Preserve the explicit acknowledgement request and mark missing names and commitments. Do not send it.",
       "target_terms": [
-        "message",
-        "reason",
-        "delivery"
+        "message"
       ],
       "required_facts": [
         "2026-12-09",

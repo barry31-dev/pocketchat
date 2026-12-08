@@ -841,7 +841,11 @@ async function remainingAcceptance(page, cli, workspace, fixtureRoot) {
  await page.keyboard.press('Tab');
  assert.equal(await page.locator('#report-toggle').evaluate(el=>el===document.activeElement),true);
  await page.keyboard.press('Tab');
+ assert.equal(await page.locator('#writing-open').evaluate(el=>el===document.activeElement),true);
+ await page.keyboard.press('Tab');
  assert.equal(await page.locator('#preview-request').evaluate(el=>el===document.activeElement),true);
+ await page.keyboard.press('Shift+Tab');
+ assert.equal(await page.locator('#writing-open').evaluate(el=>el===document.activeElement),true);
  await page.keyboard.press('Shift+Tab');
  assert.equal(await page.locator('#report-toggle').evaluate(el=>el===document.activeElement),true);
  await page.keyboard.press('Shift+Tab');
@@ -1408,8 +1412,8 @@ async function layoutReviewAcceptance(page) {
   for(const [suffix,label] of [['docx','Word'],['view','Preview']]){
    await page.route('**/artifacts/*/'+suffix,route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Injected '+label+' failure'})}),{times:1});
    await page.getByRole('button',{name:label,exact:true}).click();
-   await page.getByRole('dialog',{name:'Materials & drafts',exact:true}).getByRole('alert').filter({hasText:'Injected '+label+' failure'}).waitFor({timeout:2000});
-   const alert=page.getByRole('dialog',{name:'Materials & drafts',exact:true}).getByRole('alert');
+   const alert=label==='Preview' ? page.locator('#report-preview-status') : page.getByRole('dialog',{name:'Materials & drafts',exact:true}).getByRole('alert');
+   await alert.filter({hasText:'Injected '+label+' failure'}).waitFor({timeout:2000});
    assert.equal(await alert.evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0 && r.bottom<=innerHeight;}),true,'Document error must intersect the phone viewport after a scrolled action.');
   }
  });

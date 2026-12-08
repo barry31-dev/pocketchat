@@ -95,7 +95,7 @@ class ProjectAdmissionTests(unittest.TestCase):
 
     def test_missing_metadata_or_future_schema_is_not_empty_project(self):
         for version in (5, 6):
-            with self.subTest(version=version), sqlite3.connect(':memory:') as db:
+            with self.subTest(version=version), closing(sqlite3.connect(':memory:')) as db:
                 db.row_factory = sqlite3.Row
                 db.execute('PRAGMA user_version=%d' % version)
                 store = SimpleNamespace(db=db, lock=threading.RLock())
@@ -297,6 +297,42 @@ class OfficeMemoryLifecycleTests(unittest.TestCase):
 
 
 class SummaryOperatorTests(unittest.TestCase):
+    def test_summary_save_refuses_active_requests_without_changing_saved_data(self):
+        import hashlib
+        from pocketchat.office_context import office_summary_view, save_office_summary
+        from pocketchat.office_store import OfficeStore
+        for status in ('running', 'stopping'):
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as tmp:
+                store = OfficeStore(Path(tmp).resolve() / 'project')
+                try:
+                    cid = store.create('Summary conflict')['id']
+                    project_id = read_project_metadata(store)['project_id']
+                    payload = dict(prompt='Original decision', intent='chat', source_ids=[], revision_id=None)
+                    original = store.begin(cid, 'summary-conflict-original', payload)
+                    store.finish(original['id'], 'completed', 'Original answer', None)
+                    message = office_summary_view(store, cid)['original_messages'][0]
+                    refs = [dict(message_id=message['id'], run_id=original['id'], start=0,
+                                 end=len(message['content']),
+                                 sha256=hashlib.sha256(message['content'].encode()).hexdigest())]
+                    saved = save_office_summary(store, cid, project_id, revision=0,
+                        content='Accepted original summary', refs=refs, accept=True)
+                    pending = store.begin(cid, 'summary-conflict-active', payload)
+                    if status == 'stopping':
+                        store.stopping(pending['id'])
+                    before = list(store.db.iterdump())
+                    with self.assertRaises(OfficeError) as refused:
+                        save_office_summary(store, cid, project_id, revision=1,
+                            content='Conflicting summary edit', refs=refs, accept=True)
+                    self.assertEqual(refused.exception.status, 409)
+                    self.assertEqual(list(store.db.iterdump()), before)
+                    self.assertEqual(office_summary_view(store, cid), saved)
+                    store.finish(pending['id'], 'cancelled', '', 'Stopped')
+                    updated = save_office_summary(store, cid, project_id, revision=1,
+                        content='Summary after the worker stops', refs=refs, accept=True)
+                    self.assertEqual(updated['summary']['revision'], 2)
+                finally:
+                    store.close()
+
     def test_explicit_summary_original_readback_revision_and_branch_refusals(self):
         import hashlib
         from pocketchat.office_context import office_summary_view, save_office_summary

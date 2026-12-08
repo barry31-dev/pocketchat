@@ -576,7 +576,7 @@ class KernelTests(unittest.TestCase):
             "timeout_seconds": 1,
         }
         with mock.patch(
-            "urllib.request.urlopen",
+            "urllib.request.OpenerDirector.open",
             side_effect=urllib.error.URLError(socket.timeout("timed out")),
         ):
             with self.assertRaises(ProviderError) as caught:
@@ -721,7 +721,7 @@ class ProviderBoundaryTests(unittest.TestCase):
 
     def test_empty_context_is_refused_before_a_socket_opens(self):
         from pocketchat.provider import ProviderError, complete
-        with mock.patch("urllib.request.urlopen", side_effect=AssertionError("socket")):
+        with mock.patch("urllib.request.OpenerDirector.open", side_effect=AssertionError("socket")):
             with self.assertRaises(ProviderError) as caught:
                 complete([], {"model": "m", "base_url": "http://example.invalid/v1"}, "key")
         self.assertEqual(caught.exception.error_type, "empty_context")

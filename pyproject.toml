@@ -28,3 +28,6 @@ include = ["pocketchat*"]
 
 [tool.setuptools.package-data]
 pocketchat = ["schemas/*.json", "office_static/*.html", "office_static/*.css", "office_static/*.js"]
+
+[tool.ruff.lint]
+select = ["E9", "F"]

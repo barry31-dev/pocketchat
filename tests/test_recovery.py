@@ -13,6 +13,7 @@ from tests import _helpers as hp
 from unittest import mock
 
 from pocketchat import recovery
+from pocketchat.session_writer import acquire_session_writer
 from tests._helpers import run_cli
 
 
@@ -77,6 +78,64 @@ class CheckpointTests(RecoveryFixture):
 
 
 class RewindTests(RecoveryFixture):
+    def prepare_interrupted_rewind(self):
+        checkpoint = recovery.create_checkpoint(self.root, self.session, 'turn_000002')
+        with mock.patch.object(recovery, 'create_branch', side_effect=OSError('synthetic interruption')):
+            with self.assertRaises(OSError):
+                recovery.rewind_to_checkpoint(self.root, checkpoint['checkpoint_id'], 'child')
+        return checkpoint, self.root / 'sessions' / 'child.jsonl'
+
+    def test_prepared_rewind_preserves_a_foreign_target(self):
+        checkpoint, target = self.prepare_interrupted_rewind()
+        target.write_bytes(self.session.read_bytes())
+        before = target.read_bytes()
+        with self.assertRaises(recovery.RecoveryError):
+            recovery.rewind_to_checkpoint(self.root, checkpoint['checkpoint_id'], 'child')
+        self.assertEqual(target.read_bytes(), before)
+
+    def test_prepared_rewind_preserves_an_unrecognized_partial_target(self):
+        checkpoint, target = self.prepare_interrupted_rewind()
+        target.write_bytes(b'Unrecognized partial user data')
+        with self.assertRaises(recovery.RecoveryError):
+            recovery.rewind_to_checkpoint(self.root, checkpoint['checkpoint_id'], 'child')
+        self.assertEqual(target.read_bytes(), b'Unrecognized partial user data')
+
+    def test_prepared_rewind_respects_an_active_writer_even_without_a_target(self):
+        checkpoint, target = self.prepare_interrupted_rewind()
+        claim = acquire_session_writer(target, 'foreign-writer')
+        self.addCleanup(claim.release)
+        writer_bytes = Path(str(target) + '.writer').read_bytes()
+        with self.assertRaises(recovery.RecoveryError):
+            recovery.rewind_to_checkpoint(self.root, checkpoint['checkpoint_id'], 'child')
+        self.assertFalse(target.exists())
+        self.assertEqual(Path(str(target) + '.writer').read_bytes(), writer_bytes)
+
+    def test_rewind_does_not_replace_a_target_created_during_publication(self):
+        checkpoint = recovery.create_checkpoint(self.root, self.session, 'turn_000002')
+        target = self.root / 'sessions' / 'child.jsonl'
+        link = recovery.os.link
+        def publish(source, destination, *args, **kwargs):
+            if Path(destination).resolve() == target.resolve():
+                target.write_bytes(b'Foreign concurrent target')
+            return link(source, destination, *args, **kwargs)
+        with mock.patch.object(recovery.os, 'link', side_effect=publish):
+            with self.assertRaises(recovery.RecoveryError):
+                recovery.rewind_to_checkpoint(self.root, checkpoint['checkpoint_id'], 'child')
+        self.assertEqual(target.read_bytes(), b'Foreign concurrent target')
+
+    def test_completed_rewind_refuses_a_replaced_or_missing_target(self):
+        checkpoint = recovery.create_checkpoint(self.root, self.session, 'turn_000002')
+        result = recovery.rewind_to_checkpoint(self.root, checkpoint['checkpoint_id'], 'child')
+        target = self.root / result['session']
+        target.write_bytes(b'Foreign replacement')
+        with self.assertRaises(recovery.RecoveryError):
+            recovery.rewind_to_checkpoint(self.root, checkpoint['checkpoint_id'], 'child')
+        self.assertEqual(target.read_bytes(), b'Foreign replacement')
+        target.unlink()
+        with self.assertRaises(recovery.RecoveryError):
+            recovery.rewind_to_checkpoint(self.root, checkpoint['checkpoint_id'], 'child')
+        self.assertFalse(target.exists())
+
     def test_rewind_creates_a_branch_without_rewriting_source(self):
         before = self.session.read_bytes()
         checkpoint = recovery.create_checkpoint(self.root, self.session, "turn_000002")

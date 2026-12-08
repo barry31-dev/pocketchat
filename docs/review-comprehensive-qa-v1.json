@@ -1,0 +1,403 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "41d79cdd52ccf95d9e537b2b03582ca960c2b4a8",
+  "commit_or_candidate_sha": "self",
+  "slice_contract": "docs/superpowers/plans/2026-12-06-comprehensive-qa.md",
+  "paths": [
+    "CHANGELOG.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/office-foundations.md",
+    "docs/provider-adapters.md",
+    "docs/provider-adapters.zh-CN.md",
+    "docs/review-comprehensive-qa-v1.json",
+    "docs/security.md",
+    "docs/security.zh-CN.md",
+    "docs/superpowers/plans/2026-12-06-comprehensive-qa.md",
+    "pocketchat/office.py",
+    "pocketchat/office_backup.py",
+    "pocketchat/office_context.py",
+    "pocketchat/provider.py",
+    "pocketchat/recovery.py",
+    "pocketchat/tools.py",
+    "pyproject.toml",
+    "tests/office_p1_browser.cjs",
+    "tests/test_kernel.py",
+    "tests/test_model_selection.py",
+    "tests/test_office.py",
+    "tests/test_office_backup.py",
+    "tests/test_office_context.py",
+    "tests/test_provider_http_boundary.py",
+    "tests/test_recovery.py",
+    "tests/test_tools.py"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "high",
+  "review_depth": "deep",
+  "rounds": 3,
+  "round_scope": "new-diff-only after initial independent architecture review",
+  "review_status": "approved; exact-head remote CI not run at record freeze",
+  "scope": "One comprehensive verification pass over existing capabilities, six reproduced corrections and test/lint maintenance; no new product direction.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "provider-redirect-credential-forwarding",
+      "detail": "Default urllib redirects could forward the credential beyond the configured endpoint. The per-call opener now refuses redirects before parsing Location. Buffered and streamed complete/Session paths retain one POST and safe nonretryable HTTP errors, including malformed credential-bearing destinations."
+    },
+    {
+      "id": "F2",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "explicit-overwrite-unowned-staging",
+      "detail": "Predictable overwrite staging could replace unrelated adjacent files or follow an adjacent symlink. Random exclusively created staging isolates concurrent calls and cleans only owned files."
+    },
+    {
+      "id": "F3",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "rewind-target-writer-ownership",
+      "detail": "Prepared recovery could delete foreign or partial target data and completed receipts could falsely report success after target removal/replacement. Rewind now holds the existing writer claim, publishes create-only, preserves conflicts, and checks completed receipts without recreating targets."
+    },
+    {
+      "id": "F4",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "office-summary-inflight-branch-conflict",
+      "detail": "A summary accepted during an in-flight branch could lose its source branch and poison future preview/backup/restart. Summary writes refuse running/stopping requests only in the affected conversation; later accepted summaries remain usable."
+    },
+    {
+      "id": "F5",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "office-confirmation-cross-workspace-restore",
+      "detail": "Unsubmitted confirmations were portable into a newly restored physical workspace. New confirmations bind workspace identity; fresh previews work after restore and existing receipt recovery remains idempotent without provider resend."
+    },
+    {
+      "id": "F6",
+      "severity": "minor",
+      "status": "fixed",
+      "fingerprint": "backup-snapshot-sqlite-resource-lifetime",
+      "detail": "The snapshot transaction context did not close its in-memory SQLite connection. Explicit closing covers success and injected read failure. Remaining synthetic fixture connections are explicitly closed; final CPython3.13 log contains no ResourceWarning."
+    }
+  ],
+  "environment": {
+    "os": "macOS 27.0",
+    "architecture": "arm64",
+    "python": [
+      "CPython 3.9.6",
+      "CPython 3.13.18"
+    ],
+    "additional_redirect_probe": "CPython 3.14.10",
+    "node": "22.23.4",
+    "ruff": "0.17.3",
+    "office_extra": "python-docx1.2.0 and lxml6.2.1",
+    "browser": "actual local Chrome, headless Playwright"
+  },
+  "architecture_coverage": [
+    {
+      "surface": "CLI, setup, REPL and curses",
+      "evidence": "Full suite, real subprocesses and PTY checks; 112 installed help entry points."
+    },
+    {
+      "surface": "Provider, streaming, request snapshots, retry/budget/terminal trace boundaries",
+      "evidence": "Real loopback HTTP framing/redirect tests and deterministic adapters; no real-provider or billing claims."
+    },
+    {
+      "surface": "Sessions, branching, checkpoint/rewind, replay, index/search/compare, memory/context",
+      "evidence": "Full suite including immutable evidence, writer ownership, foreign-state refusal and recovery."
+    },
+    {
+      "surface": "Task/artifact and bounded local file workflows",
+      "evidence": "Full suite plus repository acceptance demo; verify portable runtime refusal separately from secure-runtime success."
+    },
+    {
+      "surface": "Office store, shared CLI/HTTP/browser, materials, writing/report revisions, MD/DOCX, backup/restore",
+      "evidence": "Optional-office full suites and 14 actual Chrome acceptance groups, including cancellation, restart, stale confirmation, immutable versions and source identities."
+    },
+    {
+      "surface": "Packaging and compatibility",
+      "evidence": "sdist/wheel build, installed manifest equality, all five schemas and all three web assets; clean install outside source with and without office extra."
+    }
+  ],
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Baseline macOS arm64, office extras; base41d79cd; CPython3.13.18",
+      "command": "python -m coverage run --source=pocketchat -m unittest discover -s tests -v",
+      "exit_code": 0,
+      "result": "2111 tests in118.980s, OK(skipped=1); baseline coverage86%."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Baseline macOS arm64, office extras; CPython3.9.6",
+      "command": "python -m unittest discover -s tests -v",
+      "exit_code": 0,
+      "result": "2111 tests in209.996s, OK(skipped=1)."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Observed defect regressions before each fix",
+      "command": "Focused provider/tools/recovery/office/backup unittest commands",
+      "exit_code": 1,
+      "result": "Provider RED13; overwrite RED4; rewind RED4 plus completed-receipt RED1; office summary RED3 assertions across2tests; confirmation RED1; snapshot closure RED2subcases. All corresponding GREEN checks passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Incremental malformed redirect defect before early rejection",
+      "command": "python -m unittest tests.test_provider_http_boundary.ProviderRedirectTests.test_malformed_redirect_location_never_reaches_errors_or_trace -v",
+      "exit_code": 1,
+      "result": "RED10failures+10errors, confirming credential reflected in persisted Session trace; then boundary12passed on3.13, redirects3passed on3.9 and3.14."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Final macOS arm64; CPython3.13.18 with office extras; frozen production/test source hashes below",
+      "command": "python -m coverage run --source=pocketchat -m unittest discover -s tests -v",
+      "exit_code": 0,
+      "result": "2128 tests in130.598s, OK(skipped=1); 2127passes; no ResourceWarning."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Final macOS arm64; CPython3.9.6 with office extras",
+      "command": "python -m unittest discover -s tests -v",
+      "exit_code": 0,
+      "result": "2128 tests in210.569s, OK(skipped=1); 2127passes; the skipped negative case applies only to runtimes without secure file-change support."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "In-process CPython3.13 coverage; child CLI/browser process execution is not aggregated",
+      "command": "python -m coverage report",
+      "exit_code": 0,
+      "result": "20511statements,2911missed,86%. This is measured statement coverage, not proof of exhaustive behavior."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Changed lint configuration aligns documented command and existing CI E9,F selection",
+      "command": "python -m ruff check pocketchat tests; node --check tests/office_p1_browser.cjs; git diff --check",
+      "exit_code": 0,
+      "result": "All passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Actual Chrome; owned canonical synthetic workspaces; max3independent processes",
+      "command": "Existing tests/office_p1_browser.cjs, tests/office_foundations_browser.cjs and tests/office_materials_browser.cjs with their existing mode flags",
+      "exit_code": 0,
+      "result": "All14groupspassed; page_errors empty. Browser run precedes final isolated early-redirect rejection and test-only connection cleanup; UI unchanged and final full suites cover changed transport/backup logic."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Candidate package; PEP517 isolation; no release publication",
+      "command": "python -m build; python scripts/release_smoke.py --work-dir <private-temp> --json",
+      "exit_code": 0,
+      "result": "Built sdist and wheel; clean install outside source passed,96members,all5schemas,all11taskfamilies,byte-level installed/wheel manifest equality."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Final installed wheel, separate clean venv outside source, without office extra",
+      "command": "112 real installed pocketchat command/subcommand --help subprocesses; render_docx without optional dependency",
+      "exit_code": 0,
+      "result": "All112exit0,usagepresent,empty stderr; missing office dependency is a typed refusal."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Repository task-acceptance entry, deterministic synthetic fixture",
+      "command": "python examples/task-acceptance/demo.py --output <private-temp>",
+      "exit_code": 0,
+      "result": "Success, missing artifact, JSON mismatch and protected-path refusal all matched expected results."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "Remote CI at record creation before the branch push",
+      "result": "Later run must identify its exact head SHA; no older PR or other SHA result is inherited."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Final installed wheel outside source after installing its office extra",
+      "command": "render_docx native table/literal-code readback; OfficeStore snapshot and restore into new directory",
+      "exit_code": 0,
+      "result": "Native table and literal code preserved; restored snapshot exactly matches source; installed early redirect handler present."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Final review metadata, documents and staged diff",
+      "command": "python -m unittest tests.test_release_process_docs -v; exact scope/hash/privacy/media and git diff --cached --check",
+      "exit_code": 0,
+      "result": "16documentationguards passed; exactly26paths and25contenthashes; clean scoped privacy/media/control-character checks. Independent final metadata review approved; author finalizes review status/checklist afterward."
+    }
+  ],
+  "browser_groups": [
+    {
+      "mode": "cross-client",
+      "exit_code": 0,
+      "seconds": 23.87
+    },
+    {
+      "mode": "foundations",
+      "exit_code": 0,
+      "seconds": 25.1
+    },
+    {
+      "mode": "materials",
+      "exit_code": 0,
+      "seconds": 13.95
+    },
+    {
+      "mode": "remaining",
+      "exit_code": 0,
+      "seconds": 13.33
+    },
+    {
+      "mode": "reverse-export",
+      "exit_code": 0,
+      "seconds": 13.23
+    },
+    {
+      "mode": "usability",
+      "exit_code": 0,
+      "seconds": 13.87
+    },
+    {
+      "mode": "layout",
+      "exit_code": 0,
+      "seconds": 9.96
+    },
+    {
+      "mode": "layout-review",
+      "exit_code": 0,
+      "seconds": 11.32
+    },
+    {
+      "mode": "composer",
+      "exit_code": 0,
+      "seconds": 14.78
+    },
+    {
+      "mode": "report-preview",
+      "exit_code": 0,
+      "seconds": 12.12
+    },
+    {
+      "mode": "report-document",
+      "exit_code": 0,
+      "seconds": 15.57
+    },
+    {
+      "mode": "docx",
+      "exit_code": 0,
+      "seconds": 12.68
+    },
+    {
+      "mode": "report-target",
+      "exit_code": 0,
+      "seconds": 18.15
+    },
+    {
+      "mode": "writing",
+      "exit_code": 0,
+      "seconds": 17.98
+    }
+  ],
+  "package": {
+    "wheel": "pocketchat-1.2.0-py3-none-any.whl",
+    "wheel_bytes": 450298,
+    "wheel_sha256": "d45e65f942b4769813af15e390549935793382a821208150a059e59b48942a69",
+    "members": 96
+  },
+  "command_surface_count": 112,
+  "review_history": [
+    {
+      "reviewer_id": "01a24914-7023-7232-a321-cca9b1f292d2",
+      "scope": "Independent core architecture/security and provider/tools/recovery diffs; incremental changes only after initial review",
+      "decision": "approved",
+      "result": "All3corefixesapproved. Final Python3.14.10 independent redirect probe20/20passed: onePOST,noLocationaccess,nobodyread,responseclosed,no credential in errors/traces."
+    },
+    {
+      "reviewer_id": "01a2492e-dcad-79e2-a758-d448f42e259f",
+      "scope": "Independent office summary/confirmation/backup changes plus lint/browser assertions",
+      "decision": "approved",
+      "result": "Office fixes approved; snapshot closure32focusedtests and14Chrome groups reviewed. Supplementary unknown-receipt, wrong-confirmation and unrelated-conversation probes passed on3.9.6. Final metadata/new-diff review approved: exact26paths,25contenthashes and private-loghashes match; evidence/compatibility/rollback/privacy/limits are accurate. Separate wheel archives have identical member contents; recorded hash identifies the release-smoke wheel."
+    }
+  ],
+  "compatibility_notes": [
+    "Provider redirects now fail closed; configure the final endpoint explicitly.",
+    "Unrecognized old partial rewind targets are retained and refused; recovery never deletes them automatically.",
+    "Restore to a different physical workspace requires new send previews, while existing receipt recovery remains available.",
+    "No command/JSON/schema additions, automatic resend, paid access, personal data migration or new product surface."
+  ],
+  "unverified_scope": [
+    "Real provider/model quality, remote account/billing and production data were not used.",
+    "Linux/Windows matrix and exact-candidate remote CI are not run at this record freeze; later remote results must name their actual SHA.",
+    "Safari/Firefox, physical mobile devices and manual Word/PDF rendering were not run.",
+    "Secure-runtime features execute on the local POSIX runtime; unsupported-platform refusal is a separate contract, not feature availability.",
+    "Statement coverage is86%,not100%; subprocess coverage is not folded into the in-process coverage file.",
+    "Performance/load/long-duration endurance are not benchmarked; no universal architecture or concurrency claim.",
+    "Release, tag, package upload and main integration were not performed. Prior writing PR91 remains a dependency and its documented merge-permission restriction is not bypassed."
+  ],
+  "rollback": "Revert this isolated audit commit; no existing user sessions or office data were rewritten.",
+  "delivery": {
+    "implementation": "six fixes verified at recorded layers",
+    "acceptance": "local deterministic and actual Chrome journeys passed; real-provider quality not run",
+    "integration": "not performed",
+    "publication": "no tag, Release or package upload"
+  },
+  "source_hashes": {
+    "CHANGELOG.md": "343e50ed19a12d7e0a2bd64a1a21d660bcfe398081d5d662f4595189b354b1dd",
+    "docs/cli.md": "16e5283fdd90cb26e76d058b5e2f0d4380978dcd11f6e95818cd4a4ecdeccf53",
+    "docs/cli.zh-CN.md": "d1aec5496b061e18d69637d9517cee96e489cc0b55e0e4b4aafc7d4482153fc5",
+    "docs/office-foundations.md": "221048b854bc5a06b1e15323be349868176a9daba1a7a86fd6189fbf4819fb3e",
+    "docs/provider-adapters.md": "db71ecd0aaa326d59ad8b83f1e504fb7cda3937f0260d481b9163230214e864c",
+    "docs/provider-adapters.zh-CN.md": "837eaf4a8e3df486f436f0a5099ffd1db6f90266a73788d69a4147c655c4367b",
+    "docs/security.md": "f4f688faf78dc1484237f206171b99660d10e98f4e138855ac640cc4dd1e2168",
+    "docs/security.zh-CN.md": "c470195b668f745bd653c745096331cef853d147a6ad4a715bfb71329f642af8",
+    "docs/superpowers/plans/2026-12-06-comprehensive-qa.md": "89cc14a4dfbfc375ce4b8131524a9914b8f09bfd43396390c5e3394ad352aaf9",
+    "pocketchat/office.py": "543e79e80ae2d007ec43fa0af3ac5a3506421d7b4e404dafeafe750a73864623",
+    "pocketchat/office_backup.py": "1c26c929a89cb06a2a99585d1cbc3143663328c381cb60a82cee2d67064b108e",
+    "pocketchat/office_context.py": "c74915f4ca8c891e305aae919923fe1858a9b40b3dcd19b6ce31d4faf44593c3",
+    "pocketchat/provider.py": "60c431c992c698e1d3233b1543ecc24204b8dc09f8c69ce133ce17f37772f422",
+    "pocketchat/recovery.py": "c5ac767004dc9ae41c4d9554dbe98cf137578a7ec9d5f147baf00b1da9d9d141",
+    "pocketchat/tools.py": "e3f97f686b6b60a8afa16fca1d6364b10f085ca0ce0a78a9682f5b92a378cae1",
+    "pyproject.toml": "5487d69204c345242362081d8f70e03754a34ac151e92e46e160cd6c56cd904d",
+    "tests/office_p1_browser.cjs": "5c182e0e749bce94854f23a09098229e6543bd33ea3ab73e7f1d58646354cc3f",
+    "tests/test_kernel.py": "c108d88a7104e02035db6319434f229589f8f59cc5176413353b02da66c98081",
+    "tests/test_model_selection.py": "b47b01f737b14d24df538128d0b33a97f6e3ac65e1895d87305b508dde888695",
+    "tests/test_office.py": "4aea5693281b6897b00892288ed332342b859925dccc050bf4e1992273c63360",
+    "tests/test_office_backup.py": "2a44348b4421f3ecd4153c6361bd6834de618899bd6f5b96b07489dbbdd97924",
+    "tests/test_office_context.py": "c602338d29eb06a7b27bf204078fa027cc2a3e29c7a1bbde9934d34220a5a406",
+    "tests/test_provider_http_boundary.py": "d7b37bca22b64591a1b91f8abbd72b3baf177bc102a44518d5061572c440bc2f",
+    "tests/test_recovery.py": "0d64270b47e97629b6f41e642b3d79c616999f74dfdd74b4a405572f801308d8",
+    "tests/test_tools.py": "986ed71c27554b6d74ba073e1e964570bac83da80003341cf891b62ef98ac322"
+  },
+  "private_log_hashes": {
+    "complete-build.log": "ccb8da92599361393f468fe33e5fe5780a24f020c1efb145bd362e65f21cc165",
+    "complete-installed-extra.log": "48587c6c067851f91b96cf5b9199a3c3b82502628e513aaa7a2561dfcf5b6a49",
+    "complete-py313.log": "af1bc2e0544b60fa11a67fb494e1ebaaac8dae37ce31534a670de16d023a608b",
+    "complete-py39.log": "2fbea084de581e1bb727248c39f53d743c8348507e0776bed64cfdf4588f001a",
+    "redirect-malformed-green313.log": "2d78a6a6cdad5567d5f6e2d26ae4e44665b750475270f875b718c549d1d0f2ef",
+    "redirect-malformed-green314.log": "85a79cb11a59244255b428789d0b77476d848f44cb34b749c7eef3fdc5a80ec1",
+    "redirect-malformed-green39.log": "351d6fe5108a2e78ebf9356a4e110d6b438d046ec7ff88425b8fe74ac172aa51",
+    "redirect-malformed-red.log": "59247758a3d704d55e328714007d43bf76a550676d0969c79d4f516be9434683",
+    "complete-installed-office.json": "d81b813265c54137a16ab1a8e6354f54c326eee6aa133d916a05bd145d0f5111",
+    "complete-release-smoke.json": "cacf600f5eebc55d4020f873113c97e6109f7fc0babbb94fc88d26d386390e3b",
+    "complete-installed-commands.json": "43e3932d1c19759dee002597f9044f424ac658efe3eea52e9eeb9f823818816f",
+    "complete-coverage.txt": "15d1978a9bde1dc2991b57d1b2798ac621febbdf60f79d7d3485162ec359aa32"
+  }
+}

@@ -470,6 +470,9 @@ def save_office_summary(store, cid, project_id, *, revision, content, refs, acce
         current = office_summary_view(store, cid)
         if current['project_id'] != project_id:
             raise OfficeError('Summary project identity does not match.', 409)
+        if store.db.execute(
+                "SELECT 1 FROM runs WHERE cid=? AND status IN ('running','stopping')", (cid,)).fetchone():
+            raise OfficeError('Wait for the active request before saving a continuity summary.', 409)
         expected = current['summary']['revision'] if current['summary'] else 0
         if revision != expected:
             raise OfficeError('Summary changed. Read its current revision before accepting.', 409)

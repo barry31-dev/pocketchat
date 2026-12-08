@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased — Word text boundary
+
+- Explain when saved Unicode text cannot be represented in Word and offer the
+  existing Markdown export without replacing characters or changing history.
+- Preserve the same refusal in CLI and authenticated browser downloads, with
+  no partial output and exact Markdown/source identities after backup restore.
+
+## Unreleased — Word page layout
+
+- Export saved Word reports with explicit Latin and East Asian fonts, fixed
+  Letter pages, consistent heading flow and a bounded plain-text report header.
+- Add native page numbers and keep fitting table rows together across pages;
+  retain editable structures and the selected version's body and source manifest.
+- Document reader/font requirements and keep visual and cross-platform acceptance
+  separate from structural and rendered-text checks.
+
+## Unreleased — recovery and request boundary corrections
+
+- Refuse provider HTTP redirects so credentials and request bodies stay at the
+  configured endpoint, for both buffered and streamed calls.
+- Use exclusive temporary files for explicit overwrites and preserve unrelated
+  adjacent files; refuse conflicting rewind targets and active session writers.
+- Bind office send confirmations to the physical workspace, preserve receipt
+  recovery after restore, and refuse summary edits during active requests.
+- Close in-memory backup snapshot connections on success and failure.
+- Align the documented Ruff command with CI and refresh browser keyboard/error
+  assertions for writing templates and the dedicated report preview.
+
 ## Unreleased — five writing briefs
 
 - Prepare email drafts, weekly reports, meeting minutes, project reports and proposals

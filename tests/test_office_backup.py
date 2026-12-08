@@ -13,6 +13,34 @@ SECURE_IO = hasattr(os, 'O_NOFOLLOW') and os.open in os.supports_dir_fd
 
 
 class BackupTests(unittest.TestCase):
+    def test_snapshot_closes_its_sqlite_copy_on_success_and_read_failure(self):
+        import sqlite3
+        from unittest import mock
+        from pocketchat import office_backup
+        connect = sqlite3.connect
+        for fail in (False, True):
+            copies = []
+            class Copy(sqlite3.Connection):
+                def execute(self, *args, **kwargs):
+                    if fail:
+                        raise OSError('synthetic snapshot read failure')
+                    return super().execute(*args, **kwargs)
+            def open_copy(*args, **kwargs):
+                connection = connect(*args, factory=Copy, **kwargs)
+                copies.append(connection)
+                return connection
+            with self.subTest(fail=fail), mock.patch.object(office_backup.sqlite3, 'connect', side_effect=open_copy):
+                if fail:
+                    with self.assertRaises(OSError):
+                        office_backup.snapshot(self.store)
+                else:
+                    office_backup.snapshot(self.store)
+                self.assertEqual(len(copies), 1)
+                with self.assertRaises(sqlite3.ProgrammingError):
+                    sqlite3.Connection.execute(copies[0], 'SELECT 1')
+                copies[0].close()
+            self.assertEqual(self.store.get(self.cid)['id'], self.cid)
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -372,6 +400,61 @@ class FoundationBackupTests(unittest.TestCase):
         self.store = OfficeStore(self.base / 'project')
         self.addCleanup(self.store.close)
         self.addCleanup(self.tmp.cleanup)
+
+    @unittest.skipUnless(SECURE_IO, 'requires private descriptor I/O')
+    def test_restore_rejects_unsent_confirmation_but_recovers_existing_receipts(self):
+        from pocketchat.config import load_config, profile_config
+        from pocketchat.office import OfficeWorkspace
+        from pocketchat.office_backup import restore, snapshot
+        from pocketchat.office_service import dispatch, workspace_id
+        from tests.test_session import FakeContextAdapter, text_response
+        config = profile_config(load_config(Path('examples/config.json')))
+        adapter = FakeContextAdapter([text_response('Original reply'), text_response('Restored reply')])
+        config.update(requires_api_key=False, api_key_env='', provider_adapter=adapter)
+        self.store.close()
+        app = OfficeWorkspace(self.store.root, config)
+        self.addCleanup(app.close)
+        cid = app.store.create('Confirmation restore')['id']
+        body = dict(prompt='Completed reviewed request', intent='chat', source_ids=[], revision_id=None,
+                    request_id='confirmation-completed', consent=True)
+        proof = app.preview(cid, body)['confirmation']
+        original = app.submit_confirmed(cid, body, proof)
+        app.wait(original['id'], 3)
+        self.assertEqual(app.status(original['id'])['status'], 'completed')
+        pending = dict(body, prompt='Unsent reviewed request', request_id='confirmation-pending')
+        pending_proof = app.preview(cid, pending)['confirmation']
+        self.assertEqual(len(adapter.calls), 1)
+        destination = self.base / 'restored-confirmation'
+        restore(snapshot(app.store), destination)
+        restored = OfficeWorkspace(destination, config)
+        self.addCleanup(restored.close)
+        self.assertNotEqual(workspace_id(app.root), workspace_id(restored.root))
+        count = restored.store.db.execute('SELECT count(*) FROM runs').fetchone()[0]
+        with self.assertRaises(OfficeError) as refused:
+            dispatch(restored, '/api/conversations/' + cid + '/confirmed', 'POST',
+                     dict(message=pending, confirmation=pending_proof))
+        self.assertEqual(refused.exception.status, 409)
+        self.assertTrue(refused.exception.request_not_accepted)
+        self.assertEqual(restored.store.db.execute('SELECT count(*) FROM runs').fetchone()[0], count)
+        self.assertEqual(len(adapter.calls), 1)
+        recovered = restored.submit_confirmed(cid, body, proof)
+        self.assertEqual(recovered['id'], original['id'])
+        self.assertEqual(recovered['status'], 'completed')
+        self.assertEqual(len(adapter.calls), 1)
+        fresh = restored.preview(cid, pending)['confirmation']
+        self.assertNotEqual(fresh, pending_proof)
+        status, submitted, _, _ = dispatch(restored, '/api/conversations/' + cid + '/confirmed',
+                                          'POST', dict(message=pending, confirmation=fresh))
+        self.assertEqual(status, 202)
+        restored.wait(submitted['id'], 3)
+        self.assertEqual(restored.status(submitted['id'])['status'], 'completed')
+        self.assertEqual(len(adapter.calls), 2)
+        restored.close()
+        reopened = OfficeWorkspace(destination, config)
+        self.addCleanup(reopened.close)
+        self.assertEqual(reopened.submit_confirmed(cid, body, proof)['id'], original['id'])
+        self.assertEqual(reopened.submit_confirmed(cid, pending, fresh)['id'], submitted['id'])
+        self.assertEqual(len(adapter.calls), 2)
 
     def legacy(self):
         for name in ('office_project', 'office_summaries'):

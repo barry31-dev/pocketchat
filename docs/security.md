@@ -48,6 +48,10 @@ payload and performs the call; the adapter name is recorded in the run's config
 summary. See [provider-adapters.md](provider-adapters.md). The security rules
 below apply to every adapter, including future native adapters.
 
+The default adapter refuses HTTP redirects, including same-origin redirects and
+HTTPS-to-HTTP downgrades. Configure the final provider endpoint explicitly;
+redirect errors do not forward credentials/body or expose the Location value.
+
 ## What is written where
 
 The evidence the package writes lives inside the workspace the commands run
@@ -72,6 +76,16 @@ storing full arguments.
 text only, caps writes at 16 KiB, uses atomic replacement, and requires
 `--overwrite` to replace an existing file. It provides no delete, shell,
 execute or network operation.
+
+Explicit overwrite stages bytes in a random exclusively created file in the
+target directory. It never opens or removes a predictable adjacent temporary
+file; failed cleanup applies only to this call's staging file.
+
+Checkpoint rewind holds the existing session writer claim and publishes a
+complete staged branch without replacing an existing target. Recovery refuses
+unrecognized partial files, foreign sessions and active claims. A completed
+receipt is checked against its current target before reporting success. Keep
+conflicting data for inspection; never delete another writer's work to resume.
 
 The file-change service adds an internal, unregistered proposal helper plus
 separate confirmation, apply and identity-bound undo primitives. A proposal only
@@ -134,7 +148,7 @@ disabled. Echoing the workspace header alone cannot authenticate a stale port.
 It additionally verifies the workspace binding in every response. The native bearer is not the browser
 launch/cookie token. Native requests carrying browser Origin/fetch metadata are
 refused; browser Host/Origin/CSRF checks remain required. Discovery is not model
-send consent. CLI previews require a content/history/config-bound confirmation;
+send consent. CLI previews require a physical-workspace/content/history/config-bound confirmation;
 receipt recovery does not create new execution authority. Tools and fallback
 remain disabled by `OfficeWorkspace`, regardless of legacy profile flags.
 
@@ -146,6 +160,11 @@ never overwrites an existing directory. There is no remote service, server
 autostart, arbitrary shell, imported SQL, extraction path or overwrite API.
 Same-user processes that can replace program code or alter the private workspace
 are not a sandboxed adversary; these checks do not claim OS-level isolation.
+
+Restoring a backup into a new directory invalidates unsubmitted confirmations.
+Existing stored receipts remain recoverable without a new provider call. Saving
+a continuity summary while its conversation has a running/stopping request is
+refused, so branch completion cannot orphan a newly accepted summary.
 
 Office-only provider preflight refuses URL userinfo, queries, fragments and
 control characters before creating/opening the workspace, so those credential

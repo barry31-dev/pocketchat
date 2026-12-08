@@ -35,6 +35,19 @@ from .tool_contracts import (contract_names, contract_summary, provider_tool,
 DEFAULT_CHAT_PATH = "/chat/completions"
 MAX_ERROR_BODY_CHARS = 2000
 
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def http_error_302(self, request, response, code, message, headers):
+        # Reject before urllib parses the peer-controlled Location header.
+        # Malformed URLs can raise exceptions that reflect that header.
+        raise urllib.error.HTTPError(request.full_url, code,
+                                     'Provider redirect refused', headers, response)
+
+    http_error_301 = http_error_302
+    http_error_303 = http_error_302
+    http_error_307 = http_error_302
+    http_error_308 = http_error_302
+
 REDACTED = "[redacted]"
 
 # Rough character-per-token ratio used only for the local context budget. It is
@@ -379,7 +392,8 @@ def complete(messages: List[Dict[str, str]], config: Dict[str, Any],
     if check is not None:
         check()
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        opener = urllib.request.build_opener(_NoRedirect())
+        with opener.open(request, timeout=timeout) as response:
             if check is not None:
                 check()
             status_code = int(getattr(response, "status", 0) or 0)
@@ -404,6 +418,10 @@ def complete(messages: List[Dict[str, str]], config: Dict[str, Any],
                     retryable=True,
                 ) from exc
     except urllib.error.HTTPError as exc:
+        if 300 <= exc.code < 400:
+            exc.close()
+            raise ProviderError('http_error', 'Provider redirect refused; configure the final endpoint explicitly.',
+                                status_code=exc.code, retryable=False) from exc
         if check is not None:
             # Error bodies are neither needed for office UI nor trusted/bounded.
             # Never consume an attacker-controlled trickle just to make a label.

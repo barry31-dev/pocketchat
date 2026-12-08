@@ -62,6 +62,16 @@ owners, conclusions and quantities must be marked as missing rather than
 invented. Citations must use admitted labels; email is a draft only. These are
 model instructions, not deterministic validation of the returned prose.
 
+The [S1 fidelity follow-up](office-writing-acceptance.md#s1-writing-fidelity-follow-up-2026-12-04)
+makes two instructions explicit: translate source headings, labels and descriptions
+into the requested output language, and distinguish desired requirements from
+confirmed capabilities or achieved results, including in recommendations and
+comparison tables. Proper names, identifiers and exact quotations may remain
+unchanged. Bilingual labels require a bilingual request. These instructions do
+not verify the output: review draft claims and missing information against the
+supplied material before using or sharing a document. Earlier saved prompts and
+versions retain their original text.
+
 The CLI adds `report templates` and create-only `--template`, `--audience` and
 `--tone`. Existing free-form creation and revisions retain their request shape.
 The browser opens a separate writing dialog, copies the current brief for editing,

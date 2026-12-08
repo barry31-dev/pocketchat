@@ -42,6 +42,12 @@ def compose(body):
               'Do not invent facts, dates, owners, decisions or quantities. '
               'Mark missing information and unresolved questions explicitly. '
               'Follow the language requested in the user brief; otherwise use its language. '
+              'Translate headings, labels and descriptions into the requested language; '
+              'do not retain duplicate source-language labels unless bilingual output was requested. '
+              'Keep proper names, identifiers and exact quotations when needed. '
+              'Separate requirements and desired benefits from confirmed capabilities and results. '
+              'A requirement is not evidence that an option satisfies it; '
+              'mark unconfirmed capabilities explicitly, including in recommendations and tables. '
               'Produce an editable document draft. Do not send any email or take external actions.'
               '\n\nUser brief (JSON string):\n' + json.dumps(brief, ensure_ascii=False))
     return dict(prompt=text_value(prompt, 12000, 'Composed writing brief'))

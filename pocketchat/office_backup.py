@@ -8,7 +8,7 @@ import stat
 import tempfile
 import threading
 from collections import Counter
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 from .json_input import JSONInputError, decode_json_bytes
@@ -331,7 +331,7 @@ def snapshot(store):
         size = store.db.execute('PRAGMA page_count').fetchone()[0] * store.db.execute('PRAGMA page_size').fetchone()[0]
         if size > MAX_BACKUP_BYTES:
             raise OfficeError('Workspace exceeds the 32 MiB backup limit.')
-        with sqlite3.connect(':memory:') as copy:
+        with closing(sqlite3.connect(':memory:')) as copy:
             store.db.backup(copy)
             copy.row_factory = sqlite3.Row
             data = dict(database_version=copy.execute('PRAGMA user_version').fetchone()[0],

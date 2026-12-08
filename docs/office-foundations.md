@@ -155,6 +155,11 @@ confirmation refuses. A stopped/unknown request does not become a new model call
 
 ### 5.1 Explicit continuity summary
 
+Saving an accepted summary is refused while its conversation has a running or
+stopping request. Wait for its terminal receipt, then read the current branch
+and summary revision before saving. This keeps a pending branch completion from
+orphaning the accepted source references.
+
 A bounded history window alone does not satisfy long-conversation continuity.
 Support a user-authored continuity summary with digest-bound original run/message
 references and ranges. Offer original text readback, editable key decisions and
