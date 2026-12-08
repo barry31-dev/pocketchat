@@ -28,13 +28,21 @@
   "tier": "medium",
   "review_depth": "standard",
   "rounds": 2,
-  "review_status": "approved at recorded renderer/client failure-recovery layers; visual A11, remote CI and integration outstanding",
+  "review_status": "approved at recorded renderer/client failure-recovery layers; P3 documentation finding fixed; visual A11, remote CI and integration outstanding",
   "scope": "Format-specific Word refusal for U+FFFE/U+FFFF in saved text and emitted metadata, preserving exact Markdown and original durable records.",
   "authority": {
     "kind": "agent-delegated",
     "basis": "Maintainer directive on 2026-12-07 to plan and independently develop/test; AGENTS sections 3.1 and 6. Bounded maintenance on the existing reviewed local S2 candidate."
   },
-  "findings": [],
+  "findings": [
+    {
+      "id": "WORD-DOC-STATUS",
+      "severity": "minor",
+      "status": "fixed",
+      "fingerprint": "word-text-refusal-cli-http-status-conflation",
+      "reason": "Separated the HTTP download status 409 from the CLI exit code 2 and existing error envelope, which has no status field."
+    }
+  ],
   "references": {
     "source_type": "project interpretation",
     "status": "verified",

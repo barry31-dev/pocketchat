@@ -45,7 +45,8 @@ the future P3 document model.
 
 Saved UTF-8 text can contain U+FFFE or U+FFFF, which Word's XML representation
 cannot preserve. If either occurs in the report or exported source/version
-metadata, both clients refuse Word export with status 409 and advise exporting
+metadata, the HTTP download returns status 409. The CLI returns exit code 2
+with its existing error envelope and no status field. Both advise exporting
 Markdown. The renderer does not remove or replace the characters. The Markdown
 download retains the exact saved body and frozen source/version identity,
 including after reopening or restoring a backup into a new directory. A refused
