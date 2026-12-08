@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import time
 from pathlib import Path
 from typing import Any, Dict, Iterable, Set
 
@@ -21,6 +22,8 @@ BINARY_SUFFIXES = {
     ".tar", ".exe", ".bin", ".dylib", ".so",
 }
 MAX_CONTENT_BYTES = 16 * 1024
+_REPLACE_ATTEMPTS = 4
+_REPLACE_RETRY_DELAYS = (0.01, 0.02, 0.04)
 
 
 class ToolError(ValueError):
@@ -76,6 +79,21 @@ def _deny(recorder, path: str, error_type: str, message: str,
         "error": {"type": error_type, "message": message},
         "duration_ms": 0, "guardrail_refusal": True,
     })
+
+
+def _replace_with_bounded_lock_retry(source: Path, destination: Path) -> None:
+    """Publish an overwrite, tolerating a short Windows target-file lock."""
+    for attempt in range(_REPLACE_ATTEMPTS):
+        try:
+            os.replace(str(source), str(destination))
+            return
+        except PermissionError as exc:
+            winerror = getattr(exc, "winerror", None)
+            if winerror not in (5, 32):
+                raise
+            if attempt + 1 == _REPLACE_ATTEMPTS:
+                raise
+            time.sleep(_REPLACE_RETRY_DELAYS[attempt])
 
 
 def execute_read_file(root: Path, path: str, *,
@@ -267,7 +285,7 @@ def execute_write_file(root: Path, path: str, content: str, *,
                 handle.write(data)
                 handle.flush()
                 os.fsync(handle.fileno())
-            os.replace(str(temporary), str(candidate))
+            _replace_with_bounded_lock_retry(temporary, candidate)
         else:
             descriptor = os.open(str(candidate), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
             with os.fdopen(descriptor, "wb") as handle:

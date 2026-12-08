@@ -1,0 +1,145 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "f6b1cfe7761c00ec167a0d643cfc55883cd12c04",
+  "commit_or_candidate_sha": "self",
+  "slice_contract": "docs/superpowers/plans/2026-12-08-windows-overwrite-lock-retry.md",
+  "paths": [
+    "docs/review-windows-overwrite-lock-v1.json",
+    "docs/superpowers/plans/2026-12-08-windows-overwrite-lock-retry.md",
+    "pocketchat/tools.py",
+    "tests/test_tools.py"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 3,
+  "review_status": "approved after bounded Windows error classification, retry-bound regression, and unclassified-error guard; exact-candidate CI pending",
+  "scope": "Recover allowlisted overwrite publication from the Windows access/sharing error observed in exact-candidate CI, without weakening workspace or staging-file boundaries.",
+  "goal": "Retry Windows replace errors 5 and 32 with a short fixed delay bound; retain failure and owned temporary cleanup when retries are exhausted.",
+  "not_doing": [
+    "No retry for unrelated errors",
+    "No permission or workspace policy changes",
+    "No alternate destination or deletion",
+    "No changes to create-only writes"
+  ],
+  "done_when": "Observed red regression, green focused suite/lint, independent review with no open blocker, and exact-candidate CI readback.",
+  "budget_stop": "One red-green implementation and one new-diff review; stop if evidence identifies another cause.",
+  "rollback": "Ordinary revert of the isolated helper and tests.",
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "User requested autonomous project testing and optimization; repository process permits scoped maintenance and independent review."
+  },
+  "findings": [
+    {
+      "id": "WIN-RETRY-CLASSIFICATION",
+      "severity": "minor",
+      "status": "fixed",
+      "fingerprint": "windows-replace-retry-classification-too-broad",
+      "reason": "Retry is limited to Windows error codes 5 and 32; unrelated PermissionError without those codes is propagated."
+    },
+    {
+      "id": "WIN-RETRY-EVIDENCE",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "windows-replace-retry-test-misses-error-code-and-bound",
+      "reason": "Regression sets native winerror 5 and 32, and persistent winerror 32 asserts exactly four attempts, preservation of original bytes, and cleanup of the owned temporary file."
+    }
+  ],
+  "references": {
+    "source_type": "project interpretation",
+    "status": "verified",
+    "scope": "Existing synthesis M03/M04 only; no original target execution.",
+    "decision": "ChatGPT R-G-STORE/R-G-FLOW and Claude R-C-RESTORE/R-C-FLOW inform explicit failure/recovery evidence. Neither line establishes Windows filesystem replacement behavior; CI and local tests supply the relevant evidence."
+  },
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "PR #91 exact commit f6b1cfe7761c00ec167a0d643cfc55883cd12c04, Windows latest, CPython 3.9.13.",
+      "command": "GitHub Actions run 47976702788, job 147175729934; python -m unittest discover -s tests -v.",
+      "exit_code": 1,
+      "result": "2138 tests; one error and 489 skips. test_concurrent_overwrites_use_independent_staging_files failed because os.replace raised PermissionError [WinError 5] replacing the concurrently written destination; other six matrix/release-smoke jobs passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS arm64 CPython 3.12.16; before implementation edit.",
+      "command": "python -m unittest tests.test_tools.ReadFileToolTests.test_overwrite_retries_transient_windows_replace_lock -v",
+      "exit_code": 1,
+      "result": "Expected red: mocked transient Windows replacement lock propagated as ToolError."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS arm64 CPython 3.12.16; final four-path candidate diff before commit.",
+      "command": "python -m unittest tests.test_tools tests.test_release_process_docs -v",
+      "exit_code": 0,
+      "result": "39 tests passed: 23 file-tool tests and 16 process-document guards, including transient winerror 5/32 recovery, four-attempt bound, unclassified-error single attempt, original-content preservation, temporary-file cleanup, and existing overwrite/concurrency guards."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Ruff 0.17.3; changed Python and tests.",
+      "command": "ruff check pocketchat/tools.py tests/test_tools.py; git diff --check",
+      "exit_code": 0,
+      "result": "All checks passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Fresh-context review of the updated tools/test diff; no edits or test execution by reviewer.",
+      "result": "Two initial findings closed by bounded error-code classification and Windows-shaped retry/exhaustion tests. Reviewer reports no remaining concrete issue and recommends normal integration checks."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Final four-path candidate before commit; macOS arm64 CPython 3.12.16.",
+      "result": "2141 tests passed, one skipped, in 121.676 seconds; Ruff 0.17.3 and diff check passed. Exact candidate CI remains separately required.",
+      "command": "python -m unittest discover -s tests -v; ruff check pocketchat tests; git diff --check",
+      "exit_code": 0
+    }
+  ],
+  "review_history": [
+    {
+      "round": 1,
+      "depth": "standard",
+      "scope": "Initial Windows retry implementation and first regression test.",
+      "decision": "follow-up-required",
+      "findings": [
+        "windows-replace-retry-classification-too-broad",
+        "windows-replace-retry-test-misses-error-code-and-bound"
+      ]
+    },
+    {
+      "round": 2,
+      "depth": "standard",
+      "scope": "Updated classification, explicit Windows error-code coverage, retry-exhaustion cleanup test and contract.",
+      "decision": "approved-no-findings",
+      "result": "Both prior findings resolved; no remaining concrete issue."
+    },
+    {
+      "round": 3,
+      "depth": "new-diff-only",
+      "scope": "Added unclassified PermissionError fixture. Reviewer corrected an earlier mistaken concern after rereading current source; the fixture expects one attempt and preserves original/temporary-file guarantees.",
+      "decision": "approved-no-findings",
+      "result": "Current source retries only winerror 5/32; winerror=None immediately propagates on every OS. No issue remains."
+    }
+  ],
+  "security_and_rollback": "Only the existing unique adjacent temporary file is replaced. Retry is limited to Windows access/sharing error codes and at most four attempts with 10/20/40ms delays. Other errors propagate immediately; exhausted failures preserve the original target and existing exception cleanup removes only the owned temp file. No new dependencies or I/O destinations.",
+  "delivery": {
+    "implementation": "ready subject to exact-candidate CI",
+    "user_acceptance": "CI reproduced the Windows race; local regression verifies bounded recovery semantics. Native Windows post-fix result remains pending.",
+    "integration": "not performed",
+    "publication": "no tag, Release or package upload",
+    "next": "Push this reviewed candidate through PR #91 and read all exact-SHA checks; fix further observed failures with red-first tests."
+  },
+  "round_scope": "Full scoped Windows failure fix; no unrelated source paths or broader suite rerun.",
+  "source_hashes": {
+    "docs/superpowers/plans/2026-12-08-windows-overwrite-lock-retry.md": "b559f78784973f0fbbf8a56c9e9c9cd6bfd219e93415a725c645178e568e7972",
+    "pocketchat/tools.py": "5c9205dd071285cf581d0c0d22bcad09feaed170a6960d0b3c09f3dbc9727780",
+    "tests/test_tools.py": "3fae9565fcb0b9be47d39e936526f9ab8d91a62269cb70ec97301f752bc10c2b"
+  }
+}

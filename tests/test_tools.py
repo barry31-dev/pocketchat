@@ -207,6 +207,71 @@ class ReadFileToolTests(unittest.TestCase):
         self.assertEqual(adjacent.read_bytes(), b'Unrelated user draft')
         self.assertEqual(set(self.root.iterdir()), before)
 
+    def test_overwrite_retries_transient_windows_replace_lock(self):
+        real_replace = os.replace
+        for winerror in (5, 32):
+            with self.subTest(winerror=winerror):
+                target = self.root / ('target-%s.txt' % winerror)
+                target.write_bytes(b'old')
+                attempts = []
+
+                def replace_after_transient_lock(source, destination):
+                    attempts.append((source, destination))
+                    if len(attempts) == 1:
+                        error = PermissionError(13, 'file is temporarily locked')
+                        error.winerror = winerror
+                        raise error
+                    return real_replace(source, destination)
+
+                with mock.patch('pocketchat.tools.os.replace',
+                                side_effect=replace_after_transient_lock):
+                    execute_write_file(
+                        self.root, target.name, 'new',
+                        allowed_paths=[target.name], overwrite=True)
+                self.assertEqual(target.read_text(), 'new')
+                self.assertEqual(len(attempts), 2)
+                self.assertEqual(list(self.root.glob('*.tmp')), [])
+
+    def test_overwrite_stops_after_bounded_windows_lock_retries(self):
+        target = self.root / 'target.txt'
+        target.write_bytes(b'old')
+        before = set(self.root.iterdir())
+        attempts = []
+
+        def remain_locked(source, destination):
+            attempts.append((source, destination))
+            error = PermissionError(13, 'file remains locked')
+            error.winerror = 32
+            raise error
+
+        with mock.patch('pocketchat.tools.os.replace', side_effect=remain_locked):
+            with self.assertRaises(ToolError):
+                execute_write_file(self.root, 'target.txt', 'new',
+                                   allowed_paths=['target.txt'], overwrite=True)
+        self.assertEqual(len(attempts), 4)
+        self.assertEqual(target.read_bytes(), b'old')
+        self.assertEqual(set(self.root.iterdir()), before)
+
+    def test_overwrite_does_not_retry_unclassified_permission_error(self):
+        target = self.root / 'target.txt'
+        target.write_bytes(b'old')
+        attempts = []
+
+        def fail_with_unclassified_permission_error(source, destination):
+            attempts.append((source, destination))
+            error = PermissionError(13, 'permission denied')
+            error.winerror = None
+            raise error
+
+        with mock.patch('pocketchat.tools.os.replace',
+                        side_effect=fail_with_unclassified_permission_error):
+            with self.assertRaises(ToolError):
+                execute_write_file(self.root, 'target.txt', 'new',
+                                   allowed_paths=['target.txt'], overwrite=True)
+        self.assertEqual(len(attempts), 1)
+        self.assertEqual(target.read_bytes(), b'old')
+        self.assertEqual(list(self.root.glob('*.tmp')), [])
+
     def test_concurrent_overwrites_use_independent_staging_files(self):
         target = self.root / 'target.txt'
         target.write_bytes(b'old')
