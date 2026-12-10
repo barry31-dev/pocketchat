@@ -1207,6 +1207,7 @@ class AgentCommandTests(unittest.TestCase):
         tui.workspace = self.base
         state = InputState(text="hello", cursor=5)
         self.assertEqual(apply_key(tui, state, "\n"), "send")
+        self._wait_for_tui_idle(tui)
         self.assertEqual(tui.transcript[0], ("you", "hello"))
         state = InputState(text="line one", cursor=8)
         self.assertEqual(apply_key(tui, state, 10), "continue")
