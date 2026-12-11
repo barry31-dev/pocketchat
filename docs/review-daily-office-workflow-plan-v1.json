@@ -1,0 +1,107 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "ef9c8e061c603446a493836f1296b97f67d6930f",
+  "commit_or_candidate_sha": "self",
+  "paths": [
+    "docs/superpowers/specs/2026-12-11-daily-office-workflow-design.md",
+    "docs/chat-office-roadmap.zh-CN.md",
+    "docs/review-daily-office-workflow-plan-v1.json"
+  ],
+  "changed_paths": [
+    "docs/superpowers/specs/2026-12-11-daily-office-workflow-design.md",
+    "docs/chat-office-roadmap.zh-CN.md",
+    "docs/review-daily-office-workflow-plan-v1.json"
+  ],
+  "categories": [
+    "docs"
+  ],
+  "tier": "low",
+  "review_depth": "quick",
+  "rounds": 1,
+  "round_decision": "review",
+  "round_scope": "new-diff-only",
+  "review_status": "approved-planning-only",
+  "scope": "Documentation-only design for the next daily-office workflow milestone; no product, package version, queue, automation, credential, publication or Apple Notes changes.",
+  "findings": [],
+  "reference_consumption": {
+    "source_type": "reverse-engineering finding (R)",
+    "status": "verified",
+    "scope": "Document inspection only: 2026-12-01 repository synthesis, M01-M08, named Codex/desktop-host and Claude Code/Desktop samples at candidate_base.",
+    "limits": "The original proprietary archives and target applications were not read or run. Neither line proves office parsing, prose quality, CSV arithmetic, output safety or rendering."
+  },
+  "verification": [
+    {
+      "source_type": "current code/tests/schema (C)",
+      "status": "verified",
+      "scope": "Current roadmap, office web contract, text subset, document-boundary decision and existing review records.",
+      "result": "The design reuses the existing text-first office boundary and keeps DOCX/PDF input disabled."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "Product tests, build, provider calls, browser journey, CSV implementation, Word/PDF rendering and formal release.",
+      "result": "Planning only; these checks remain for implementation and acceptance."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS Darwin 27.0.0 arm64; CPython 3.9.6; three documentation paths only.",
+      "command": "python3 - (inline documentation scope/link/hash/privacy/placeholder assertions)",
+      "exit_code": 0,
+      "result": "Exact three-path scope; JSON/base fields agree; 41 local links resolve; no placeholders, private path markers or trailing whitespace. Roadmap changes only its discovery pointer; original snapshot and A01-A14 are unchanged."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.9.6; existing documentation/process guards only.",
+      "command": "python3 -m unittest tests.test_release_process_docs -v",
+      "exit_code": 0,
+      "result": "16 documentation/process guards passed in 0.032 seconds. Product tests, builds, model calls and acceptance not run."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Independent QUICK review of the design, roadmap discovery pointer and review record.",
+      "command": "Fresh-context read-only planning review",
+      "exit_code": 0,
+      "result": "Approved planning-only with no findings. Proposed behavior, estimates, CSV safety/correctness, Word visual/editing usability, platform support, integration and release remain unverified. Final review/check metadata was author-recorded afterward without changing design or roadmap content."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "All three staged documentation paths; pre-commit.",
+      "command": "git diff --cached --check; git diff --cached --name-only; JSON/content-hash assertions",
+      "exit_code": 0,
+      "result": "No whitespace errors; exact three-document scope; two content hashes match. No media, archives, .DS_Store, code, package-version, queue or release-ledger changes."
+    }
+  ],
+  "unverified_scope": "All proposed behavior including the design's CSV limits, output quality, real-provider quality, cross-platform support, integration and publication remain unverified until implementation.",
+  "source_hashes": {
+    "docs/superpowers/specs/2026-12-11-daily-office-workflow-design.md": "ee80861292cc6566f49bfe195acc80f2ad7fe318053c12868361df3ac4870c9d",
+    "docs/chat-office-roadmap.zh-CN.md": "2c14aa60f544757ee68300460930f4ffc5d61108afdacfa2c1d06995bbde01ff"
+  },
+  "planning_contract": {
+    "goal": "Plan the next large functional milestone around existing daily-office capabilities and deterministic CSV work.",
+    "not_doing": "No implementation, package version, shared queue, automation, credentials, external write or publication change.",
+    "done_when": "A concrete staged design states current baseline, user outcomes, bounded inputs, dependencies, budgets, acceptance, reference gaps and rollback; documentation checks and quick review are recorded.",
+    "evidence": "This review record and the two content hashes; no raw private workspace or provider data.",
+    "budget": "One documentation-only planning checkpoint with at most three review rounds; no exploratory product implementation.",
+    "rollback": "Revert the three documentation paths; existing product code and workspace data are unaffected."
+  },
+  "reviewed_evidence": [
+    "C: office CLI templates, writing composition, saved-report revision binding, Markdown export, optional Word contract and repository evidence at candidate_base; inspection is not a new product pass.",
+    "R: reuse of both named research lines through the 2026-12-01 synthesis, with M08 format/calculation gaps and studied-product/version limits; no new source or target execution.",
+    "Project interpretation: staged text-writing closure, bounded CSV workbench, report lineage and integration milestone; PDF optional, binary input disabled, no assumed SemVer major bump.",
+    "V: documentation assertions and the existing process guard above; future behavior and actual product acceptance remain not run."
+  ],
+  "review_history": [
+    {
+      "reviewer_id": "01a26333-f30c-7201-b137-3259b9196e74",
+      "round": 1,
+      "depth": "quick",
+      "decision": "approved-no-findings",
+      "scope": "Fresh-context read-only review of the three-file planning candidate against candidate_base.",
+      "result": "No actionable findings. Existing implementation/evidence reuse, bounded staged outcomes, both reference lines and limits, A10-A14 preservation, failure/recovery/lifecycle, budgets and rollback reviewed. No implementation, acceptance, integration or publication inferred. No tests, builds, provider calls, browsing or duplicate author checks performed."
+    }
+  ]
+}
