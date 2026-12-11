@@ -199,6 +199,9 @@ def dispatch(app, path, method, body=None):
             if parts[3] == 'runs':
                 return result(app.submit(cid, body), 202)
         if len(parts) == 6 and parts[3] == 'artifacts' and method == 'GET':
+            if parts[5] == 'review':
+                from .office_review import report_review
+                return result(report_review(app.store, cid, parts[4]))
             if parts[5] == 'document':
                 from .office_report import report_document
                 return result(report_document(app.store, cid, parts[4]))

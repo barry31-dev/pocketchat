@@ -1,0 +1,234 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "7a91a2acec7725a12d7a91fd35cd1282f27ff08f",
+  "slice_contract": "docs/superpowers/plans/2026-12-11-daily-office-writing.md",
+  "paths": [
+    "CHANGELOG.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/review-daily-office-writing-v1.json",
+    "docs/superpowers/plans/2026-12-11-daily-office-writing.md",
+    "pocketchat/office_cli.py",
+    "pocketchat/office_review.py",
+    "pocketchat/office_service.py",
+    "pocketchat/office_static/app.js",
+    "pocketchat/office_static/index.html",
+    "pocketchat/office_static/style.css",
+    "tests/office_p1_browser.cjs",
+    "tests/test_office_review.py",
+    "tests/test_office_review_browser.py"
+  ],
+  "categories": [
+    "python-tools",
+    "browser",
+    "docs"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "review_status": "approved-no-actionable-findings",
+  "findings": [],
+  "scope": "Stage A checklist increment; no complete-stage or whole-milestone claim",
+  "references": {
+    "source_type": "project interpretation",
+    "status": "verified",
+    "scope": "Existing synthesis M01/M04/M08 only; no competitor target run",
+    "decision": "Adapt ChatGPT R-G-CTX/R-G-FLOW and Claude R-C-CTX/R-C-RESTORE for frozen input and exact historical identity. Neither proves fact correctness or Office usability."
+  },
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.9.6; meaningful RED",
+      "command": "python3 -m unittest tests.test_office_review -v",
+      "exit_code": 1,
+      "result": "Six tests ran before implementation: five errors and one failure from absent review endpoint (404). No import failure."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.9.6; owned fixtures, no provider",
+      "command": "python3 -m unittest tests.test_office_review -v",
+      "exit_code": 0,
+      "result": "Six tests passed: exact report/source identity, complete materials, manual-only checklist, no writes, historic/archive/restart/restore, refusal, real CLI and shared HTTP."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Node 22.23.4 real app handlers; controlled DOM/I/O",
+      "command": "python3 -m unittest tests.test_office_review_browser -v",
+      "exit_code": 0,
+      "result": "Observed missing markup/handler RED, then two wrapper tests passed; six Node handler groups cover lazy load, inert material, temporary marks, resets, stale reads, identity/hash refusal and read retry."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Unchanged neighboring entry points; CPython 3.9.6",
+      "command": "python3 -m unittest tests.test_office_report_preview tests.test_office_report_document tests.test_office_report_document_browser tests.test_office_report_revision_browser tests.test_office_cli tests.test_office_writing tests.test_release_process_docs -v",
+      "exit_code": 0,
+      "result": "75 tests run: 74 passed, one optional-extra test skipped."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS arm64; Chrome 158.0.8127.108; Node 22.23.4; NoProvider saved fixture",
+      "command": "OFFICE_FACT_REVIEW_ONLY=1 node tests/office_p1_browser.cjs",
+      "exit_code": 0,
+      "result": "Four actual Chrome checks passed; 320/390/1440px wrapping; shared CLI identities/full materials; Escape/reopen reset; zero POST, zero page errors and zero provider attempts."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Final focused checks before unchanged candidate full suite",
+      "command": "python3 -m unittest tests.test_office_review tests.test_office_review_browser tests.test_release_process_docs -v",
+      "exit_code": 0,
+      "result": "24 tests passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.9.6 on macOS-27.0-arm64-arm-64bit",
+      "command": "python3 -m unittest discover -s tests -v",
+      "exit_code": 0,
+      "result": "2149 tests in 217.706 seconds; OK, 30 environment/optional skips."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Ruff 0.17.6, Node 22.23.4, current candidate",
+      "command": "ruff check pocketchat tests; node --check pocketchat/office_static/app.js; node --check tests/office_p1_browser.cjs; git diff --check",
+      "exit_code": 0,
+      "result": "All checks passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Local build only",
+      "command": "python3 -m build",
+      "exit_code": 0,
+      "result": "Built pocketchat-1.2.0.tar.gz and pocketchat-1.2.0-py3-none-any.whl. Existing setuptools license-classifier deprecation notice; no build error. Version unchanged."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.9.6 clean venv; not a published artifact",
+      "command": "python3 -m venv; pip install --no-deps candidate.whl; pocketchat --version; pocketchat --help; pocketchat office report review --help",
+      "exit_code": 0,
+      "result": "Clean environment install outside source tree passed; version 1.2.0 and new review help available."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Owned sample; unchanged renderer; no new product PDF export",
+      "command": "Bundled render_docx.py bilingual.docx --emit_pdf",
+      "exit_code": 0,
+      "result": "Two pages rendered successfully with bundled LibreOfficeDev 26.8.0.0.alpha0; PNG display returned Unsupported Image. Rendering is not visual approval."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "WPS Office 12.1.29697 build 29697; one bilingual native paragraph edit only",
+      "command": "WPS Office native open, find, edit, Command-S, close, reopen and find; python-docx saved-byte readback",
+      "exit_code": 0,
+      "result": "Edited body title to Reviewed report; reopen found it. Native table and visible version line retained. WPS cleared core-properties identifier, and header retained original title. External edits do not attest edited-content identity or update the workspace."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Remote read only; integration blocked by actual permission",
+      "command": "git ls-remote --heads origin main; gh api repository permissions",
+      "exit_code": 0,
+      "result": "Remote main remains ef9c8e0; current token pull=true, push=false. No alternate account, credential switch or remote mutation."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "unverified",
+      "scope": "All-page pixel inspection and glyph/clipping/pagination acceptance",
+      "result": "Both local image viewer and native screenshot returned Unsupported Image. Word visual acceptance remains incomplete."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "Microsoft Word UI, other OS/readers, exact-candidate remote CI, PR/main integration, stage B/C/D",
+      "result": "Microsoft Word absent; no remote push permission; later stages have not started."
+    }
+  ],
+  "reused_evidence": [
+    {
+      "path": "docs/review-office-writing-fidelity-v1.json",
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Historical record reused, not rerun: five types, first draft plus two revisions, fifteen fixed-route outputs; selected block exterior bytes, reopen and new-directory restoration. Earlier failures remain in their original record."
+    },
+    {
+      "path": "docs/review-office-layout-acceptance-v1.json",
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Historical structural/rendered-text evidence only; visual and consumer Word gaps preserved."
+    }
+  ],
+  "observed_corrections": [
+    "Real 320px browser found 529px source/identity overflow inside 292px preview; added bounded wrapping in existing CSS; actual rerun passed.",
+    "A first browser harness wait incorrectly matched two report cards; narrowed to first saved card.",
+    "Resizing an open nested modal across breakpoints left Escape unable to dismiss; normal Escape at a fixed width passed. Width checks reopen the preview at each width; cross-breakpoint nested-dialog behavior remains a pre-existing unverified boundary, not silently counted as fixed."
+  ],
+  "review_history": [
+    {
+      "reviewer_id": "01a2633d-8a44-7f00-b3b1-e1835d478381",
+      "scope": "Backend static review",
+      "decision": "approved-with-limits",
+      "result": "No actionable blocker/major; direct legacy schema coverage outside new tests. No tests rerun."
+    },
+    {
+      "reviewer_id": "01a26359-18b3-7e40-894c-294fb59996c3",
+      "scope": "Fresh-context complete checklist code/client/docs diff and existing evidence",
+      "decision": "approved-checklist-checkpoint",
+      "result": "No blocker/major or lower-priority defects found. Native traversal no checkbox trap by static inspection. Screen reader/keyboard traversal not independently exercised. Stage A remains incomplete."
+    }
+  ],
+  "review_rounds": {
+    "count": 2,
+    "maximum": 3,
+    "scope": "Backend and full checklist code/client/docs; final metadata delta audit",
+    "decision": "Approved checklist checkpoint; no product findings. Corrected run/pass/skip accounting and recorded the metadata audit."
+  },
+  "source_hashes": {
+    "CHANGELOG.md": "e2e573d631917543662eb5b5f89e5b5f2d5e4845c96579cbedca1fc3648080b2",
+    "docs/cli.md": "e085977aaa7806aefca1bd5365fdb195962aa8101889287840e644a7b9143e14",
+    "docs/cli.zh-CN.md": "51c3de1aa3f159c28e59af21f03b9232632eae18cd87f50f65a272c090c78dd8",
+    "docs/office-web.md": "a517cfcb4c26c8c01beabae98a2f6ea164480301abb0b97879945cb3f2852109",
+    "docs/office-web.zh-CN.md": "2e9870bf8bebe74f92375659138f38c1949bf9452937edab1d7287009fe39715",
+    "docs/superpowers/plans/2026-12-11-daily-office-writing.md": "74c2bebc55c6f4ad90053af25a40dbf0ad524acf3beac371d805b4a4110f5ec0",
+    "pocketchat/office_cli.py": "4150e163b4a927556508fd7dc3b5497b8a021b0e07e4b371e1277bd99357eb9f",
+    "pocketchat/office_review.py": "fab682293db5b244fd9e8cd3ce0562a459384a062b3a77c6575899ad0eeea23d",
+    "pocketchat/office_service.py": "8dac13596937d8b3523848fdc7c7049820e93292a74c6d0a08e1949fa2efec2e",
+    "pocketchat/office_static/app.js": "2cb9f5f08cd78852d6952f815ef2f902fe61387219b972ed7a7f96d6c429716e",
+    "pocketchat/office_static/index.html": "1a8c31f394dbbe9e18c72c8d74eb963428709f6796fc144c60b7153398578e74",
+    "pocketchat/office_static/style.css": "d5d9d8e5681d204e279faad390c44ade4571678ff02247f94ab18f80ad2cc231",
+    "tests/office_p1_browser.cjs": "a20112431d2faf6aa53bbecfa0559b7f330adbfe7f99812ce280849d954ba73b",
+    "tests/test_office_review.py": "fcfc2a08c6645adfcb7912b4d1ccaac149928ac5eada6f2123065720ced3eb4b",
+    "tests/test_office_review_browser.py": "19f697455142221c8e72792f1eb22d7b3359fad1126af69bf8edb8444efa405c"
+  },
+  "private_evidence_hashes": {
+    "review-red.log": "b5fdf3780944dfd041f30c80c15f5216833cfed9e75ae9a75a769ea551a9fe26",
+    "review-green.log": "4fad6550a9ae51c6abe01fd81bcf116fd05bddf33858ea027250393650f86516",
+    "review-browser-red.log": "1ebd7d3531659fb9f5fe681276586efcc69967f3f964b50e18cd594f082efc14",
+    "review-browser-green.log": "55dc8149f900eb60ab5521abb84da7b3401378a79f49d248515900aeec2a2652",
+    "regression.log": "0e75b1ba2a1486457e003691f6af4b14af00e6cc8f40ed3c45e0cbefbb954210",
+    "final-focused.log": "1c7822fdeec23bb48e83b762fa0f052fffae1682f91b847b7dc3b883adf73982",
+    "full-suite.log": "23e7801bc561a65a4403c31fc0c936e57ae34adb80fc93bff0578443f2205490",
+    "ruff.log": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+    "build.log": "7c3685d4b795084268986928344d390372985b0ed7893b123d562efc12835d16",
+    "browser-r5/fact-review-result.json": "f3ff86bf25e73ee7ee19a0a8427f4778fc2932a666bd3add618f98c6a1ef5ef7",
+    "word/native-ui-observation.json": "6b75ba09d3e17afe619c09dab540d191740dc956ad0101b9dd4fb5e1704dfce4"
+  },
+  "delivery": {
+    "implementation": "Checklist user loop complete at recorded layer",
+    "user_acceptance": "Checklist actual browser/CLI accepted; stage A Word visual acceptance incomplete",
+    "integration": "not performed; current token push=false",
+    "publication": "No tag, Release or package upload",
+    "milestone": "active and incomplete",
+    "next": "Finish all-page Word visual acceptance when image display works; retain actual WPS external-edit metadata limitation. Then proceed serially to stage B CSV preview/selection."
+  }
+}

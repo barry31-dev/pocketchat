@@ -6,6 +6,7 @@ let receiptKey = '', draftPrefix = '', viewKey = '', draftReady = false, opening
 let materialSequence = 0;
 let reportPreviewSequence = 0;
 let reportPreviewBody = null, reportDocumentSequence = 0;
+let reportReviewSequence = 0;
 let projectState = null, memoryState = null, summaryState = null, contextReview = null;
 let searchTimer = null, mutation = false, legacyPending = false, branchFrom = null, branchReview = null;
 let renameTarget = null, renameSaving = false;
@@ -328,7 +329,15 @@ async function download(cid,aid,format) {
 function closeReportPreview() {
   reportPreviewSequence++;
   reportDocumentSequence++;
+  reportReviewSequence++;
   reportPreviewBody=null;
+  $('report-review-open').hidden=true;
+  $('report-review-open').disabled=true;
+  $('report-review-open').setAttribute('aria-expanded','false');
+  $('report-review-open').setAttribute('aria-busy','false');
+  $('report-review').replaceChildren();
+  $('report-review').hidden=true;
+  $('report-review-status').textContent='';
   $('report-document-open').hidden=true;
   $('report-document-open').disabled=true;
   $('report-document-open').setAttribute('aria-expanded','false');
@@ -359,11 +368,78 @@ async function viewReport(cid, aid) {
     reportPreviewBody={cid,aid,predecessor:artifact.predecessor,content:artifact.content,sources:artifact.sources};
     $('report-document-open').hidden=false;
     $('report-document-open').disabled=false;
+    $('report-review-open').hidden=false;
+    $('report-review-open').disabled=false;
   } catch(e) {
     if(!ownsView())return;
     $('report-preview-status').textContent='Report could not be read: '+e.message;
   }
 }
+async function validateReportReview(model,owner) {
+  const keys=['dates','owners','numbers','conclusions','requirements'];
+  if(!model || model.schema_version!=='pocketchat-report-review.v1' || model.conversation_id!==owner.cid ||
+    model.version_id!==owner.aid || model.content_sha256!==await sha256Text(owner.content) ||
+    !Array.isArray(model.sources) || JSON.stringify(model.sources)!==JSON.stringify(owner.sources) ||
+    !Array.isArray(model.materials) || model.materials.length!==model.sources.length ||
+    typeof model.notice!=='string' || !Array.isArray(model.checks) || model.checks.length!==keys.length)
+    throw new Error('Invalid fact review identity.');
+  for(let i=0;i<keys.length;i++){
+    const check=model.checks[i];
+    if(!check || check.id!==keys[i] || typeof check.label!=='string' || typeof check.guidance!=='string')
+      throw new Error('Invalid fact review checklist.');
+  }
+  for(let i=0;i<model.sources.length;i++){
+    const source=model.sources[i],material=model.materials[i];
+    if(!source || !material || typeof material.text!=='string' ||
+      ['id','citation','name','sha256'].some(key=>typeof source[key]!=='string' || material[key]!==source[key]) ||
+      await sha256Text(material.text)!==source.sha256)throw new Error('Invalid fact review material.');
+  }
+}
+function renderReportReview(model) {
+  const region=$('report-review'),heading=node('h3','Fact review');heading.id='report-review-heading';
+  region.replaceChildren(heading,node('p','Report version: '+model.version_id),node('p','SHA-256: '+model.content_sha256),
+    node('p','Review the saved report against the original material. A checked box means you reviewed this item; it does not verify facts.'),
+    node('p',model.notice));
+  const boxes=[];
+  const update=()=>{$('report-review-status').textContent=boxes.filter(box=>box.checked).length+' of '+boxes.length+
+    ' items manually reviewed for this open version. Facts are not independently verified. Marks are temporary.';};
+  for(const check of model.checks){
+    const label=node('label'),box=node('input');box.type='checkbox';box.checked=false;box.id='report-review-'+check.id;
+    box.setAttribute('aria-describedby',box.id+'-guidance');label.setAttribute('for',box.id);
+    label.append(box,' '+check.label);const guidance=node('p',check.guidance);guidance.id=box.id+'-guidance';
+    boxes.push(box);box.onchange=update;region.append(label,guidance);
+  }
+  region.append(node('h4','Original material for this version'));
+  if(!model.materials.length)region.append(node('p','No source material is attached. Check unsupported claims and missing information before use.'));
+  for(const material of model.materials){
+    const details=node('details');details.append(node('summary',material.citation+' · '+material.name),
+      node('p','Source ID: '+material.id+' · SHA-256: '+material.sha256),node('pre',material.text));region.append(details);
+  }
+  update();
+}
+async function openReportReview() {
+  const owner=reportPreviewBody,dialog=$('report-preview'),previewSequence=reportPreviewSequence;
+  if(!owner || opening || current?.id!==owner.cid || !dialog.open)return;
+  const sequence=++reportReviewSequence;
+  const ownsView=()=>reportPreviewBody===owner && sequence===reportReviewSequence && previewSequence===reportPreviewSequence &&
+    !opening && current?.id===owner.cid && dialog.open;
+  $('report-review').replaceChildren();$('report-review').hidden=true;
+  $('report-review-open').setAttribute('aria-expanded','false');$('report-review-open').setAttribute('aria-busy','true');
+  $('report-review-status').textContent='Loading fact review…';
+  try {
+    const model=await api('/api/conversations/'+owner.cid+'/artifacts/'+owner.aid+'/review');
+    if(!ownsView())return;
+    await validateReportReview(model,owner);
+    if(!ownsView())return;
+    renderReportReview(model);$('report-review').hidden=false;
+    $('report-review-open').setAttribute('aria-expanded','true');
+  } catch(error) {
+    if(ownsView())$('report-review-status').textContent='Fact review unavailable. Saved preview and exports remain available. Try Fact review again.';
+  } finally {
+    if(ownsView())$('report-review-open').setAttribute('aria-busy','false');
+  }
+}
+$('report-review-open').onclick=openReportReview;
 function canTargetVersion(aid) {
   return Boolean(current && !current.archived && current.artifacts[0]?.id===aid && !editingBlocked() &&
     !current.runs.some(r=>['running','stopping'].includes(r.status)));

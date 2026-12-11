@@ -117,6 +117,9 @@ def add_parser(subparsers):
             inspect = actions.add_parser('inspect', help='read saved blocks and exact predecessor text changes; no sending')
             inspect.add_argument('--conversation', required=True)
             inspect.add_argument('--version', required=True, help='exact saved version to inspect')
+            review = actions.add_parser('review', help='read an exact-version human fact checklist and original material; no sending')
+            review.add_argument('--conversation', required=True)
+            review.add_argument('--version', required=True, help='exact saved version to review')
         else:
             targets = [command]
         for target in targets:
@@ -218,6 +221,8 @@ def _operate(args, client):
         return client.request(path + '/stop', {}) if args.action == 'stop' else client.request(path), 0
     if command == 'report' and args.action == 'inspect':
         return client.request(prefix + '/artifacts/' + identifier(args.version) + '/document'), 0
+    if command == 'report' and args.action == 'review':
+        return client.request(prefix + '/artifacts/' + identifier(args.version) + '/review'), 0
     body = dict(prompt=args.prompt, intent='report' if command == 'report' else 'chat',
                 source_ids=args.source, revision_id=getattr(args, 'version', None),
                 request_id=identifier(args.request_id), consent=True)

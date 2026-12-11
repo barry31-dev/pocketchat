@@ -115,6 +115,12 @@ input[type=file] { width: 1px; height: 1px; position: absolute; opacity: 0; }
 .search-hit { outline: 2px solid #5976a1; outline-offset: 4px; }
 #report-preview { width: 700px; max-height: 85dvh; overflow: auto; }#preview-content { line-height: 1.7; overflow-wrap: anywhere; }
 #report-preview { box-sizing: border-box; }
+#report-review, #report-review-status { overflow-wrap: anywhere; min-width: 0; }
+#report-review { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 8px; line-height: 1.6; }
+#report-review-open { min-height: 44px; margin-top: 16px; }
+#report-review label { display: block; margin-top: 12px; }
+#report-review pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; font-size: 13px; }
+#report-review :focus-visible { outline: 3px solid #5976a1; outline-offset: 2px; }
 #report-document-open { min-height: 44px; margin-top: 16px; }
 #report-document-open:focus-visible, #report-preview button:focus-visible, #report-document summary:focus-visible { outline: 3px solid #5976a1; outline-offset: 2px; }
 #report-document, #report-preview-meta, #report-document-status { overflow-wrap: anywhere; min-width: 0; }

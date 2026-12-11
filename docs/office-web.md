@@ -362,6 +362,22 @@ without a partial model; the existing body preview and exports remain usable.
 The CLI's `report inspect` returns the same versioned model after restart, archive
 or backup recovery. See [the structure contract and limitations](office-text-subset.md#inspect-structure-and-actual-saved-version-changes).
 
+### Review facts in a saved report
+
+After the exact report preview loads, choose **Fact review**. It displays five
+manual checks for dates, owners, numbers, conclusions and requested-versus-
+confirmed requirements, with the original materials bound to that version and
+their source names, citations and digests. Open a source to compare its complete
+saved text with the report. Empty source sets remain explicit. A checkbox means
+only that you reviewed that topic; no model or automatic fact verifier runs.
+
+Checks are temporary: close/Escape, navigation or another preview clears them.
+They are not saved in browser drafts, the workspace, reports or exports. The
+review read does not modify the draft or consent and creates no model request.
+If an owned source no longer matches its saved digest, the review refuses; the
+report itself stays available. `OFFICE_FACT_REVIEW_ONLY=1` runs the owned real
+loopback/Chrome acceptance path with a fresh private output directory.
+
 ### Replace one selected saved block
 
 On the latest active report open **Preview → Structure & changes → Revise this

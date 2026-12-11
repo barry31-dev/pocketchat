@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — Saved report fact review
+
+- Open an exact saved report with its original source text and a five-topic
+  human review checklist in the browser or the shared CLI.
+- Keep review marks temporary and distinguish manual review from fact
+  verification; preserve historical reports, exports and source identities.
+
 ## Unreleased — Word text boundary
 
 - Explain when saved Unicode text cannot be represented in Word and offer the

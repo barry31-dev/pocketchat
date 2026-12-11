@@ -1038,6 +1038,18 @@ envelope 的 result 为 `pocketchat-report-document.v1`：`conversation_id`、`v
 仍可原样预览／导出；不新增运行、不改正文／schema／备份格式。重开及恢复到新目录重建
 相同模型。网页 **Structure & changes** 使用同一读取；[模型及限制](office-text-subset.md#inspect-structure-and-actual-saved-version-changes)。
 
+### 人工核对已保存报告
+
+`pocketchat office --data-dir PRIVATE_DIR --json report review --conversation CID --version VERSION_ID`
+只读准确的已完成报告。`pocketchat-report-review.v1` 包含 `conversation_id/version_id/content_sha256`、
+冻结的 `sources`、完整原始资料 `materials`、人工核对说明 `notice` 和五项 `checks`：日期、负责人、
+数字、结论以及需求与已确认能力／已完成结果。每项有 `id/label/guidance`；资料行在来源身份之外含完整 `text`。
+
+它不进行事实认证、不调用模型、不修改草稿，也不写入核对状态。网页勾选只在当前预览存在，
+关闭或切换即清除，不进入报告或导出。缺少或摘要不匹配的资料会拒绝且不回传正文；历史和
+归档版本在重开、恢复到新目录后可读。无需模型配置、request ID 或发送确认；成功退出 0、
+拒绝退出 2，沿用 CLI envelope，JSON stderr 为空。交互式 REPL 可导出历史，核对使用上述单命令。
+
 ### 定点改写一个已保存报告块
 
 先用 `report inspect` 查看最新报告，选择非 separator 块。每个工作区显式执行一次

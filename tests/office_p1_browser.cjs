@@ -297,6 +297,68 @@ async function raceAcceptance() {
   h.run('showFailure(fixtureRetry)');await h.el('notice').querySelectorAll('button')[0].onclick();
   assert.equal(h.el('report-target-text').textContent,'Saved report');assert.equal(h.draft(A).report_target_text,'Saved report');h.noPosts();
  });
+ const reviewButton=h=>h.el('report-review-open');
+ const reviewCopy=(id=AID,text='Saved report')=>({schema_version:'pocketchat-report-review.v1',conversation_id:A,version_id:id,
+  content_sha256:targetHash(text),sources:[],materials:[],notice:'Manual review is not fact verification. Temporary marks reset when this preview closes.',
+  checks:['dates','owners','numbers','conclusions','requirements'].map(id=>({id,label:id,guidance:'Check against original material.'}))});
+ const readyReview=async(h,id=AID,text='Saved report',model=reviewCopy(id,text))=>{
+  assert.equal(typeof reviewButton(h).onclick,'function','Fact review needs an explicit handler.');
+  h.route=call=>call.path.endsWith('/view')?reportCopy(id,text):model;
+  await previewButton(h,id===AID?0:1).onclick();
+ };
+ test('report review is lazy and offers five temporary manual checks without sends',async()=>{
+  const h=reportHarness(),held=deferred();assert.equal(typeof reviewButton(h).onclick,'function');h.route=()=>held.promise;
+  const pending=previewButton(h).onclick();assert.equal(reviewButton(h).hidden,true);
+  await reviewButton(h).onclick();assert.equal(h.calls.length,1);held.resolve(reportCopy());await pending;
+  assert.equal(reviewButton(h).hidden,false);assert.equal(h.calls.length,1);h.route=()=>reviewCopy();
+  await reviewButton(h).onclick();const region=h.el('report-review'),boxes=region.querySelectorAll('input');
+  assert.equal(boxes.length,5);assert.ok(boxes.every(b=>!b.checked&&b.type==='checkbox'));
+  assert.equal(region.querySelectorAll('label').length,5);assert.match(region.textContent,/manual|not.*verification/i);
+  boxes[0].checked=true;boxes[0].onchange();assert.match(h.el('report-review-status').textContent,/1.*5/);
+  for(const b of boxes){b.checked=true;b.onchange();}assert.match(h.el('report-review-status').textContent,/not.*verified|not.*verification/i);h.noPosts();
+ });
+ test('report review shows full original material as inert text with frozen identities',async()=>{
+  const text='<script>evil()</script> 🙂 12 pending',source={id:SID,citation:'S1',name:'notes.txt',sha256:targetHash(text)};
+  const h=reportHarness(),model=reviewCopy();model.sources=[source];model.materials=[{...source,text}];
+  await readyReview(h);h.route=call=>call.path.endsWith('/view')?{...reportCopy(),sources:[source]}:model;
+  await previewButton(h).onclick();await reviewButton(h).onclick();const region=h.el('report-review');
+  assert.ok(region.textContent.includes(text));assert.ok(region.textContent.includes(source.sha256));
+  assert.ok(region.textContent.includes('S1'));assert.equal(region.querySelectorAll('script').length,0);h.noPosts();
+ });
+ test('report review reset on close reopen and version change never persists marks',async()=>{
+  const h=reportHarness();await readyReview(h);await reviewButton(h).onclick();
+  const box=h.el('report-review').querySelectorAll('input')[0];box.checked=true;box.onchange();
+  const before=[...h.storage];h.run('closeReportPreview()');assert.equal(h.el('report-review').textContent,'');
+  assert.equal(reviewButton(h).hidden,true);await readyReview(h);await reviewButton(h).onclick();
+  assert.ok(h.el('report-review').querySelectorAll('input').every(b=>!b.checked));assert.deepEqual([...h.storage],before);
+  await readyReview(h,NEW_AID);await reviewButton(h).onclick();assert.ok(h.el('report-review').textContent.includes(NEW_AID));
+  assert.ok(h.el('report-review').querySelectorAll('input').every(b=>!b.checked));h.noPosts();
+ });
+ test('report review refuses foreign identity digest checks and material mismatch before rendering',async()=>{
+  for(const mutate of [m=>m.conversation_id=B,m=>m.version_id=NEW_AID,m=>m.content_sha256='0'.repeat(64),
+   m=>m.checks.pop(),m=>m.materials.push({text:'Private unexpected'}),m=>m.schema_version='other']){
+   const h=reportHarness(),model=reviewCopy();mutate(model);await readyReview(h,AID,'Saved report',model);
+   await reviewButton(h).onclick();assert.equal(h.el('report-review').textContent,'');
+   assert.match(h.el('report-review-status').textContent,/unavailable|invalid|mismatch/i);h.noPosts();
+  }
+ });
+ test('report review local read failure can retry while preserving draft and consent',async()=>{
+  const h=reportHarness();await readyReview(h);h.edit('Keep my draft');h.el('consent').checked=true;
+  h.route=()=>{throw new Error('PRIVATE source response');};await reviewButton(h).onclick();
+  assert.match(h.el('report-review-status').textContent,/unavailable/i);assert.doesNotMatch(h.el('report-review-status').textContent,/PRIVATE/);
+  assert.equal(h.el('prompt').value,'Keep my draft');assert.equal(h.el('consent').checked,true);
+  h.route=()=>reviewCopy();await reviewButton(h).onclick();assert.equal(h.el('report-review').hidden,false);h.noPosts();
+ });
+ test('report review late success and error cannot return after close navigation or newer version',async()=>{
+  for(const mode of ['close','navigate','newer'])for(const failure of [false,true]){
+   const h=reportHarness(),held=deferred();await readyReview(h);h.route=async()=>{await held.promise;if(failure)throw new Error('PRIVATE stale');return reviewCopy();};
+   const pending=reviewButton(h).onclick();
+   if(mode==='newer'){await readyReview(h,NEW_AID);await reviewButton(h).onclick();}
+   else if(mode==='close')h.run('closeReportPreview()');else{h.route=()=>conversation(B);await h.run('openConversation("'+B+'")');}
+   const saved=h.el('report-review').textContent;held.resolve();await pending;
+   assert.equal(h.el('report-review').textContent,saved);assert.doesNotMatch(h.el('report-review-status').textContent,/PRIVATE/);h.noPosts();
+  }
+ });
  test('report document is lazy and unavailable until the exact body is read',async()=>{
   const h=reportHarness(),held=deferred();requireDocument(h);h.route=()=>held.promise;
   const pending=previewButton(h).onclick();
@@ -1421,6 +1483,52 @@ async function layoutReviewAcceptance(page) {
  assert.deepEqual(failures,[]);return result;
 }
 
+async function factReviewAcceptance(page, cli, fixtureRoot) {
+ const checks=[],posts=[];
+ const fixture=JSON.parse(await fs.readFile(path.join(fixtureRoot,'seeded.json'),'utf8'));
+ const conversation=cli(['conversations','show','--conversation',fixture.conversation_id]);
+ const version=fixture.versions.at(-1).id;
+ const expected=cli(['report','review','--conversation',conversation.id,'--version',version]);
+ page.on('request',request=>{if(request.method()==='POST')posts.push(new URL(request.url()).pathname);});
+ await page.getByRole('button',{name:conversation.title,exact:true}).click();
+ await materialsPanel(page,true);await page.locator('.artifact').first().waitFor();
+ await page.getByRole('button',{name:'Preview',exact:true}).first().click();
+ await page.waitForFunction(id=>document.getElementById('report-preview-meta').textContent.includes(id),version);
+ await page.getByRole('button',{name:'Fact review',exact:true}).click();
+ await page.locator('#report-review').waitFor({state:'visible'});
+ assert.equal(await page.locator('#report-review input[type=checkbox]').count(),5);
+ assert.equal(await page.locator('#report-review input[type=checkbox]:checked').count(),0);
+ assert.ok((await page.locator('#report-review').innerText()).includes(expected.content_sha256));
+ assert.match(await page.locator('#report-review').innerText(),/not.*verify|manual review/i);
+ for(const material of expected.materials){
+  assert.ok((await page.locator('#report-review').textContent()).includes(material.text));
+  assert.ok((await page.locator('#report-review').textContent()).includes(material.sha256));
+ }
+ await page.locator('#report-review input[type=checkbox]').first().check();
+ assert.match(await page.locator('#report-review-status').innerText(),/1 of 5/);
+ checks.push('exact shared CLI/browser report and complete source identities; five manual checks');
+ await page.locator('#report-review-open').focus();await page.keyboard.press('Escape');
+ await page.locator('#report-preview').waitFor({state:'hidden',timeout:2500});
+ checks.push('keyboard Escape clears the current review');
+ for(const width of [320,390,1440]){
+  await page.setViewportSize({width,height:844});
+  await page.getByRole('button',{name:'Preview',exact:true}).first().click();
+  await page.getByRole('button',{name:'Fact review',exact:true}).click();
+  await page.locator('#report-review').waitFor({state:'visible'});
+  assert.equal(await page.locator('#report-review input[type=checkbox]:checked').count(),0);
+  await page.locator('#report-review details').first().locator('summary').click();
+  const metrics=await page.locator('#report-preview').evaluate(e=>({client:e.clientWidth,scroll:e.scrollWidth}));
+  assert.ok(metrics.scroll<=metrics.client+1,'Fact review must wrap source text and identities at '+width+'px: '+JSON.stringify(metrics));
+  await page.screenshot({path:path.join(output,'fact-review-'+width+'.png')});
+  await page.locator('#close-preview').click();await page.locator('#report-preview').waitFor({state:'hidden'});
+ }
+ checks.push('review and original material fit 320/390/1440 pixel viewports');
+ assert.ok(!posts.some(pathname=>pathname.endsWith('/runs') || pathname.endsWith('/confirmed')));
+ assert.deepEqual(cli(['conversations','show','--conversation',conversation.id]),conversation);
+ checks.push('Escape/reopen clears marks and review creates no model request or conversation write');
+ return {checks,conversation:conversation.id,version,source_ids:expected.sources.map(s=>s.id),posts};
+}
+
 async function layoutAcceptance(page, cli) {
  const checks = [];
  const original = cli(['conversations', 'list']).items[0];
@@ -1980,6 +2088,7 @@ async function browserAcceptance() {
  const docxOnly=process.env.OFFICE_DOCX_STRUCTURE_ONLY==='1';
  const targetOnly=process.env.OFFICE_REPORT_TARGET_ONLY==='1';
  const writingOnly=process.env.OFFICE_WRITING_ONLY==='1';
+ const factReviewOnly=process.env.OFFICE_FACT_REVIEW_ONLY==='1';
  const targetServer="import json,sys,threading,time\nfrom pathlib import Path\nfrom http.server import BaseHTTPRequestHandler,ThreadingHTTPServer\nfrom pocketchat.config import load_config,profile_config\nfrom pocketchat.office import OfficeWorkspace\nfrom pocketchat.office_web import create_server\nfrom pocketchat.office_backup import snapshot\nroot=Path(sys.argv[1]).resolve();root.mkdir(mode=0o700)\nclass Provider(BaseHTTPRequestHandler):\n def log_message(self,*args): pass\n def do_POST(self):\n  data=json.loads(self.rfile.read(int(self.headers['Content-Length'])))\n  provider.requests.append(data)\n  envelope=json.loads(data['messages'][-1]['content'].split('\\n',1)[1]);prompt=envelope['request']\n  if prompt=='Target cancel':\n   (root/'cancel.started').touch()\n   deadline=time.monotonic()+12\n   while not (root/'cancel.release').exists() and time.monotonic()<deadline: time.sleep(.02)\n  if prompt=='Target failure':\n   self.send_response(500);self.send_header('Content-Length','0');self.end_headers();return\n  fragments={'CLI targeted':'CLI replacement \u5468\u62a5 [S1].\\r\\n','Browser targeted':'Browser replacement \ud83d\ude42 [S1].\\r\\n','Target cancel':'Cancelled fragment [S1].\\r\\n'}\n  if prompt not in fragments: raise AssertionError('Unexpected provider call: '+prompt)\n  text=fragments[prompt]\n  body=json.dumps({'choices':[{'message':{'role':'assistant','content':text},'finish_reason':'stop'}],'model':'offline-fixture','usage':{'prompt_tokens':50,'completion_tokens':8}}).encode()\n  self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(body)));self.end_headers()\n  try:self.wfile.write(body)\n  except (BrokenPipeError,ConnectionResetError):pass\nprovider=ThreadingHTTPServer(('127.0.0.1',0),Provider);provider.requests=[]\nthreading.Thread(target=provider.serve_forever,daemon=True).start()\nconfig=profile_config(load_config(Path('examples/config.json')))\nconfig.update(model='offline-fixture',base_url='http://127.0.0.1:%d/v1'%provider.server_port,requires_api_key=False,timeout_seconds=15,max_context_chars=60000)\napp=OfficeWorkspace(root/'workspace',config)\ncid=app.store.create('Targeted report fixture')['id']\nsource=app.store.add_source(cid,'evidence.md','Owned evidence citation remains [S1].')\noriginal='# Original \u5468\u62a5\\r\\n\\r\\nKeep \ud83d\udc4b [S1].\\r\\n\\r\\nChange this block.\\r\\n\\r\\nKeep final citation [S1].\\r\\n'\npayload=dict(prompt='Seed report',intent='report',source_ids=[source['id']],revision_id=None)\npayload['wire']=dict(payload)\nrun=app.store.begin(cid,'target-seed',payload);app.store.finish(run['id'],'completed',original,None)\naid=app.store.get(cid)['artifacts'][0]['id']\n(root/'seeded.json').write_text(json.dumps(dict(conversation_id=cid,source_id=source['id'],artifact=app.store.artifact(cid,aid))))\n(root/'baseline.json').write_bytes(snapshot(app.store))\nserver=create_server(app)\nprint(json.dumps(dict(origin=server.origin,token=server.bootstrap_token,fixture=True)),flush=True)\ntry:server.serve_forever(poll_interval=.01)\nexcept KeyboardInterrupt:pass\nfinally:\n server.server_close();app.close();provider.shutdown();provider.server_close()\n (root/'provider-requests.json').write_text(json.dumps(provider.requests,indent=2))\n";
  const {chromium} = require('playwright');
  if (!output) throw new Error('Set OFFICE_OUTPUT to an existing private evidence directory.');
@@ -2008,7 +2117,7 @@ async function browserAcceptance() {
   ' server.server_close(); app.close()',
   " (root/'provider-attempts.json').write_text(json.dumps(adapter.calls))",
  ].join('\n');
- const server = spawn(python, targetOnly ? ['-u','-c',targetServer,fixtureRoot] : docxOnly ? ['-u','-c',docxServer,fixtureRoot] : ['examples/office-demo.py', '--output', fixtureRoot, ...(remainingOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly ? ['--acceptance'] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
+ const server = spawn(python, targetOnly ? ['-u','-c',targetServer,fixtureRoot] : (docxOnly || factReviewOnly) ? ['-u','-c',docxServer,fixtureRoot] : ['examples/office-demo.py', '--output', fixtureRoot, ...(remainingOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly || factReviewOnly ? ['--acceptance'] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
  const serverErrors=[];server.stderr.on('data',chunk=>serverErrors.push(String(chunk)));
  let browser;
  try {
@@ -2032,11 +2141,11 @@ async function browserAcceptance() {
    assert.equal(cli([...args, '--confirm', preview.confirmation]).id, done.id);
    return done;
   };
-  if (writingOnly || targetOnly || docxOnly || documentOnly || remainingOnly || reverseOnly || previewOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly) {
+  if (writingOnly || targetOnly || docxOnly || documentOnly || remainingOnly || reverseOnly || previewOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly || factReviewOnly) {
    browser = await chromium.launch({headless:true,channel:'chrome'});
    const page = await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
-   if(writingOnly || targetOnly || documentOnly || docxOnly)await fs.writeFile(path.join(output,'runtime.json'),JSON.stringify({node:process.version,chrome:browser.version(),channel:'chrome',python},null,2));
+   if(writingOnly || targetOnly || documentOnly || docxOnly || factReviewOnly)await fs.writeFile(path.join(output,'runtime.json'),JSON.stringify({node:process.version,chrome:browser.version(),channel:'chrome',python},null,2));
    await page.goto(launch.origin+'/#'+launch.token);
    await page.waitForFunction(() => document.getElementById('model').textContent === 'offline-fixture');
    let result,filename;
@@ -2047,6 +2156,7 @@ async function browserAcceptance() {
    else if(previewOnly){result=await reportPreviewAcceptance(page,cli,send);filename='report-preview-result.json';}
    else if(composerOnly){result=await composerAcceptance(page,cli,fixtureRoot);filename='composer-result.json';}
    else if(reviewOnly){result=await layoutReviewAcceptance(page);filename='layout-review-result.json';}
+   else if(factReviewOnly){result=await factReviewAcceptance(page,cli,fixtureRoot);filename='fact-review-result.json';}
    else if(layoutOnly){result=await layoutAcceptance(page,cli);filename='layout-result.json';}
    else if(usabilityOnly){result=await usabilityAcceptance(page,cli);filename='usability-result.json';}
    else if(reverseOnly){result=await reverseExportAcceptance(page,cli);filename='p1-reverse-export-result.json';}

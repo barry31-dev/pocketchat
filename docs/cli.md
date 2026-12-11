@@ -1085,6 +1085,7 @@ pocketchat office --data-dir PRIVATE_DIR --json report create --conversation CID
 pocketchat office --data-dir PRIVATE_DIR chat --conversation CID --prompt "Hello" --request-id ANOTHER_ID
 pocketchat office --data-dir PRIVATE_DIR report revise --conversation CID --version VERSION_ID --prompt "Shorten it" --request-id REVISION_REQUEST_ID
 pocketchat office --data-dir PRIVATE_DIR --json report inspect --conversation CID --version VERSION_ID
+pocketchat office --data-dir PRIVATE_DIR --json report review --conversation CID --version VERSION_ID
 pocketchat office --data-dir PRIVATE_DIR runs show --run RUN_ID
 pocketchat office --data-dir PRIVATE_DIR runs stop --run RUN_ID
 pocketchat office --data-dir PRIVATE_DIR export --conversation CID --version VERSION_ID --format md --out report.md
@@ -1324,6 +1325,25 @@ Preview/export still work for over-budget structure. No new run, saved-body
 change, migration or backup-format change occurs. Reopening or restoring a backup
 into a new directory reproduces the same model. The browser's **Structure & changes**
 uses this same read. See [the model and matching limits](office-text-subset.md#inspect-structure-and-actual-saved-version-changes).
+
+### Review facts in one saved report
+
+`pocketchat office --data-dir PRIVATE_DIR --json report review --conversation CID --version VERSION_ID`
+reads one exact completed version. Its `pocketchat-report-review.v1` result contains
+`conversation_id`, `version_id`, `content_sha256`, the frozen `sources`,
+complete owned `materials`, a manual-only `notice` and five `checks` for dates,
+owners, numbers, conclusions and requirements. Each check has `id`, `label` and
+`guidance`. Material rows contain the same source identity plus full `text`.
+
+This read performs no fact certification, model request, draft mutation or
+review-state write. Browser checkboxes are temporary and reset on closing or
+changing the preview; they are not included in saved reports or exports. Missing
+or digest-mismatched source copies refuse without returning report content.
+Historical and archived versions remain readable after restart and backup
+recovery. No model configuration, request ID or confirmation is required.
+Success exits 0, refusal exits 2; the existing CLI envelope and empty JSON stderr
+are unchanged. The office interactive REPL can export saved versions; this
+review entry is the single-command interface above.
 
 ### Revise one exact saved report block
 
