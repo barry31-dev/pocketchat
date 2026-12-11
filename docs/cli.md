@@ -1412,3 +1412,7 @@ can continue and export these reports; template composition uses the explicit
 single-command entrance. Missing facts are model instructions to retain gaps,
 not proof of factual correctness. Email output is a draft only. See
 [writing brief contract and limits](office-writing-briefs.md).
+
+### Local CSV preview
+
+Use office csv preview --conversation ID --source SOURCE_ID to read saved CSV locally. For a range, provide --source-sha256 HASH, repeated zero-based --column INDEX and inclusive --row-start N --row-end N together. Result schema: pocketchat-csv-preview.v1. See [CSV preview](office-csv.md).

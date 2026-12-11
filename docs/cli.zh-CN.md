@@ -1098,3 +1098,7 @@ pocketchat office --data-dir PRIVATE_DIR report create --conversation CID --requ
 `report revise --version`，沿用指定版本、来源继承、恢复和导出。交互式 office CLI 可
 接续／导出，模板编写使用上述单命令。缺失事实留空是模型要求，不是事实核验；
 邮件只生成草稿。见[契约和限制](office-writing-briefs.md)。
+
+### 本地 CSV 预览
+
+使用 office csv preview --conversation ID --source SOURCE_ID 本地读取已存 CSV。选范围时同时提供 --source-sha256 HASH、可重复的从零开始 --column INDEX、包含首尾的 --row-start N --row-end N。输出 schema 为 pocketchat-csv-preview.v1。详见 [CSV 预览](office-csv.zh-CN.md)。

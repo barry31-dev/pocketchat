@@ -257,3 +257,7 @@ v6 逻辑备份为 `pocketchat-office-backup.v3`，保留片段、整篇、来�
 [证据记录](review-office-writing-briefs-v1.json)。
 
 应用时若标签页存储失败，输入区保留明确的未保存警告；请先复制文本，再刷新或离开。
+
+### CSV 表格预览
+
+在 Materials & drafts 点击已保存 CSV 旁的 CSV table。读取原文单元格，明确选择列／数据行范围；仅本地读取，不改变模型选材。关闭或刷新清空临时范围。限额及双端 API 见 [CSV 预览](office-csv.zh-CN.md)。

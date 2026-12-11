@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Local CSV preview
+
+- Add bounded local CSV table previews and explicit column/row selection in the browser and CLI, preserving saved source identity and exact text.
+- Preserve native dialog cancellation across navigation breakpoints.
+
+
 ## Unreleased — Saved report fact review
 
 - Open an exact saved report with its original source text and a five-topic

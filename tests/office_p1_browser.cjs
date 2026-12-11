@@ -98,6 +98,48 @@ async function raceAcceptance() {
  }
  const tests = [];
  const test = (name, action) => tests.push({name, action});
+ const csvModel=()=>({schema_version:'pocketchat-csv-preview.v1',source:{id:SID,conversation_id:A,name:'table.csv',sha256:'c'.repeat(64),citation:'S1'},
+  bom:true,total_rows:2,total_columns:2,selection:{columns:[0,1],row_start:1,row_end:2},headers:['ID','Text'],types:['text','text'],
+  rows:[{row_number:2,values:['001','<script>literal</script>']},{row_number:3,values:['002',' two\nlines ']}]});
+ const csvHarness=()=>{const h=harness(),c=conversation(A);c.sources=[{id:SID,name:'table.csv',bytes:80,sha256:'c'.repeat(64)}];h.init(c);return h;};
+ test('csv preview opens exact source as inert table without selection or sending',async()=>{
+  const h=csvHarness();h.route=call=>{assert.equal(call.path,'/api/conversations/'+A+'/sources/'+SID+'/csv');return csvModel();};
+  assert.equal(typeof h.run('typeof viewCsv'), 'string');assert.equal(h.run('typeof viewCsv'),'function');
+  h.el('consent').checked=true;await h.run("viewCsv('"+A+"','"+SID+"')");
+  assert.equal(h.el('csv-dialog').open,true);assert.equal(h.el('csv-table').querySelectorAll('table').length,1);
+  assert.ok(h.el('csv-table').textContent.includes('<script>literal</script>'));assert.equal(h.el('csv-table').querySelectorAll('script').length,0);
+  assert.match(h.el('csv-meta').textContent,/BOM/);assert.ok(h.el('csv-meta').textContent.includes('c'.repeat(64)));
+  assert.deepEqual(h.read('[...selected]'),[]);assert.equal(h.el('consent').checked,true);h.noPosts();
+ });
+ test('csv preview explicit selection pins source hash and keeps provider draft untouched',async()=>{
+  const h=csvHarness();h.route=()=>csvModel();h.edit('Saved draft');await h.run("viewCsv('"+A+"','"+SID+"')");
+  h.el('csv-columns').value='1,0';h.el('csv-start').value='2';h.el('csv-end').value='2';
+  h.route=call=>{assert.deepEqual(call.body,{source_sha256:'c'.repeat(64),columns:[1,0],row_start:2,row_end:2});
+   return {...csvModel(),selection:{columns:[1,0],row_start:2,row_end:2},headers:['Text','ID'],rows:[{row_number:3,values:[' two\nlines ','002']}]};};
+  await h.el('csv-apply').onclick();assert.ok(h.el('csv-table').textContent.includes('002'));
+  assert.equal(h.el('prompt').value,'Saved draft');assert.equal(h.draft(A).prompt,'Saved draft');
+  assert.equal(h.calls.filter(c=>c.method==='POST').length,1);
+ });
+ test('csv preview preserves non-leading BOM header as admitted source text',async()=>{
+  const h=csvHarness();h.route=()=>({...csvModel(),headers:['ID','\ufeff']});
+  await h.run("viewCsv('"+A+"','"+SID+"')");assert.equal(h.el('csv-table').querySelectorAll('table').length,1);h.noPosts();
+ });
+ test('csv preview close navigation and overlapping reads discard late replies',async()=>{
+  for(const action of ['close','navigate','replace']){
+   const h=csvHarness(),held=deferred();h.route=async()=>{await held.promise;return csvModel();};
+   const pending=h.run("viewCsv('"+A+"','"+SID+"')");
+   if(action==='close')h.el('csv-close').onclick();
+   if(action==='navigate'){h.route=call=>conversation(B);await h.run("openConversation('"+B+"')");}
+   if(action==='replace'){h.el('csv-close').onclick();h.route=()=>({...csvModel(),rows:[]});await h.run("viewCsv('"+A+"','"+SID+"')");}
+   held.resolve();await pending;assert.equal(h.el('csv-table').textContent.includes('001'),false);h.noPosts();
+  }
+ });
+ test('csv preview identity errors and explicit retry never render foreign data',async()=>{
+  const h=csvHarness();h.route=()=>({...csvModel(),source:{...csvModel().source,id:B}});
+  await h.run("viewCsv('"+A+"','"+SID+"')");assert.equal(h.el('csv-table').textContent,'');assert.match(h.el('csv-status').textContent,/identity/i);
+  h.route=()=>csvModel();await h.el('csv-reload').onclick();assert.ok(h.el('csv-table').textContent.includes('001'));
+  h.el('csv-columns').value='';await h.el('csv-apply').onclick();assert.equal(h.calls.filter(c=>c.method==='POST').length,0);
+ });
  const writingCatalog={templates:[{id:'email',title:'Email draft',sections:['Subject','Message']},
   {id:'weekly-report',title:'Weekly report',sections:['Progress','Risks']}],tones:['neutral','concise']};
  const writingHarness=()=>{
@@ -1523,6 +1565,14 @@ async function factReviewAcceptance(page, cli, fixtureRoot) {
   await page.locator('#close-preview').click();await page.locator('#report-preview').waitFor({state:'hidden'});
  }
  checks.push('review and original material fit 320/390/1440 pixel viewports');
+ await page.getByRole('button',{name:'Preview',exact:true}).first().click();
+ await page.getByRole('button',{name:'Fact review',exact:true}).click();
+ await page.locator('#report-review').waitFor({state:'visible'});
+ for(const width of [320,390,1440])await page.setViewportSize({width,height:844});
+ await page.locator('#report-review-open').focus();await page.keyboard.press('Escape');
+ await page.locator('#report-preview').waitFor({state:'hidden',timeout:2500});
+ checks.push('open report review cross-breakpoint Escape regression passed');
+
  assert.ok(!posts.some(pathname=>pathname.endsWith('/runs') || pathname.endsWith('/confirmed')));
  assert.deepEqual(cli(['conversations','show','--conversation',conversation.id]),conversation);
  checks.push('Escape/reopen clears marks and review creates no model request or conversation write');
@@ -2076,6 +2126,59 @@ async function writingBriefAcceptance(page,cli,send,fixtureRoot) {
  return {mode:'five-writing-briefs',fixture:true,quality_claim:false,checks,prepared,receipts};
 }
 
+async function csvPreviewAcceptance(page,cli,fixtureRoot) {
+ const checks=[],posts=[],c=cli(['conversations','create','--title','CSV owned fixture']);
+ const file=path.join(output,'csv-preview.csv');
+ await fs.writeFile(file,'\ufeffID,Team,Note\r\n001,A,"two\r\nlines"\r\n002,B,"<script>literal</script>"\r\n003,A,"=1+2"');
+ const source=cli(['materials','add','--conversation',c.id,'--file',file]);
+ const expected=cli(['csv','preview','--conversation',c.id,'--source',source.id]);
+ const before=cli(['conversations','show','--conversation',c.id]);
+ page.on('request',request=>{if(request.method()==='POST')posts.push(new URL(request.url()).pathname);});
+ await page.reload();await page.getByRole('button',{name:c.title,exact:true}).click();
+ await materialsPanel(page,true);await page.getByRole('button',{name:'Preview CSV table csv-preview.csv',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelectorAll('#csv-table tbody tr').length===3);
+ assert.equal(await page.locator('#csv-table tbody tr').first().locator('td').first().textContent(),'001');
+ assert.equal(await page.locator('#csv-table tbody tr').first().locator('td').last().textContent(),'two\r\nlines');
+ assert.equal(await page.locator('#csv-table script').count(),0);
+ assert.ok((await page.locator('#csv-meta').textContent()).includes(expected.source.sha256));
+ checks.push('browser and CLI exact immutable source, BOM, text values, quoted newline and inert formula/script text');
+ await page.locator('#csv-columns').fill('2,0');await page.locator('#csv-start').fill('2');await page.locator('#csv-end').fill('3');
+ await page.locator('#csv-apply').click();await page.waitForFunction(()=>document.querySelectorAll('#csv-table tbody tr').length===2);
+ const selected=cli(['csv','preview','--conversation',c.id,'--source',source.id,'--source-sha256',source.sha256,
+  '--column','2','--column','0','--row-start','2','--row-end','3']);
+ const values=await page.locator('#csv-table tbody tr').evaluateAll(rows=>rows.map(r=>[...r.querySelectorAll('td')].map(c=>c.textContent)));
+ assert.deepEqual(values,selected.rows.map(r=>r.values));
+ assert.deepEqual(await page.locator('#csv-table tbody th').allTextContents(),['3','4']);
+ checks.push('explicit reordered columns and row range match CLI; original logical row numbers retained');
+ for(const width of [320,390,1440]){
+  await page.setViewportSize({width,height:844});
+  const metrics=await page.locator('#csv-dialog').evaluate(e=>({client:e.clientWidth,scroll:e.scrollWidth}));
+  assert.ok(metrics.scroll<=metrics.client+1,'CSV dialog must contain the scrollable table '+JSON.stringify(metrics));
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ }
+ await page.locator('#csv-close').focus();await page.keyboard.press('Escape');
+ await page.locator('#csv-dialog').waitFor({state:'hidden',timeout:2500});
+ await page.keyboard.press('Escape');await page.locator('#materials-panel').waitFor({state:'hidden',timeout:2500});
+ await page.waitForFunction(()=>document.getElementById('sidebar-panel').open);
+ await materialsPanel(page,true);
+ checks.push('320/390/1440 widths; nested Escape after resizing and navigation resynchronization');
+ await page.getByRole('button',{name:'Preview CSV table csv-preview.csv',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelectorAll('#csv-table tbody tr').length===3);
+ assert.equal(await page.locator('#csv-columns').inputValue(),'0,1,2');
+ await page.setViewportSize({width:320,height:844});await page.locator('#csv-close').click();
+ await page.keyboard.press('Escape');await page.locator('#materials-panel').waitFor({state:'hidden',timeout:2500});
+ await page.waitForFunction(()=>!document.getElementById('sidebar-panel').open);
+ await page.reload();
+ await page.waitForFunction(()=>!document.getElementById('prompt').disabled);
+ await materialsPanel(page,true);await page.getByRole('button',{name:'Preview CSV table csv-preview.csv',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelectorAll('#csv-table tbody tr').length===3);
+ assert.ok((await page.locator('#csv-meta').textContent()).includes(source.sha256));
+ assert.deepEqual(cli(['conversations','show','--conversation',c.id]),before);
+ assert.deepEqual(posts,['/api/conversations/'+c.id+'/sources/'+source.id+'/csv']);
+ checks.push('close and reload discard temporary selection; no source, run, draft or provider write');
+ return {checks,conversation:c.id,source_id:source.id,source_sha256:source.sha256,posts};
+}
+
 async function browserAcceptance() {
  const composerOnly=process.env.OFFICE_COMPOSER_ONLY==='1';
  const layoutOnly=process.env.OFFICE_LAYOUT_ONLY==='1';
@@ -2089,6 +2192,7 @@ async function browserAcceptance() {
  const targetOnly=process.env.OFFICE_REPORT_TARGET_ONLY==='1';
  const writingOnly=process.env.OFFICE_WRITING_ONLY==='1';
  const factReviewOnly=process.env.OFFICE_FACT_REVIEW_ONLY==='1';
+ const csvOnly=process.env.OFFICE_CSV_PREVIEW_ONLY==='1';
  const targetServer="import json,sys,threading,time\nfrom pathlib import Path\nfrom http.server import BaseHTTPRequestHandler,ThreadingHTTPServer\nfrom pocketchat.config import load_config,profile_config\nfrom pocketchat.office import OfficeWorkspace\nfrom pocketchat.office_web import create_server\nfrom pocketchat.office_backup import snapshot\nroot=Path(sys.argv[1]).resolve();root.mkdir(mode=0o700)\nclass Provider(BaseHTTPRequestHandler):\n def log_message(self,*args): pass\n def do_POST(self):\n  data=json.loads(self.rfile.read(int(self.headers['Content-Length'])))\n  provider.requests.append(data)\n  envelope=json.loads(data['messages'][-1]['content'].split('\\n',1)[1]);prompt=envelope['request']\n  if prompt=='Target cancel':\n   (root/'cancel.started').touch()\n   deadline=time.monotonic()+12\n   while not (root/'cancel.release').exists() and time.monotonic()<deadline: time.sleep(.02)\n  if prompt=='Target failure':\n   self.send_response(500);self.send_header('Content-Length','0');self.end_headers();return\n  fragments={'CLI targeted':'CLI replacement \u5468\u62a5 [S1].\\r\\n','Browser targeted':'Browser replacement \ud83d\ude42 [S1].\\r\\n','Target cancel':'Cancelled fragment [S1].\\r\\n'}\n  if prompt not in fragments: raise AssertionError('Unexpected provider call: '+prompt)\n  text=fragments[prompt]\n  body=json.dumps({'choices':[{'message':{'role':'assistant','content':text},'finish_reason':'stop'}],'model':'offline-fixture','usage':{'prompt_tokens':50,'completion_tokens':8}}).encode()\n  self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(body)));self.end_headers()\n  try:self.wfile.write(body)\n  except (BrokenPipeError,ConnectionResetError):pass\nprovider=ThreadingHTTPServer(('127.0.0.1',0),Provider);provider.requests=[]\nthreading.Thread(target=provider.serve_forever,daemon=True).start()\nconfig=profile_config(load_config(Path('examples/config.json')))\nconfig.update(model='offline-fixture',base_url='http://127.0.0.1:%d/v1'%provider.server_port,requires_api_key=False,timeout_seconds=15,max_context_chars=60000)\napp=OfficeWorkspace(root/'workspace',config)\ncid=app.store.create('Targeted report fixture')['id']\nsource=app.store.add_source(cid,'evidence.md','Owned evidence citation remains [S1].')\noriginal='# Original \u5468\u62a5\\r\\n\\r\\nKeep \ud83d\udc4b [S1].\\r\\n\\r\\nChange this block.\\r\\n\\r\\nKeep final citation [S1].\\r\\n'\npayload=dict(prompt='Seed report',intent='report',source_ids=[source['id']],revision_id=None)\npayload['wire']=dict(payload)\nrun=app.store.begin(cid,'target-seed',payload);app.store.finish(run['id'],'completed',original,None)\naid=app.store.get(cid)['artifacts'][0]['id']\n(root/'seeded.json').write_text(json.dumps(dict(conversation_id=cid,source_id=source['id'],artifact=app.store.artifact(cid,aid))))\n(root/'baseline.json').write_bytes(snapshot(app.store))\nserver=create_server(app)\nprint(json.dumps(dict(origin=server.origin,token=server.bootstrap_token,fixture=True)),flush=True)\ntry:server.serve_forever(poll_interval=.01)\nexcept KeyboardInterrupt:pass\nfinally:\n server.server_close();app.close();provider.shutdown();provider.server_close()\n (root/'provider-requests.json').write_text(json.dumps(provider.requests,indent=2))\n";
  const {chromium} = require('playwright');
  if (!output) throw new Error('Set OFFICE_OUTPUT to an existing private evidence directory.');
@@ -2117,7 +2221,7 @@ async function browserAcceptance() {
   ' server.server_close(); app.close()',
   " (root/'provider-attempts.json').write_text(json.dumps(adapter.calls))",
  ].join('\n');
- const server = spawn(python, targetOnly ? ['-u','-c',targetServer,fixtureRoot] : (docxOnly || factReviewOnly) ? ['-u','-c',docxServer,fixtureRoot] : ['examples/office-demo.py', '--output', fixtureRoot, ...(remainingOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly || factReviewOnly ? ['--acceptance'] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
+ const server = spawn(python, targetOnly ? ['-u','-c',targetServer,fixtureRoot] : (docxOnly || factReviewOnly || csvOnly) ? ['-u','-c',docxServer,fixtureRoot] : ['examples/office-demo.py', '--output', fixtureRoot, ...(remainingOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly || factReviewOnly ? ['--acceptance'] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
  const serverErrors=[];server.stderr.on('data',chunk=>serverErrors.push(String(chunk)));
  let browser;
  try {
@@ -2141,15 +2245,16 @@ async function browserAcceptance() {
    assert.equal(cli([...args, '--confirm', preview.confirmation]).id, done.id);
    return done;
   };
-  if (writingOnly || targetOnly || docxOnly || documentOnly || remainingOnly || reverseOnly || previewOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly || factReviewOnly) {
+  if (writingOnly || targetOnly || docxOnly || documentOnly || remainingOnly || reverseOnly || previewOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly || factReviewOnly || csvOnly) {
    browser = await chromium.launch({headless:true,channel:'chrome'});
    const page = await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
-   if(writingOnly || targetOnly || documentOnly || docxOnly || factReviewOnly)await fs.writeFile(path.join(output,'runtime.json'),JSON.stringify({node:process.version,chrome:browser.version(),channel:'chrome',python},null,2));
+   if(writingOnly || targetOnly || documentOnly || docxOnly || factReviewOnly || csvOnly)await fs.writeFile(path.join(output,'runtime.json'),JSON.stringify({node:process.version,chrome:browser.version(),channel:'chrome',python},null,2));
    await page.goto(launch.origin+'/#'+launch.token);
    await page.waitForFunction(() => document.getElementById('model').textContent === 'offline-fixture');
    let result,filename;
-   if(writingOnly){result=await writingBriefAcceptance(page,cli,send,fixtureRoot);filename='writing-brief-result.json';}
+   if(csvOnly){result=await csvPreviewAcceptance(page,cli,fixtureRoot);filename='csv-preview-result.json';}
+   else if(writingOnly){result=await writingBriefAcceptance(page,cli,send,fixtureRoot);filename='writing-brief-result.json';}
    else if(targetOnly){result=await reportTargetAcceptance(page,cli,send,fixtureRoot);filename='report-target-result.json';}
    else if(docxOnly){result=await docxStructureAcceptance(page,cli,fixtureRoot);filename='docx-structure-result.json';}
    else if(documentOnly){result=await reportDocumentAcceptance(page,cli,send);filename='report-document-result.json';}

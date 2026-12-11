@@ -4,6 +4,7 @@ let csrf = '', current = null, selected = new Set(), report = false, revision = 
 let conversations = [], lastSubmission = null, displayedModelRevision = null;
 let receiptKey = '', draftPrefix = '', viewKey = '', draftReady = false, opening = false, searchSequence = 0;
 let materialSequence = 0;
+let csvSequence = 0, csvOwner = null;
 let reportPreviewSequence = 0;
 let reportPreviewBody = null, reportDocumentSequence = 0;
 let reportReviewSequence = 0;
@@ -17,6 +18,8 @@ let writingSequence = 0, writingSession = null, writingBusy = false;
 const reportReceiptLabels = new Map();
 // Native dialogs keep narrow-screen navigation and document controls keyboard reachable.
 const narrowLayout = window.matchMedia('(max-width: 767px)');
+const navigationDialogs=['materials-panel','report-preview','material-preview','writing-dialog','rename-dialog','connect','context-preview','csv-dialog'];
+let navigationPending=false;
 function closeNavigation() { if(narrowLayout.matches && $('sidebar-panel').open)$('sidebar-panel').close(); }
 function openNavigation(search = false) {
   if(narrowLayout.matches && !$('sidebar-panel').open)$('sidebar-panel').showModal();
@@ -24,6 +27,10 @@ function openNavigation(search = false) {
   (search ? $('search') : $('close-sidebar')).focus();
 }
 function syncNavigation() {
+  // Reopening a nonmodal sidebar over a native modal can break its close watcher.
+  // Apply breakpoint navigation only after every foreground dialog has closed.
+  if(navigationDialogs.some(id=>$(id).open)){navigationPending=true;return;}
+  navigationPending=false;
   const panel=$('sidebar-panel');
   if(panel.open)panel.close();
   if(!narrowLayout.matches)panel.show();
@@ -61,6 +68,7 @@ for(const id of ['sidebar-panel','materials-panel'])$(id).onkeydown=event=>{
   if(event.shiftKey && document.activeElement===first){event.preventDefault();last?.focus();}
   else if(!event.shiftKey && document.activeElement===last){event.preventDefault();first?.focus();}
 };
+for(const id of navigationDialogs)$(id).addEventListener('close',()=>{if(navigationPending)syncNavigation();});
 narrowLayout.addEventListener('change',syncNavigation);
 syncNavigation();
 function updateDocumentCount() {
@@ -307,7 +315,12 @@ function renderConversation(c) {
     const detail=node('span',s.name); detail.append(node('small',`${s.bytes} bytes · ${s.sha256.slice(0,10)}`)); label.append(checkbox,detail);
     const row=node('div',undefined,'source-row'), view=node('button','View','source-view');view.type='button';
     view.setAttribute('aria-label','View saved material '+s.name);view.onclick=()=>viewMaterial(c.id,s.id);
-    row.append(label,view);$('sources').append(row);
+    row.append(label,view);
+    if(s.name.toLowerCase().endsWith('.csv')){
+      const csv=node('button','CSV table','source-view');csv.type='button';
+      csv.setAttribute('aria-label','Preview CSV table '+s.name);csv.onclick=()=>viewCsv(c.id,s.id);row.append(csv);
+    }
+    $('sources').append(row);
   }
   $('artifacts').replaceChildren();
   if (!c.artifacts.length) $('artifacts').append(node('p','Finished reports appear here. Earlier versions stay yours.','empty-note'));
@@ -611,6 +624,80 @@ async function openReportDocument() {
     if(ownsView())$('report-document-open').setAttribute('aria-busy','false');
   }
 }
+function closeCsv() {
+  csvSequence++;csvOwner=null;
+  if($('csv-dialog').open)$('csv-dialog').close();
+  $('csv-table').replaceChildren();$('csv-meta').textContent='';$('csv-status').textContent='';
+}
+function csvBusy(value) {
+  for(const id of ['csv-columns','csv-start','csv-end','csv-apply','csv-reload'])$(id).disabled=value;
+}
+function validateCsv(model,owner,selection=null) {
+  if(model?.schema_version!=='pocketchat-csv-preview.v1' || model.source?.conversation_id!==owner.cid ||
+    model.source?.id!==owner.sid || model.source?.sha256!==owner.sha256 || model.source?.name!==owner.name)throw new Error('CSV source identity mismatch.');
+  if(!Number.isInteger(model.total_rows) || model.total_rows<0 || model.total_rows>2000 ||
+    !Number.isInteger(model.total_columns) || model.total_columns<1 || model.total_columns>32 || typeof model.bom!=='boolean')throw new Error('Invalid CSV table.');
+  const chosen=selection || {columns:Array.from({length:model.total_columns},(_,i)=>i),row_start:1,row_end:model.total_rows};
+  if(JSON.stringify(model.selection)!==JSON.stringify(chosen)){
+    // Object field ordering is not part of the API contract.
+    if(JSON.stringify(model.selection?.columns)!==JSON.stringify(chosen.columns) ||
+      model.selection?.row_start!==chosen.row_start || model.selection?.row_end!==chosen.row_end)throw new Error('CSV selection identity mismatch.');
+  }
+  // Header whitespace admission belongs to the shared parser; JS trim removes U+FEFF.
+  if(!Array.isArray(model.headers) || model.headers.length!==chosen.columns.length ||
+    !model.headers.every(h=>typeof h==='string' && h.length>0 && [...h].length<=2048) ||
+    !Array.isArray(model.types) || model.types.length!==chosen.columns.length || !model.types.every(t=>t==='text') ||
+    !Array.isArray(model.rows) || model.rows.length!==Math.max(0,chosen.row_end-chosen.row_start+1))throw new Error('Invalid CSV table.');
+  if(owner.headers && (model.total_rows!==owner.totalRows || model.total_columns!==owner.headers.length ||
+    !model.headers.every((h,i)=>h===owner.headers[chosen.columns[i]])))throw new Error('CSV selection identity mismatch.');
+  for(const [index,row] of model.rows.entries())if(row.row_number!==chosen.row_start+index+1 ||
+    !Array.isArray(row.values) || row.values.length!==model.headers.length ||
+    !row.values.every(v=>typeof v==='string' && [...v].length<=2048))throw new Error('Invalid CSV row.');
+}
+function renderCsv(model) {
+  const table=node('table'),caption=node('caption','Selected local CSV · all values are text');table.append(caption);
+  const head=node('thead'),titles=node('tr');
+  const corner=node('th','Original row');corner.setAttribute('scope','col');titles.append(corner);
+  for(const header of model.headers){const th=node('th',header);th.setAttribute('scope','col');titles.append(th);}
+  head.append(titles);table.append(head);const body=node('tbody');
+  for(const row of model.rows){const tr=node('tr'),number=node('th',String(row.row_number));number.setAttribute('scope','row');tr.append(number);
+    for(const value of row.values)tr.append(node('td',value));body.append(tr);}
+  table.append(body);$('csv-table').replaceChildren(table);
+  const s=model.selection;
+  $('csv-meta').textContent=model.source.name+' · '+model.source.citation+' · SHA-256 '+model.source.sha256+
+    ' · '+(model.bom?'UTF-8 BOM present':'UTF-8 without BOM')+' · '+model.total_rows+' data rows · '+model.total_columns+
+    ' columns. Showing data rows '+s.row_start+'–'+s.row_end+'; column indexes '+s.columns.join(', ')+'.';
+  $('csv-status').textContent='Local preview. Nothing sent or saved as a result. Original row numbers include the header. '+
+    (model.rows.length ? '' : 'The table has no data rows.');
+}
+async function viewCsv(cid,sid) {
+  if(opening || current?.id!==cid)return;
+  const source=current.sources.find(s=>s.id===sid);if(!source)return;
+  closeCsv();const owner={cid,sid,name:source.name,sha256:source.sha256};csvOwner=owner;
+  $('csv-dialog').showModal();await loadCsv(owner);
+}
+async function loadCsv(owner=csvOwner,selection=null) {
+  if(!owner || opening || current?.id!==owner.cid || !$('csv-dialog').open)return;
+  const sequence=++csvSequence,owns=()=>csvOwner===owner && sequence===csvSequence && current?.id===owner.cid && !opening && $('csv-dialog').open;
+  csvBusy(true);$('csv-table').replaceChildren();$('csv-meta').textContent='';$('csv-status').textContent='Reading saved CSV…';
+  try{
+    const model=await api('/api/conversations/'+owner.cid+'/sources/'+owner.sid+'/csv',selection ? {source_sha256:owner.sha256,...selection}:undefined);
+    if(!owns())return;validateCsv(model,owner,selection);
+    if(!selection){owner.headers=model.headers;owner.totalRows=model.total_rows;
+      $('csv-columns').value=model.selection.columns.join(',');$('csv-start').value='1';$('csv-end').value=String(model.total_rows);}
+    renderCsv(model);
+  }catch(error){if(owns())$('csv-status').textContent='CSV preview unavailable: '+error.message+' Reopen all rows to retry.';}
+  finally{if(owns())csvBusy(false);}
+}
+async function applyCsvSelection() {
+  if(!csvOwner || !csvOwner.headers)return;
+  const parts=$('csv-columns').value.split(',').map(v=>v.trim());
+  const integer=value=>/^(0|[1-9][0-9]*)$/.test(value);
+  if(!parts.length || !parts.every(integer) || !integer($('csv-start').value) || !integer($('csv-end').value)){
+    $('csv-status').textContent='Use comma-separated column indexes and whole data-row numbers.';return;
+  }
+  await loadCsv(csvOwner,{columns:parts.map(Number),row_start:Number($('csv-start').value),row_end:Number($('csv-end').value)});
+}
 function closeMaterial() {
   materialSequence++;
   const dialog=$('material-preview');
@@ -641,6 +728,7 @@ async function viewMaterial(cid, sid) {
   }
 }
 async function openConversation(cid) {
+  closeCsv();
   closeMaterial();
   closeReportPreview();
   if(opening||mutation||legacyPending)throw new Error('Wait for the current action or resolve the saved receipt before switching.');
@@ -890,7 +978,8 @@ $('composer').onsubmit=async event=>{event.preventDefault();try{
   lastSubmission={cid,body,confirmation:preview.confirmation};sessionStorage.setItem(receiptKey,JSON.stringify(lastSubmission));await dispatchPending();
 }catch(e){notice(e.message);}finally{mutation=false;busy(Boolean(activeRun||lastSubmission));if(!activeRun && !lastSubmission)focusComposer();}};
 $('stop').onclick=()=>api('/api/runs/'+activeRun+'/stop',{}).catch(e=>notice(e.message));
-$('new-chat').onclick=()=>{if(editingBlocked())return;saveDraft();current=null;restoreDraft();renderWelcome();$('sources').replaceChildren(node('p','Add files to give your work a starting point.','empty-note'));$('artifacts').replaceChildren(node('p','Finished reports appear here.','empty-note'));updateDocumentCount();closeNavigation();$('rename').textContent='New conversation';$('archive').hidden=true;notice();renderList();busy(false);$('prompt').focus();};
+$('new-chat').onclick=()=>{
+  closeCsv();if(editingBlocked())return;saveDraft();current=null;restoreDraft();renderWelcome();$('sources').replaceChildren(node('p','Add files to give your work a starting point.','empty-note'));$('artifacts').replaceChildren(node('p','Finished reports appear here.','empty-note'));updateDocumentCount();closeNavigation();$('rename').textContent='New conversation';$('archive').hidden=true;notice();renderList();busy(false);$('prompt').focus();};
 $('archive').onclick=async()=>{if(!current||editingBlocked())return;mutation=true;busy(true);try{
   saveDraft();const cid=current.id;
   renderConversation(await api('/api/conversations/'+cid+'/archive',{archived:!current.archived}));
@@ -970,6 +1059,11 @@ $('upload').onchange=async()=>{
     if(error){notice(error);if($('materials-panel').open)documentNotice(error);}
   }finally{$('upload').value='';changedDraft();mutation=false;busy(false);}
 };
+$('csv-close').onclick=closeCsv;
+$('csv-dialog').addEventListener('cancel',closeCsv);
+$('csv-dialog').addEventListener('close',()=>{if(!$('csv-dialog').open)closeCsv();});
+$('csv-reload').onclick=()=>loadCsv();
+$('csv-apply').onclick=applyCsvSelection;
 $('close-material').onclick=closeMaterial;
 $('material-preview').addEventListener('cancel',closeMaterial);
 $('close-preview').onclick=closeReportPreview;

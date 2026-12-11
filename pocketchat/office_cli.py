@@ -103,6 +103,15 @@ def add_parser(subparsers):
     show = actions.add_parser('show', help='read an immutable owned material snapshot')
     show.add_argument('--conversation', required=True)
     show.add_argument('--source', required=True, help='saved material ID, not a host path')
+    csv_command = commands.add_parser('csv', help='preview one saved CSV locally; no sending')
+    csv_actions = csv_command.add_subparsers(dest='action', required=True)
+    csv_preview = csv_actions.add_parser('preview')
+    csv_preview.add_argument('--conversation', required=True)
+    csv_preview.add_argument('--source', required=True, help='saved CSV material ID')
+    csv_preview.add_argument('--source-sha256', help='exact source hash; required with selection')
+    csv_preview.add_argument('--column', type=int, action='append', help='zero-based column index; repeat in desired order')
+    csv_preview.add_argument('--row-start', type=int, help='inclusive first data row, one-based')
+    csv_preview.add_argument('--row-end', type=int, help='inclusive last data row, one-based')
     for name in ('chat', 'report'):
         command = commands.add_parser(name, help='preview a request, then send with its exact confirmation hash')
         if name == 'report':
@@ -210,6 +219,15 @@ def _operate(args, client):
         except UnicodeError as exc:
             raise OfficeError('Material must be valid UTF-8 plain text.') from exc
         return client.request(prefix + '/sources', dict(name=args.file.name, text=text)), 0
+    if command == 'csv':
+        path = prefix + '/sources/' + identifier(args.source) + '/csv'
+        values = (args.source_sha256, args.column, args.row_start, args.row_end)
+        if all(value is None for value in values):
+            return client.request(path), 0
+        if any(value is None for value in values):
+            raise OfficeError('CSV selection requires source hash, columns and both row bounds.')
+        return client.request(path, dict(source_sha256=args.source_sha256, columns=args.column,
+            row_start=args.row_start, row_end=args.row_end)), 0
     if command == 'export':
         if args.out.suffix.lower() != '.' + args.format:
             raise OfficeError('Output extension must match the selected format.')

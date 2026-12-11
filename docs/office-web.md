@@ -443,3 +443,7 @@ quality, PDF and full P3 acceptance remain separate. See
 [review evidence](review-office-writing-briefs-v1.json).
 
 If tab storage cannot save the applied writing brief, copy the text before refreshing or leaving. The composer retains an explicit save-failure warning.
+
+### CSV table preview
+
+Choose CSV table beside saved CSV in Materials & drafts. Read exact text cells and explicitly choose columns/data rows. This stays local and does not change model-input selection. Closing or reloading clears the temporary range. See [CSV preview](office-csv.md) for limits and the shared CLI/API contract.
