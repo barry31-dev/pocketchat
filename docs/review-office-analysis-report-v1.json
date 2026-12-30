@@ -2,7 +2,7 @@
   "schema": "pocketchat-review-record.v1",
   "slice": "Immutable CSV results in exact report versions",
   "base_commit": "654223acd31ba868a4761463eefa57d47cc1d6f3",
-  "state": "implemented and independently approved; bounded acceptance and final integrated local checks verified; development integration pending",
+  "state": "Implemented, independently reviewed and integrated within the approved text and CSV scope.",
   "contract": {
     "goal": "Explicitly select an owned saved CSV result for a report, inspect exactly what will be sent, retain immutable result provenance through block and whole-report revisions, manually compare facts and exact tables, export any saved version as Markdown or editable Word, and reopen or restore through browser and CLI.",
     "exclusions": [
@@ -130,7 +130,7 @@
   "settlement": {
     "implementation": "done for the approved immutable CSV result to report slice",
     "user_acceptance": "verified within bounded synthetic browser/CLI, representative xingchigpt report chain, native WPS samples and actual live-workspace restart/restore scopes",
-    "integration": "Final integrated2237-test suite,Ruff,isolated build and clean installed entries passed. Independent narrow context/fixture increment approved; actual PR/CI/main integration recorded separately in review-daily-office-delivery-v1.json.",
+    "integration": "Integrated in PR #92. See review-daily-office-delivery-v1.json for exact candidate and main CI, identities and limits.",
     "publication": "See release ledger."
   },
   "paths": [

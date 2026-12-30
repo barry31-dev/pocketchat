@@ -2,7 +2,7 @@
   "schema": "pocketchat-review-record.v1",
   "slice": "Daily office workflow development delivery",
   "candidate_base": "ef9c8e061c603446a493836f1296b97f67d6930f",
-  "commit_or_candidate_sha": "self",
+  "commit_or_candidate_sha": "a19f9661576c15c27a25218ec9bc79082520d90c",
   "paths": [
     "CHANGELOG.md",
     "README.md",
@@ -306,14 +306,69 @@
     }
   },
   "integration": {
-    "status": "pending",
+    "status": "verified",
     "repository": "barry31-dev/pocketchat",
     "branch": "task/daily-office-delivery",
     "remote_base": "ef9c8e061c603446a493836f1296b97f67d6930f",
     "authorization": "Standing routine-development authorization in AGENTS.md; exact local published identity and existing account repository permission verified. No per-SHA human signature required.",
-    "next": "Preserve original work in a local checkpoint,create clean new branch from remote main using the exact reviewed final tree,scan stage/new history,non-force push,PR/exact candidate CI,reviewed main merge/readback.",
     "source_branch": "task/daily-office-workflow",
-    "history_strategy": "Preserve source branches and commits untouched. Create a fresh delivery branch from the fetched remote-main base and commit the complete reviewed final snapshot, excluding the private-path-bearing inherited ancestry."
+    "history_strategy": "Preserve source branches and commits untouched. Create a fresh delivery branch from the fetched remote-main base and commit the complete reviewed final snapshot, excluding the private-path-bearing inherited ancestry.",
+    "source_type": "local run (V) with GitHub readback",
+    "scope": "PR #92 and its exact main merge only. Named development checks, not a release decision.",
+    "pull_request": "https://github.com/barry31-dev/pocketchat/pull/92",
+    "state": "MERGED",
+    "merged_at": "2026-12-30T15:44:43Z",
+    "candidate": "a19f9661576c15c27a25218ec9bc79082520d90c",
+    "merge": {
+      "sha": "692ceb44c7382cedeb73942b73b8a7afd92f29ae",
+      "tree": "3c36b2aeaa65baad62b23fb1a69fdbbfd025a512",
+      "parents": [
+        "ef9c8e061c603446a493836f1296b97f67d6930f",
+        "a19f9661576c15c27a25218ec9bc79082520d90c"
+      ],
+      "author": "barry31-dev",
+      "committer": "barry31-dev",
+      "identity_email": "329888575+barry31-dev@users.noreply.github.com"
+    },
+    "pr_test_merge": "84281d6a4afd45fe83d26f4bb88ec7cda425a2a2",
+    "reviewed_paths": 67,
+    "checks": "Required six OS and Python combinations plus release smoke. The final receipts below cover the successful attempts only. During earlier attempts, the operator observed hosted macOS runner acquisition failures before any step and requested only affected checks again. No test requirement or workflow was relaxed.",
+    "pr_ci": {
+      "id": "52774389090",
+      "url": "https://github.com/barry31-dev/pocketchat/actions/runs/52774389090",
+      "event": "pull_request",
+      "head_sha": "a19f9661576c15c27a25218ec9bc79082520d90c",
+      "attempt": 2,
+      "conclusion": "success",
+      "successful_jobs": 7,
+      "job_names": [
+        "pocketchat-ci (macos-latest, python 3.13)",
+        "pocketchat-ci (macos-latest, python 3.9)",
+        "pocketchat-ci (ubuntu-24.04, python 3.13)",
+        "pocketchat-ci (ubuntu-24.04, python 3.9)",
+        "pocketchat-ci (windows-latest, python 3.13)",
+        "pocketchat-ci (windows-latest, python 3.9)",
+        "pocketchat-release-smoke"
+      ]
+    },
+    "main_ci": {
+      "id": "52783856982",
+      "url": "https://github.com/barry31-dev/pocketchat/actions/runs/52783856982",
+      "event": "push",
+      "head_sha": "692ceb44c7382cedeb73942b73b8a7afd92f29ae",
+      "attempt": 3,
+      "conclusion": "success",
+      "successful_jobs": 7,
+      "job_names": [
+        "pocketchat-ci (macos-latest, python 3.13)",
+        "pocketchat-ci (macos-latest, python 3.9)",
+        "pocketchat-ci (ubuntu-24.04, python 3.13)",
+        "pocketchat-ci (ubuntu-24.04, python 3.9)",
+        "pocketchat-ci (windows-latest, python 3.13)",
+        "pocketchat-ci (windows-latest, python 3.9)",
+        "pocketchat-release-smoke"
+      ]
+    }
   },
   "security_and_rollback_review": "No provider fallback, caller-composed tables, unbounded tools, implicit raw CSV selection, new credential material or real user data. Closed report descriptors and full canonical report material bind immutable owned results; incompatible writers refuse newer schemas before changes. Backup restore targets new directories. Shared-history, private-store OS isolation and general model identity are not claimed.",
   "limits": [
@@ -323,7 +378,7 @@
     "Broader PDF/DOCX/XLSX/cleanup roadmap capabilities remain outside this approved text+CSV delivery"
   ],
   "publication_status_source": "docs/release-ledger.md",
-  "updated_at_utc": "2026-12-30T13:13:07.157054+00:00",
+  "updated_at_utc": "2026-12-30T16:37:25.074534+00:00",
   "final_regression_contract": {
     "goal": "Close the five actual integrated-suite regressions while preserving the independently accepted bound-report physical request and strict prepared protocol shape.",
     "exclusions": "No weakening of closed request fields, no changed analysis arithmetic/source/result/backup/UI behavior, and no repeated real-provider batch.",
@@ -600,6 +655,6 @@
     "source_type": "current code/tests/schema (C)",
     "status": "verified",
     "scope": "Independent exact Git-object audit of3e3f8cb,7a91a2a,e9ed87b,06dabb4,d3a9e3a",
-    "result": "All five author/committer pairs use published identity. Four nonmerge changed-path sets and34recorded hashes match exact historical trees. d3a9e3a is exact union of26office and3TUI paths with no merge-only content. Existing independent reviews qualify. Handover path finding is fixed in this final tree; new clean delivery history will be scanned."
+    "result": "All five author/committer pairs use published identity. Four nonmerge changed-path sets and34recorded hashes match exact historical trees. d3a9e3a is exact union of26office and3TUI paths with no merge-only content. Existing independent reviews qualify. Handover path finding is fixed in this final tree; the reviewed snapshot was delivered from the remote main base. The single new commit and 537 files passed the finite pre-push history, identity, known-credential and private-path checks."
   }
 }

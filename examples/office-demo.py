@@ -33,7 +33,11 @@ class FixtureProvider(BaseHTTPRequestHandler):
                 time.sleep(.05)
         if 'Office request' in prompt:
             envelope = json.loads(prompt.split('\n', 1)[1])
-            if 'previous_report' in envelope:
+            if 'report_target' in envelope:
+                block = envelope['report_target']['block']
+                ending = block[len(block.rstrip('\r\n')):]
+                text = 'The budget remains unconfirmed. Confirm it before the handover.' + ending
+            elif 'previous_report' in envelope:
                 text = '# Weekly report\n\nCompleted 12 customer follow-ups [S1].\n\n## Next step\nPrepare the handover.'
             else:
                 text = '# Weekly report\n\n## Progress\nCompleted **12** customer follow-ups [S1].\n\n## Risks\nThe supplied notes do not specify a budget.\n\n## Next steps\n- Prepare the handover.\n- Confirm the next reporting date.'

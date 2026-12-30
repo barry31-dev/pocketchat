@@ -100,8 +100,7 @@
   "unverified_scope": [
     "General model quality beyond representative recorded xingchigpt chat/report samples",
     "Safari/Firefox, native OS IME and Linux/Windows browser execution",
-    "Microsoft Word, native PDF and exact WPS font substitutions; supported WPS samples passed separately",
-    "Exact final candidate CI and main integration pending; see review-daily-office-continuation-v1.json"
+    "Microsoft Word, native PDF and exact WPS font substitutions; supported WPS samples passed separately"
   ],
   "publication_status_source": "docs/release-ledger.md",
   "historical_independent_review": {
@@ -113,6 +112,7 @@
   "later_acceptance": {
     "responses": "review-office-responses-v1.json",
     "csv_and_report": "review-office-analysis-report-v1.json",
-    "scope": "Later evidence supplements the unchanged original repair checkpoint; it does not relabel its fixture calls as real provider calls."
+    "scope": "Later evidence supplements the unchanged original repair checkpoint; it does not relabel its fixture calls as real provider calls.",
+    "integration": "Integrated in PR #92. See review-daily-office-delivery-v1.json for exact candidate and main CI, identities and limits."
   }
 }

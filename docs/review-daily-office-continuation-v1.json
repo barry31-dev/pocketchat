@@ -82,7 +82,7 @@
     "implementation": "Existing chat preserved; explicit Responses support, deterministic CSV workbench and immutable result-bound report loop implemented and independently reviewed.",
     "user_acceptance": "Verified within the approved text+CSV scope: representative actual xingchigpt chat/report paths, independent known-answer/content/export checks, supported native WPS samples, browser/CLI reopening and actual live-workspace backup restoration.",
     "integration": "Final integrated local suite,Ruff,build and clean install passed; final increment review and actual PR/CI/main integration recorded in review-daily-office-delivery-v1.json.",
-    "milestone": "Bounded user outcome and local checks verified; development integration active"
+    "milestone": "Bounded text and CSV workflow verified and integrated. The offline example and additional acceptance receipts are tracked separately in review-office-demo-revisions-v1.json."
   },
   "historical_integration_gates": {
     "independent_review": "blocked: previous service receipts report HTTP 403 subagent_disabled; no changed service condition established and no alternate AI review path used. Self-review is separate.",

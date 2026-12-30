@@ -98,7 +98,7 @@ the existing fixture with a fresh output directory:
 
 ```bash
 python3 -m pip install '.[office]'
-python3 examples/office-demo.py --output ./office-demo-workspace
+python3 examples/office-demo.py --output ~/pocketchat-office-demo
 ```
 
 Use a real path without symbolic-link components. The fixture refuses an
@@ -116,24 +116,32 @@ To exercise the current complete text and CSV interaction with this fixture:
 1. Create a conversation and send an ordinary question after reviewing its
    request. Reopen it to inspect saved history. Replies from this fixture are
    canned, so this checks interaction rather than model content quality.
-2. Import a TXT/Markdown brief and a CSV file through **Materials & drafts**.
-   The [CSV workbench guide](office-csv.md#review-calculate-and-reopen) supplies
-   the six-row T01 fixture and independent expected answers.
-3. Open **CSV table**, preview explicit columns and rows, and choose
-   **Back up & enable CSV calculations**. Declare text/decimal types, remove
-   duplicate whole rows, then group by the text column and aggregate amounts.
-   Review the recipe and save the exact result. Check A sum `30.30`,
-   B sum `20.00`, and the missing-value rules before proceeding.
-4. Enable report references through the separate backed-up opt-in. Explicitly
-   select the saved result for a report, select the brief, inspect the complete
-   request and confirm. The canned report body is not an arithmetic acceptance;
-   its exact-result appendix preserves the selected calculation independently.
-5. Open the saved version and **Fact review**, compare sources and result
-   provenance, revise one selected block, then revise the whole report. Each
-   send requires its own request review and confirmation.
-6. Select each historical version for Markdown and Word export. Use the same
-   data directory with `office conversations show`, `report review` and
-   `export` from the [CLI guide](cli.md#office--shared-browsercli-workspace-p1-foundation).
+2. Use **Add files** to import the [weekly brief](../examples/office-weekly-brief.md)
+   first, then the [six-row CSV](../examples/office-weekly-amounts.csv). In
+   **Materials & drafts**, keep only the brief checked. The raw CSV is still
+   available for local calculations.
+3. Open **CSV table**, select columns `0,1` and rows `1` through `6`, then
+   **Preview selection**. Set Amount to `decimal`, leave Group as `text` and
+   choose **Back up & enable CSV calculations**. Add a deduplication step on
+   `0,1` and a group step on `0` with value column `1`. Choose a bar chart with
+   X `0`, Y `3` and unit `USD`. Review the recipe and save the exact result.
+   **Show saved chart**. A totals `30.30` and B totals `20.00`. B has three
+   rows but only two numbers: its mean is `10.000000`. See the
+   [calculation rules](office-csv.md#review-calculate-and-reopen).
+4. Choose **Use exact result in report**, then **Back up & enable result
+   references**. Ask for a weekly report. Check that the request contains the
+   brief and result but not the raw CSV. Confirm the send. The local fixture
+   returns fixed text; the result appendix preserves the actual calculation.
+5. In version 1, open **Preview** and **Fact review**. In **Structure & changes**,
+   select the paragraph below **Risks** and ask to clarify the budget risk.
+   The demo returns a fixed budget fragment for a selected block. On version 2,
+   choose **Revise** and ask to shorten the entire report. Review and confirm
+   each request separately.
+6. Reload and export **version 2** as Markdown and Word. Check that its budget
+   paragraph is still present even though version 3 is shorter. For CLI access,
+   use `--data-dir ~/pocketchat-office-demo/workspace` with the commands
+   `office conversations list`, `report review` and `export` from the
+   [CLI guide](cli.md#office--shared-browsercli-workspace-p1-foundation).
    Save a backup and restore it to a new directory to inspect the same history.
 
 For actual model behavior, use an explicitly configured supported profile in

@@ -2,7 +2,7 @@
   "schema": "pocketchat-review-record.v1",
   "slice": "Daily office deterministic CSV workbench",
   "base_commit": "80b7fd4",
-  "state": "implemented and independently reviewed; integrated candidate checks remain",
+  "state": "Implemented, independently reviewed and integrated within the approved text and CSV scope.",
   "contract": {
     "goal": "From an owned CSV selection, explicitly declare types and up to eight fixed operations, save an immutable exact result, inspect statistics and a fixed chart, safely export a copy, and reopen or restore that result through browser and CLI.",
     "exclusions": [
@@ -120,7 +120,7 @@
   "settlement": {
     "implementation": "done for the bounded CSV workbench slice",
     "user_acceptance": "verified for synthetic deterministic/browser/CLI journeys; no native spreadsheet-reader or model quality claim",
-    "integration": "independent slice review passed; main integration and exact final candidate CI remain separate",
+    "integration": "Integrated in PR #92. See review-daily-office-delivery-v1.json for exact candidate and main CI, identities and limits.",
     "publication": "See release ledger."
   },
   "effective_base_commit": "857a6c3"
