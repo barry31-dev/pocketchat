@@ -1,0 +1,229 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "slice": "Offline daily office demo: controlled revisions and final journey evidence",
+  "candidate_base": "692ceb44c7382cedeb73942b73b8a7afd92f29ae",
+  "commit_or_candidate_sha": "self",
+  "paths": [
+    "docs/demo-usability.md",
+    "docs/review-daily-office-continuation-v1.json",
+    "docs/review-daily-office-delivery-v1.json",
+    "docs/review-demo-usability-v1.json",
+    "docs/review-office-analysis-report-v1.json",
+    "docs/review-office-csv-v1.json",
+    "docs/review-office-demo-revisions-v1.json",
+    "docs/review-office-responses-v1.json",
+    "examples/office-demo.py",
+    "examples/office-weekly-amounts.csv",
+    "examples/office-weekly-brief.md",
+    "tests/test_office_demo_revisions.py"
+  ],
+  "changed_paths": [
+    "docs/demo-usability.md",
+    "docs/review-daily-office-continuation-v1.json",
+    "docs/review-daily-office-delivery-v1.json",
+    "docs/review-demo-usability-v1.json",
+    "docs/review-office-analysis-report-v1.json",
+    "docs/review-office-csv-v1.json",
+    "docs/review-office-demo-revisions-v1.json",
+    "docs/review-office-responses-v1.json",
+    "examples/office-demo.py",
+    "examples/office-weekly-amounts.csv",
+    "examples/office-weekly-brief.md",
+    "tests/test_office_demo_revisions.py"
+  ],
+  "categories": [
+    "docs",
+    "python-tools",
+    "integration-identity"
+  ],
+  "tier": "high",
+  "review_depth": "deep",
+  "rounds": 2,
+  "round_decision": "review",
+  "contract": {
+    "goal": "Make the documented offline demo support one selected risk paragraph revision followed by a whole report revision. Supply owned six-row and text inputs and verify the complete browser-to-CLI sequence.",
+    "exclusions": "No product UI, account, remote provider, protocol, dependency, schema, migration, cleanup or release changes. The fixed example is not a general generator or arithmetic engine.",
+    "completion": "Observe an actual bad target response, then verify the replacement is a fragment, the entire revision is still a document, old versions and exact result survive, the chart renders and a chosen version exports identically in both clients. Reconcile the predecessor integration using actual receipts only.",
+    "exclusive_write_scope": [
+      "docs/demo-usability.md",
+      "docs/review-daily-office-continuation-v1.json",
+      "docs/review-daily-office-delivery-v1.json",
+      "docs/review-demo-usability-v1.json",
+      "docs/review-office-analysis-report-v1.json",
+      "docs/review-office-csv-v1.json",
+      "docs/review-office-demo-revisions-v1.json",
+      "docs/review-office-responses-v1.json",
+      "examples/office-demo.py",
+      "examples/office-weekly-amounts.csv",
+      "examples/office-weekly-brief.md",
+      "tests/test_office_demo_revisions.py"
+    ],
+    "references": "Adapt R-G-FLOW and R-C-RESTORE (M04/M06) from chatgpt-claude-reference.zh-CN.md: distinguish a provider fragment, saved document and user acceptance. Neither source proves CSV arithmetic, native editing or this fixture. Reuse existing interface and Figma decisions.",
+    "verification_budget": "One targeted red/green regression, one Chrome journey with the existing offline demo and CLI, targeted lint/document guards and required CI. Only repeat failures or changed behavior. Reuse previous provider, restore and native acceptance.",
+    "evidence": "This record, the exact predecessor delivery record and private synthetic receipts for F01, scale and R01.",
+    "rollback": "Revert the example, test, sample files and instructions together. No production code or workspace schema needs reverting. Preserve user files and the predecessor receipts.",
+    "evidence_scope": "The original base a19f966 was fast-forwarded to its identical-tree merge 692ceb4. Documentation scope also covers superseded current integration labels in the demo, calculation and report records; historical observations keep their original status."
+  },
+  "review_status": "approved",
+  "reviewer": "Independent read-only implementation reviewer (example, two inputs and regression) and independent deep documentation reviewer (eight records and instructions, integration identity, security and rollback). A separate acceptance reviewer checked interrupted saves and historical references.",
+  "findings": [
+    {
+      "id": "DEMO-01",
+      "severity": "minor",
+      "status": "fixed",
+      "fingerprint": "demo-identical-tree-base",
+      "reason": "Pinned the demo contract to the actual merge base while retaining the original identical-tree candidate in the scope note."
+    },
+    {
+      "id": "DEMO-02",
+      "severity": "minor",
+      "status": "fixed",
+      "fingerprint": "chat-trace-quoted-evidence",
+      "reason": "Restored the exact negative control and trace summary, distinguished timestamp-derived cancellation duration from recorded durations and identified earlier runner failures as operational observations. The independent reviewer verified the corrected text against saved evidence."
+    }
+  ],
+  "evidence": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Actual offline HTTP demo handler, CPython 3.9.6 on macOS 27 arm64",
+      "command": "python -m unittest tests.test_office_demo_revisions -v",
+      "red": "Exit 1: the replacement contained a second weekly report title and next step.",
+      "green": "Exit 0: selected replacement retains the paragraph terminator without a document heading. Whole revision is still a report. Three local calls.",
+      "ruff": "python -m ruff check examples/office-demo.py tests/test_office_demo_revisions.py: exit 0",
+      "log_sha256": [
+        "72a4983f3b409520a5b1d410f71715882a822938d764ef7a7e87a35361d87f7a",
+        "e25bb9b1c845634d249b5803cdadfb201d92fd4bd460dacea23dd649cda772ae"
+      ]
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Chrome, offline local HTTP fixture and CLI, no external provider",
+      "case": "F01: browser import to standalone CLI reopen",
+      "environment": {
+        "chrome": "159.0.8154.113",
+        "node": "v22.23.4",
+        "python": "3.9.6",
+        "os": "macOS 27 arm64"
+      },
+      "commands": [
+        "python examples/office-demo.py --output FRESH_PRIVATE_DIRECTORY",
+        "node journey.cjs and node journey-resume.cjs (private harness using repository browser helpers)",
+        "python -m pocketchat office --data-dir DEMO_WORKSPACE --json conversations list / conversations show / csv show / runs show / export"
+      ],
+      "product_base": "692ceb44c7382cedeb73942b73b8a7afd92f29ae",
+      "input_sha256": {
+        "examples/office-weekly-brief.md": "f441583ab3e2c605135ba1cccf8f27e10cd8ad7fae23d32a76bf00dc86e2528a",
+        "examples/office-weekly-amounts.csv": "5b6835a486df85972a1e1b785d291715b958b5821b6dd3a55cbc4f355e20550e",
+        "examples/office-demo.py": "624b339f8622511d28efe918f50832f3ad3effa33fa39be984fa339e8b16847f"
+      },
+      "checks": [
+        "Browser imported the two sample files in order. CLI confirmed the bytes. Only the text was selected for sending.",
+        "Verified schema 7 backup, local T01 deduplication, both groups, missing value, row lineage, visible USD bar chart and CLI result.",
+        "Verified schema 8 backup, three independent confirmations, exact result and brief only, fact review, risk-only replacement and whole revision.",
+        "Reload preserved all three versions. Historical v2 Markdown bytes and every DOCX part matched browser and CLI.",
+        "Orderly shutdown, offline CLI reopened the same reports and exact result. Three local fixture requests, no remote provider."
+      ],
+      "version_ids": [
+        "2e536ee30da5452e9d4dd3e7cff71562",
+        "47a5a1889f2a4c168a2e078c317051b3",
+        "0c834da3b2644d49b9cf6c56ff251562"
+      ],
+      "analysis_id": "be159b246f164261b5605726786cd5ee",
+      "historical_exports": [
+        {
+          "version": "47a5a1889f2a4c168a2e078c317051b3",
+          "format": "md",
+          "sha256": "3fcde1542e7cf8e235b1d4cef09f3ca69202d8141d15c38100bae10a68e1c6dc"
+        },
+        {
+          "version": "47a5a1889f2a4c168a2e078c317051b3",
+          "format": "docx",
+          "sha256": "33355f9294b8d1a5d3dd6732902a2a912d55a3941ae791c873f501f8be4cedb1"
+        }
+      ],
+      "page_errors": [],
+      "receipt_sha256": "cbdb47aa8272d210122297e983e4969e48d04b56e21ddce9bcd203bdbeef523b",
+      "harness_correction": "The first wait counted CSV and report cards together. The saved first report was already complete; the corrected report-only selector continued in the same workspace after a fixture restart. No first draft was replayed.",
+      "limit": "The placeholder returns a fixed budget fragment for any block. Its whole report is shorter and omits risks. Only immutable provenance and the appendix carry the calculation. Actual model content acceptance is in review-office-analysis-report-v1.json."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "case": "R01: independent interrupted calculation and historical deletion refusal",
+      "scope": "CPython 3.9.6, macOS 27 arm64, schema 8 SQLite, shared service and local fake adapter on a19f9661576c15c27a25218ec9bc79082520d90c",
+      "command": "python -B r01_check.py then python -B r01_history.py (from package root; independent private directory)",
+      "result": "Interrupt after calculation but before save left the snapshot unchanged. Receipt was missing before and after reopen. Explicit same-ID calculation, repeat and lookup saved one result. Changed parameters returned 409. All eight unsupported deletion requests across result, CSV, brief and original report returned 404. The snapshots, three versions, source, exact result, reviews, Markdown bytes and DOCX parts remained equal after reopen. No extra model calls.",
+      "limit": "Injected interrupt, not an OS kill. Deletion is unavailable; this is not a cleanup engine.",
+      "receipt_sha256": "aed5dc1546d2dc18f34bcce6e7954a7bf9e0c1d481a919a58f5629388fd6af4d"
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "candidate": "692ceb44c7382cedeb73942b73b8a7afd92f29ae",
+      "scope": "Single warm CPython process, macOS ru_maxrss in bytes, includes interpreter and workspace. Seven stable equal-key sorts then group. No provider.",
+      "python": "3.9.6",
+      "platform": "macOS-27.0-arm64-arm-64bit",
+      "command": "python -B -m scale (using package root and private evidence directory on the module path)",
+      "results": [
+        {
+          "name": "row-cell-byte",
+          "source_sha256": "30f61ee24d75c2fa1b55cf64ed7bd4509561e9003a4c2057d59d441a40961c6b",
+          "bytes": 12288,
+          "rows": 2000,
+          "columns": 3,
+          "largest_data_cell": 2048,
+          "steps": 8,
+          "save_ms": 34.156,
+          "read_recompute_ms": 34.53,
+          "process_peak_before_bytes": 23199744,
+          "process_peak_after_bytes": 25739264,
+          "values": [
+            "A",
+            "2000",
+            "2000",
+            "2000",
+            "1.000000"
+          ],
+          "document_bytes": 11798,
+          "stable_lineage": true
+        },
+        {
+          "name": "wide",
+          "source_sha256": "ff685ac5cdd74fe5cd8ebb7d8d70f41a7bbc0dae4e2b67f94a846c239cc3a47b",
+          "bytes": 11638,
+          "rows": 180,
+          "columns": 32,
+          "largest_data_cell": 1,
+          "steps": 8,
+          "save_ms": 14.617,
+          "read_recompute_ms": 15.363,
+          "process_peak_before_bytes": 25739264,
+          "process_peak_after_bytes": 25739264,
+          "values": [
+            "1",
+            "180",
+            "180",
+            "180",
+            "1.000000"
+          ],
+          "document_bytes": 3771,
+          "stable_lineage": true
+        }
+      ],
+      "case": "T02: bounded scale samples",
+      "receipt_sha256": "ecd5e0c8e0a9c7128ba585ad1670957243af792b18b60992433b6c593897535a"
+    }
+  ],
+  "reviewed_evidence": {
+    "documentation": "Independent deep review verified 46 documentation checks, eight history and identity checks, and a final incremental readback of the corrections. All eight requests matched seven synthetic traces. The local review used the two saved GitHub receipts for the prospective merge object.",
+    "documentation_increment_sha256": "2df63ae82597876f8cdb53bddee294e070d07b3c3fed39794e88ceef27f9075b",
+    "author_checks": "python -m unittest tests.test_release_process_docs -q: 16 passed. All 12 internal links including two anchors resolved; JSON, exact path scope and English examples checked.",
+    "implementation": "Independent read-only reviewer checked all four example, input and test paths, actual HTTP red and green receipts, Chrome fixture inputs and SQL-backed export history. Decimal answers and untouched 82-byte prefix and 73-byte suffix passed.",
+    "receipt_sha256": "3eb651949229ab57d06c3cf2269c18008bccae4cef747baacff17eafa38d3c44",
+    "test_sha256": "e541ba78bf087ddf1dec8abbe2738750b2348afa43654903259e2d54fc8b3cb8"
+  },
+  "security_and_rollback_review": "The fixture uses an owned loopback HTTP service only. The two samples contain synthetic text and data. The optional office dependency and production package are unchanged. Keep runtime files out of the checkout and revert the example, samples and instructions together.",
+  "publication_status_source": "docs/release-ledger.md"
+}

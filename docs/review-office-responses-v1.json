@@ -68,7 +68,16 @@
           "elapsed_seconds": 20.685,
           "http_status": 400,
           "usage": "not reported; no completed turn",
-          "upstream_request_id": "d8e075e16995f6c9f32d29edb4c187f6"
+          "upstream_request_id": "d8e075e16995f6c9f32d29edb4c187f6",
+          "request_event_id": "evt_000002",
+          "request_sha256": "a2428d0acfcdd72de70281bf795704aa2473c36ebf465ead54878eaa8b48cb62",
+          "request_model": "group/xingchi-gpt",
+          "response_model": null,
+          "response_id": null,
+          "trace_terminal": "run.failed",
+          "started_at": "2026-12-30T07:31:19.927Z",
+          "finished_at": "2026-12-30T07:31:40.458Z",
+          "duration_ms": 20529
         },
         {
           "run_id": "run_20261230t074812_e2c1b61e",
@@ -76,24 +85,70 @@
           "scope": "CLI first turn",
           "duration_ms": 3941,
           "usage": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
             "input_tokens": 37,
-            "output_tokens": 10
+            "output_tokens": 10,
+            "reasoning_tokens": 0
           },
-          "output": "CEDAR-47 12"
+          "output": "CEDAR-47 12",
+          "request_event_id": "evt_000002",
+          "request_sha256": "a23823f4dc64bd7f04618d1fcf05ad2084c2bc251ba13e5ecf665d1782340806",
+          "request_model": "group/xingchi-gpt",
+          "response_model": "group/xingchi-gpt",
+          "response_id": "resp_0f59ea7436d2d800016b34b73e890487d092a9ed48c2fcab6b",
+          "trace_terminal": "run.finished",
+          "started_at": "2026-12-30T07:48:12.171Z",
+          "finished_at": "2026-12-30T07:48:16.115Z",
+          "first_delta_kind": "content"
         },
         {
           "run_id": "run_20261230t075028_277698cf",
           "status": "completed; acceptance failed",
           "scope": "Harness mistakenly used a short session name resolving to a different session; no earlier context was sent",
           "elapsed_seconds": 8.696,
-          "output": "The team code and completed count are not available in this conversation."
+          "output": "The team code and completed count aren’t available in this conversation.",
+          "request_event_id": "evt_000002",
+          "request_sha256": "8c766fc4b78bfb91f89a8176ec04f1e98b1f4d43695b18789ab2fcd68e83f332",
+          "request_model": "group/xingchi-gpt",
+          "response_model": "group/xingchi-gpt",
+          "response_id": "resp_09408eef51a12cfb016b34b7c62f5c87d297960b37eeef9c20",
+          "trace_terminal": "run.finished",
+          "started_at": "2026-12-30T07:50:28.589Z",
+          "finished_at": "2026-12-30T07:50:37.088Z",
+          "usage": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "input_tokens": 27,
+            "output_tokens": 44,
+            "reasoning_tokens": 25
+          },
+          "duration_ms": 8485,
+          "first_delta_kind": "content"
         },
         {
           "run_id": "run_20261230t074812_e2c1b61e",
           "status": "completed",
           "scope": "Same absolute CLI session path reopened; second request and preserved original trace",
           "elapsed_seconds": 4.201,
-          "output": "Our team code is CEDAR-47, and our completed count is 12."
+          "output": "Our team code is CEDAR-47, and our completed count is 12.",
+          "request_event_id": "evt_000006",
+          "request_sha256": "9d394aed4aa2d4f6ffda2f06277599a20e5bb4a01133786e5eac15fd34268747",
+          "request_model": "group/xingchi-gpt",
+          "response_model": "group/xingchi-gpt",
+          "response_id": "resp_0ce5e9db9f4efb81016b34b82d6c2487d28cc327b2ef0df649",
+          "trace_terminal": "run.finished",
+          "started_at": "2026-12-30T07:52:12.386Z",
+          "finished_at": "2026-12-30T07:52:16.397Z",
+          "usage": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
+            "input_tokens": 71,
+            "output_tokens": 22,
+            "reasoning_tokens": 0
+          },
+          "duration_ms": 4005,
+          "first_delta_kind": "content"
         },
         {
           "run_id": "8c977ba1907f412eb7b5d3a71dffa6ba",
@@ -102,10 +157,22 @@
           "scope": "Browser ordinary chat",
           "duration_ms": 2874,
           "usage": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
             "input_tokens": 214,
-            "output_tokens": 16
+            "output_tokens": 16,
+            "reasoning_tokens": 0
           },
-          "output": "Project CEDAR-47 has 12 completed items."
+          "output": "Project CEDAR-47 has 12 completed items.",
+          "request_event_id": "evt_000002",
+          "request_sha256": "6f2119117230ee9d4bc496b1d64ee79bad30042de3ddf7a7cfa0b1d95762864d",
+          "request_model": "group/xingchi-gpt",
+          "response_model": "group/xingchi-gpt",
+          "response_id": "resp_0b27d90b10af6abf016b34b8eb2a3087d2b9e5f411990ab3cd",
+          "trace_terminal": "run.finished",
+          "started_at": "2026-12-30T07:55:22.296Z",
+          "finished_at": "2026-12-30T07:55:25.171Z",
+          "first_delta_kind": "content"
         },
         {
           "run_id": "abaddc97ae484bb5a0ab52ce984cf2e4",
@@ -113,9 +180,23 @@
           "scope": "First cancellation sample; button attempt arrived after completion and was not accepted",
           "duration_ms": 19001,
           "usage": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
             "input_tokens": 259,
-            "output_tokens": 756
-          }
+            "output_tokens": 756,
+            "reasoning_tokens": 0
+          },
+          "request_event_id": "evt_000002",
+          "request_sha256": "0c8e41d7e4887c7cfa66d4f8cce3b836a1832451aa9805b660c1aae6573b117f",
+          "request_model": "group/xingchi-gpt",
+          "response_model": "group/xingchi-gpt",
+          "response_id": "resp_015b7003b456b506016b34b931f54c87d2bb97ca8b4865e653",
+          "trace_terminal": "run.finished",
+          "started_at": "2026-12-30T07:56:32.981Z",
+          "finished_at": "2026-12-30T07:56:51.983Z",
+          "request_id": "5d93de1c-f4ed-47fd-bd41-b790b4259f7f",
+          "first_delta_kind": "content",
+          "trace_output_summary": "BEGIN CEDAR-47\n\n1. Review today’s calendar.\n2. Confirm meeting times.\n3. Check priority emails.\n4. Update the task list.\n5. Identify urgent requests.\n6. Review..."
         },
         {
           "run_id": "36686270c8df475290c93e0a839cf1d5",
@@ -123,7 +204,15 @@
           "status": "cancelled",
           "scope": "Observed STOP-SAMPLE delta, stopping, then cancelled; fragment absent from completed history",
           "duration_ms": 3255,
-          "usage": "not reported; upstream billing unknown"
+          "usage": "not reported; upstream billing unknown",
+          "request_event_id": "evt_000002",
+          "request_sha256": "149f5b0858e2782e21c16219da8c968ab53c9cdd4f762659fc91c90bb002d254",
+          "request_model": "group/xingchi-gpt",
+          "response_model": null,
+          "response_id": null,
+          "trace_terminal": "run.cancelled",
+          "started_at": "2026-12-30T07:57:59.863Z",
+          "finished_at": "2026-12-30T07:58:03.118Z"
         },
         {
           "run_id": "24d20affbfe84c478e3490b968e84c3f",
@@ -132,17 +221,36 @@
           "scope": "Review & retry draft stayed with original conversation; new chat blank; edited explicit retry completed and browser reload preserved history",
           "duration_ms": 5929,
           "usage": {
+            "cache_read_tokens": 0,
+            "cache_write_tokens": 0,
             "input_tokens": 1045,
-            "output_tokens": 16
+            "output_tokens": 16,
+            "reasoning_tokens": 0
           },
-          "output": "Project CEDAR-47 has 12 completed items."
+          "output": "Project CEDAR-47 has 12 completed items.",
+          "request_event_id": "evt_000002",
+          "request_sha256": "86f6292847519809e311913b87e592fc632f6a6310be1a0cc793da7e882235d8",
+          "request_model": "group/xingchi-gpt",
+          "response_model": "group/xingchi-gpt",
+          "response_id": "resp_066876d99ce23400016b34ba9c47b487d1861d9a37b8ea79b7",
+          "trace_terminal": "run.finished",
+          "started_at": "2026-12-30T08:02:35.243Z",
+          "finished_at": "2026-12-30T08:02:41.173Z",
+          "first_delta_kind": "content"
         }
       ],
       "limitations": [
         "Initial CLI harness substring guard rejected its process receipt after a successful subprocess; original trace recovered without resending.",
         "One browser wait expired before subsequent DOM readback established completion; no duplicate request issued.",
         "No user provider config or workspace was changed. No independent review, Microsoft Word or other-provider claim."
-      ]
+      ],
+      "timing_scope": "started_at and finished_at are the model.request.started and terminal run event timestamps. duration_ms comes from model.response.* for seven requests. For the cancelled browser run 36686270c8df475290c93e0a839cf1d5 it is the measured 3,255 ms difference between those timestamps; the failed response event recorded no duration or usage. elapsed_seconds is CLI process wall time.",
+      "commands": {
+        "cli": "python -m pocketchat chat --config PRIVATE_RESPONSES_CONFIG --session ABSOLUTE_TEST_SESSION --verbose --json",
+        "cli_detail": "Two processes, one question and /exit each. Successful reopen appends a second request to the same run trace. The failed-context control used a different session path.",
+        "browser": "python -m pocketchat web --config PRIVATE_RESPONSES_CONFIG --data-dir PRIVATE_OFFICE_WORKSPACE --port 0",
+        "environment": "macOS 27.0 arm64, CPython 3.9.6; synthetic data only. Null response metadata means the trace did not record a completed response field."
+      }
     }
   ],
   "review": {
@@ -153,7 +261,7 @@
   "delivery": {
     "implementation": "complete for opt-in text protocol",
     "acceptance": "Original representative CLI/browser Magpie chat, cancellation, explicit retry and reopen verified. Later report+CSV acceptance is recorded separately in review-office-analysis-report-v1.json.",
-    "integration": "Independent review passed and authorized published account repository access verified; exact final candidate checks, PR/CI and main integration pending."
+    "integration": "Integrated in PR #92. See review-daily-office-delivery-v1.json for exact candidate and main CI, identities and limits."
   },
   "independent_review_followup": {
     "state": "fixed and independently rechecked",
