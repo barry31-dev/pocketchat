@@ -1,0 +1,189 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "ef083787cf15ec97d40dedbfd163b4b723daa093",
+  "contract": {
+    "goal": "Allow the existing chat and office entry points to use an explicitly configured text-only Responses endpoint, including the authorized Magpie xingchi route.",
+    "exclusions": "No automatic protocol detection, provider selection, fallback, credential changes, provider tools, server-side conversation storage or replay. Existing profiles default to Chat Completions.",
+    "completion": "Observe red protocol/config/admission tests; preserve exact request snapshots and all text context; require a completed terminal response; capture response model/id and reported usage; exercise real CLI reopen, office streaming/cancel and matching guard tests.",
+    "exclusive_write_scope": [
+      "pocketchat/config.py",
+      "pocketchat/provider.py",
+      "pocketchat/provider_responses.py",
+      "pocketchat/request_admission.py",
+      "pocketchat/office_context.py",
+      "pocketchat/session.py",
+      "tests/test_provider_responses.py",
+      "tests/test_profiles.py",
+      "docs/compatibility.md",
+      "docs/cli.md",
+      "docs/review-office-responses-v1.json"
+    ],
+    "scope_amendment": "The affected legacy profile-field completeness test observed wire_api as the sole new field; add its owning test file before updating that closed field list.",
+    "references": "Adapt ChatGPT R-G-RUN/R-G-CTX and Claude R-CD-ID/R-C-CTX through synthesis M05/M07: declared configuration, physical request and terminal evidence remain distinct. OpenAI Responses reference supplies the wire shape only; Magpie routing documentation and local receipts establish the actual gateway. Neither proves underlying model identity or content quality.",
+    "budget": "One focused red/green pass plus affected config, admission, provider HTTP, session and office tests. One necessary real route acceptance per changed path; no model sweep. Investigate actual failures before widening checks.",
+    "evidence": "This record and private synthetic receipts under the daily-office acceptance directory; sanitized run facts only enter Git.",
+    "rollback": "Revert the opt-in protocol support and use unchanged Chat Completions profiles. Existing sessions, office data and request evidence need no migration.",
+    "ui": "No new UI or interaction design: existing configured-profile selector, request preview, stream, stop, history and exports are reused. The new wire_api option is set in an independent config file.",
+    "lifecycle": "No workspace schema change. Full context is sent on each request with store=false; local saved sessions and office receipts own restart/recovery. Failed or stopped fragments never become completed reports."
+  },
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.9.6, macOS arm64, owned loopback HTTP",
+      "command": "python -m unittest tests.test_provider_responses -v",
+      "red": "8 tests: 3 failures and 4 errors before implementation; config, wire shape, terminal parsing, CLI and office failed as intended",
+      "green": "8/8 passed; one added transport cancellation test passed separately"
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Affected profiles/config transactions/profile admin/admission/HTTP/guidance/office/context/session modules",
+      "command": "python -m unittest tests.test_profiles tests.test_config_transactions tests.test_profile_admin tests.test_request_admission tests.test_provider_http_boundary tests.test_provider_guidance tests.test_office tests.test_office_context tests.test_session -q",
+      "result": "216 ran: 215 passed; closed profile field-list test exposed the additive wire_api field. Updated that contract and reran the single test: passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Changed Python implementation and new protocol tests",
+      "command": "ruff check pocketchat/config.py pocketchat/provider.py pocketchat/provider_responses.py pocketchat/request_admission.py pocketchat/office_context.py pocketchat/session.py tests/test_provider_responses.py",
+      "result": "All checks passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Authorized Magpie Codex route only, independent synthetic config/workspace; precommit implementation on ef08378",
+      "evidence": "Local private daily-20261230/magpie-real receipts, request snapshots, routing records and traces",
+      "endpoint": "http://127.0.0.1:3425/v1",
+      "request_model": "group/xingchi-gpt",
+      "response_model": "group/xingchi-gpt",
+      "route_provider": "xingchiapi",
+      "route_model": "gpt-6.1-sol",
+      "underlying_model_identity": "unknown; gateway route and returned fields do not attest the underlying model",
+      "runs": [
+        {
+          "run_id": "run_20261230t073119_0ceee1f8",
+          "status": "failed",
+          "scope": "Original Chat Completions protocol",
+          "elapsed_seconds": 20.685,
+          "http_status": 400,
+          "usage": "not reported; no completed turn",
+          "upstream_request_id": "d8e075e16995f6c9f32d29edb4c187f6"
+        },
+        {
+          "run_id": "run_20261230t074812_e2c1b61e",
+          "status": "completed",
+          "scope": "CLI first turn",
+          "duration_ms": 3941,
+          "usage": {
+            "input_tokens": 37,
+            "output_tokens": 10
+          },
+          "output": "CEDAR-47 12"
+        },
+        {
+          "run_id": "run_20261230t075028_277698cf",
+          "status": "completed; acceptance failed",
+          "scope": "Harness mistakenly used a short session name resolving to a different session; no earlier context was sent",
+          "elapsed_seconds": 8.696,
+          "output": "The team code and completed count are not available in this conversation."
+        },
+        {
+          "run_id": "run_20261230t074812_e2c1b61e",
+          "status": "completed",
+          "scope": "Same absolute CLI session path reopened; second request and preserved original trace",
+          "elapsed_seconds": 4.201,
+          "output": "Our team code is CEDAR-47, and our completed count is 12."
+        },
+        {
+          "run_id": "8c977ba1907f412eb7b5d3a71dffa6ba",
+          "request_id": "66b5bd01-f717-4167-b3a5-38a997e9a5e8",
+          "status": "completed",
+          "scope": "Browser ordinary chat",
+          "duration_ms": 2874,
+          "usage": {
+            "input_tokens": 214,
+            "output_tokens": 16
+          },
+          "output": "Project CEDAR-47 has 12 completed items."
+        },
+        {
+          "run_id": "abaddc97ae484bb5a0ab52ce984cf2e4",
+          "status": "completed",
+          "scope": "First cancellation sample; button attempt arrived after completion and was not accepted",
+          "duration_ms": 19001,
+          "usage": {
+            "input_tokens": 259,
+            "output_tokens": 756
+          }
+        },
+        {
+          "run_id": "36686270c8df475290c93e0a839cf1d5",
+          "request_id": "e223fabc-30b0-4534-a8c9-9d86273836e5",
+          "status": "cancelled",
+          "scope": "Observed STOP-SAMPLE delta, stopping, then cancelled; fragment absent from completed history",
+          "duration_ms": 3255,
+          "usage": "not reported; upstream billing unknown"
+        },
+        {
+          "run_id": "24d20affbfe84c478e3490b968e84c3f",
+          "request_id": "6d4344c8-576d-4ab4-9f2c-41af732aa3b4",
+          "status": "completed",
+          "scope": "Review & retry draft stayed with original conversation; new chat blank; edited explicit retry completed and browser reload preserved history",
+          "duration_ms": 5929,
+          "usage": {
+            "input_tokens": 1045,
+            "output_tokens": 16
+          },
+          "output": "Project CEDAR-47 has 12 completed items."
+        }
+      ],
+      "limitations": [
+        "Initial CLI harness substring guard rejected its process receipt after a successful subprocess; original trace recovered without resending.",
+        "One browser wait expired before subsequent DOM readback established completion; no duplicate request issued.",
+        "No user provider config or workspace was changed. No independent review, Microsoft Word or other-provider claim."
+      ]
+    }
+  ],
+  "review": {
+    "self_review": "verified: reviewed protocol opt-in/default, exact snapshots, complete context admission, terminal/partial refusal, credential sanitation, no redirect or retry changes, office cancellation and durable local history; not independent review",
+    "independent_review": "Verified: independent read-only review of ef08378, 80b7fd4 and closed-wire followup 857a6c3; issue independently reproduced and fix rechecked. No remaining finding in the recorded scope.",
+    "historical_independent_review": "blocked: previously recorded service HTTP 403 subagent_disabled, unchanged; no workaround or new subagent attempt"
+  },
+  "delivery": {
+    "implementation": "complete for opt-in text protocol",
+    "acceptance": "Original representative CLI/browser Magpie chat, cancellation, explicit retry and reopen verified. Later report+CSV acceptance is recorded separately in review-office-analysis-report-v1.json.",
+    "integration": "Independent review passed and authorized published account repository access verified; exact final candidate checks, PR/CI and main integration pending."
+  },
+  "independent_review_followup": {
+    "state": "fixed and independently rechecked",
+    "source_type": "V",
+    "verification": "verified",
+    "scope": "Synthetic rehashed prepared Responses and backup payloads against 80b7fd4",
+    "finding": "Closed wire shape was not enforced at prepared-turn/backup boundary. Session rebuilt-payload digest prevents actual sending; evidence could still admit undeclared instructions, storage, previous response IDs or tools.",
+    "goal": "Reject undeclared wire authority at prepare/restore and preserve the exact physical request check.",
+    "exclusive_files": [
+      "pocketchat/office_context.py",
+      "tests/test_provider_responses.py",
+      "docs/review-office-responses-v1.json"
+    ],
+    "done": "Independent reviewer rechecks protocol closure and focused prepare/backup regression turns green.",
+    "budget": "One focused hour; no live provider reruns needed because physical valid wire is unchanged.",
+    "rollback": "Revert followup while preserving original failure evidence; integration remains gated.",
+    "red": {
+      "command": "python -m unittest tests.test_provider_responses.ResponsesTests.test_prepared_responses_and_rehashed_backup_refuse_undeclared_wire_authority -v",
+      "result": "1 test, 5 failing subcases, exit1"
+    },
+    "green": {
+      "command": "python -m unittest tests.test_provider_responses -v",
+      "result": "10 tests passed, exit0"
+    },
+    "independent": {
+      "source_type": "V",
+      "verification": "verified",
+      "scope": "Independent read-only review of ef08378 and 80b7fd4 plus the closed-shape followup; Chat and Responses prepared/backup boundaries and cancellation",
+      "result": "Reviewer reproduced the major issue, independently rechecked the fix, valid Chat backups, protocol/config mismatch refusals, cancellation and exact preview/wire snapshot behavior; no open findings in reviewed scope.",
+      "record": "The review receipt is preserved in the continuation task record."
+    }
+  }
+}

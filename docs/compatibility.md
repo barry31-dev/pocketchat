@@ -1,5 +1,18 @@
 # Compatibility and deprecation policy (v1.0)
 
+## Explicit Responses profiles
+
+Profiles may set `wire_api` to `responses` for text-only Responses endpoints.
+The default `chat` retains Chat Completions. Responses requests use
+`POST /responses`, `stream: true`, `store: false`, the complete local text
+history as `input`, and no provider tools or remote conversation IDs. CLI and
+office use the same configured wire protocol; no protocol probing or fallback
+occurs. A stream becomes complete only after `response.completed` with matching
+completed text. Failed, incomplete or interrupted streams remain failures.
+Request snapshots retain the exact body. Response trace events add the
+provider-reported `response_model` and `response_id` when present, separately
+from the requested `model`; these fields do not attest underlying identity.
+
 ## Additive local office entry (2026-11-14)
 
 `pocketchat web --config FILE --data-dir DIRECTORY [--profile NAME] [--port N]`
@@ -200,3 +213,57 @@ Browser and single-command CLI selection are additive; the interactive CLI-state
 schema is unchanged. Unknown formats refuse rather than guessing. See
 [formats](formats.md#office-exact-block-revision-database-schema-6) and
 [the feature contract](review-report-target-revision-v1.json).
+
+### Unreleased opt-in office CSV analyses
+
+Fresh workspaces still use schema 5. Explicit `upgrade --analyses` (browser
+**Back up & enable CSV calculations**) admits schema 5 or 6 to schema 7 only
+after a validated durable pre-upgrade backup and byte-exact readback. It adds
+immutable analysis storage and retains the exact-block revision contract.
+Ordinary `upgrade` remains a no-op at 5/6/7/8; `--report-revisions` is a no-op at
+6/7/8. Older writers refuse schema 7. Restore the verified pre-upgrade backup
+to a new directory to return to older code; there is no in-place downgrade.
+
+CSV preview remains `pocketchat-csv-preview.v1` and works without this opt-in.
+Saved calculations use `pocketchat-csv-analysis.v1`; the existing office CLI
+JSON envelope and exit-code classes remain unchanged. Fixed recipe fields,
+types and chart settings are closed; unsupported versions refuse. Request
+IDs bind exact content, and recovery reads the original immutable result
+without automatic replay. Schema-seven data-only backups use
+`pocketchat-office-backup.v4`; v1/v2/v3 keep their original strict database
+version ranges. Archived results remain readable/exportable. See the
+[CSV workflow and semantics](office-csv.md) and
+[schema-seven format](formats.md#office-csv-analysis-database-schema-7).
+Native spreadsheet acceptance is not implied by the reviewed CSV-copy policy.
+
+### Unreleased opt-in report references to saved CSV results
+
+Explicit `upgrade --analysis-reports` (browser **Back up & enable result
+references**) admits schema 7 to 8 only after a validated durable v4 backup,
+byte-exact readback and directory sync. The upgrade is a no-op on 8. It changes
+the semantic report/run invariant without adding tables or columns; fresh
+workspaces remain schema 5. CSV calculations and exact-block revisions remain
+available on 8. Schema-seven writers refuse 8 without changing its bytes.
+There is no in-place downgrade; restore the verified pre-upgrade backup to a
+new directory when using older code.
+
+Report-only optional `analysis_refs` uses the closed
+`pocketchat-report-analysis-ref.v1` descriptor: exact result ID and input/output
+SHA-256. Explicit selection accepts historical owned results, never a latest
+alias or caller-supplied table. Active-history and predecessor references are
+retained and disclosed before content-bound confirmation. Normalized sources
+and results share an eight-item/48 KiB complete-material budget. Foreign,
+missing, altered or oversize data refuses without excerpts. Chat/branch
+requests cannot carry these report descriptors. The existing office CLI JSON
+envelope and exit-code classes remain unchanged.
+
+Saved report, document and manual-review projections retain each exact
+version's references; Markdown/Word add result provenance and exact tables
+without changing the saved model body. Reports do not embed chart images.
+Archived data remains readable/exportable; result/source/report deletion is
+unavailable. Data-only `pocketchat-office-backup.v5` admits database 8 only
+and validates normalized owned request/result relations and calculations on
+backup/restore. V1/v2/v3/v4 retain their original strict version ranges; UI
+drafts and transport credentials stay excluded. See
+[schema-eight format](formats.md#office-report-analysis-references-database-schema-8)
+and the [complete result-to-report workflow](office-csv.md#use-an-exact-saved-result-in-a-report).

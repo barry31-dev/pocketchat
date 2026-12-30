@@ -43,9 +43,10 @@ async function raceAcceptance() {
   prepend(...children) {for (const c of children) if (typeof c !== 'string') c.parent = this; this.children.unshift(...children);}
   replaceChildren(...children) {this._text = ''; this.children = []; this.append(...children);}
   setAttribute(key, value) {this.attributes[key] = value;}
+  removeAttribute(key) {delete this.attributes[key];if(key==='src')this.src='';}
   addEventListener(name, listener) {this.listeners ??= {}; (this.listeners[name] ??= []).push(listener);}
   dispatchEvent(event) {for (const listener of this.listeners?.[event.type] || []) listener(event);}
-  focus() {} scrollIntoView() {} close() {this.open=false;} show() {this.open=true;} showModal() {this.open=true;}
+  focus() {} scrollIntoView() {} click() {this.clicked=true;} close() {this.open=false;} show() {this.open=true;} showModal() {this.open=true;}
   remove() {if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this);}
   querySelectorAll(selector) {
    const matches = [];
@@ -62,9 +63,16 @@ async function raceAcceptance() {
   let timer = 0, confirmations = 0, confirmResult = false;
   const el = id => {if (!elements.has(id)) elements.set(id, new Element()); return elements.get(id);};
   const shortcut = new Element('button'); shortcut.dataset.prompt = 'Unreviewed shortcut';
-  const h = {el, storage, calls, shortcut, route: () => {throw new Error('Unexpected fixture request.');}};
+  const rawCalls=[],blobURLs=[],revokedURLs=[];
+  const h = {el, storage, calls, shortcut, rawCalls, blobURLs, revokedURLs,
+   route: () => {throw new Error('Unexpected fixture request.');},
+   rawRoute: () => {throw new Error('Unexpected binary fixture request.');}};
+  class LocalURL extends URL {
+   static createObjectURL(blob) {const url='blob:fixture-'+blobURLs.length;blobURLs.push({url,blob});return url;}
+   static revokeObjectURL(url) {revokedURLs.push(url);}
+  }
   h.tick = () => {const callbacks=[...timers.values()];timers.clear();for(const callback of callbacks)callback();};
-  const context = vm.createContext({console, TextDecoder, TextEncoder, URL, crypto: webcrypto,
+  const context = vm.createContext({console, TextDecoder, TextEncoder, Blob, URL:LocalURL, crypto: webcrypto,
    document: {getElementById: id => absent.has(id) ? null : el(id), createElement: tag => new Element(tag),
     querySelectorAll: selector => selector === '[data-prompt]' && !absent.has('weekly') ? [shortcut] : []},
    window: {matchMedia: () => ({matches:false,addEventListener(){}}), addEventListener() {}, prompt: () => null, confirm: () => {confirmations++; return confirmResult;}},
@@ -75,7 +83,7 @@ async function raceAcceptance() {
    bridge: {request: async (url, body) => {
     const call = {method: body === undefined ? 'GET' : 'POST', path: url, body: body === undefined ? null : clone(body)};
     calls.push(call); return h.route(call);
-   }}, fetch: () => {throw new Error('The VM must not access a network.');}});
+   }}, fetch: (url,options={}) => {const call={path:url,...options};rawCalls.push(call);return h.rawRoute(call);}});
   vm.runInContext(source.slice(0, startup), context, {filename: appPath});
   h.run = code => vm.runInContext(code, context);
   h.read = code => clone(h.run(code));
@@ -98,6 +106,419 @@ async function raceAcceptance() {
  }
  const tests = [];
  const test = (name, action) => tests.push({name, action});
+ const failedChat={conversation_id:A,error:'Fixture provider failed.',request:{prompt:'Failed question',intent:'chat',source_ids:[],revision_id:null}};
+ const showChatFailure=h=>h.run('showFailure('+JSON.stringify(failedChat)+')');
+ test('chat feedback successful navigation clears the previous failure and restores its own draft',async()=>{
+  const h=harness();h.init(conversation(B));h.edit('Destination draft');h.init(conversation(A));showChatFailure(h);
+  h.route=()=>conversation(B);await h.run("openConversation('"+B+"')");
+  assert.equal(h.el('notice').textContent,'');assert.equal(h.el('notice').querySelectorAll('button').length,0);
+  assert.equal(h.el('prompt').value,'Destination draft');assert.equal(h.el('consent').checked,false);h.noPosts();
+ });
+ test('chat feedback failed navigation preserves the current failure and draft',async()=>{
+  const h=harness();h.init(conversation(A));h.edit('Keep this draft');showChatFailure(h);
+  const before=h.el('notice').textContent;h.route=()=>{throw new Error('Destination unavailable.');};
+  await assert.rejects(h.run("openConversation('"+B+"')"),/Destination unavailable/);
+  assert.equal(h.read('current.id'),A);assert.equal(h.el('prompt').value,'Keep this draft');
+  assert.equal(h.el('notice').textContent,before);h.noPosts();
+ });
+ test('chat feedback stale retry cannot overwrite another conversation or an archived draft',async()=>{
+  for(const archived of [false,true]){
+   const h=harness();h.init(conversation(A));showChatFailure(h);const retry=h.el('notice').querySelectorAll('button')[0];
+   h.init({...conversation(archived?A:B),archived});h.edit('Keep destination text');
+   h.el('consent').checked=true;const before=h.read('draftValue()');await retry.onclick();
+   assert.deepEqual(h.read('draftValue()'),before);assert.equal(h.el('consent').checked,true);h.noPosts();
+  }
+ });
+ test('chat feedback current retry restores only an unsent draft and revokes consent',async()=>{
+  const h=harness();h.init(conversation(A));showChatFailure(h);h.el('consent').checked=true;
+  await h.el('notice').querySelectorAll('button')[0].onclick();
+  assert.equal(h.el('prompt').value,'Failed question');assert.equal(h.draft(A).prompt,'Failed question');
+  assert.equal(h.el('consent').checked,false);assert.match(h.el('notice').textContent,/Review the request/);h.noPosts();
+ });
+ const copyHarness=()=>{const h=harness(),c=conversation(A);
+  c.messages=[{id:'copy-message',role:'assistant',content:'Exact **saved** text.\nSecond line.',run_id:RID}];h.init(c);return h;};
+ test('chat feedback unavailable or rejected clipboard gives a usable text selection message',async()=>{
+  for(const clipboard of ['undefined','{writeText(){throw new Error("Unavailable");}}','{writeText:async()=>{throw new Error("Denied");}}']){
+   const h=copyHarness();h.run('navigator.clipboard='+clipboard);
+   await h.el('messages').querySelectorAll('.copy')[0].onclick();
+   assert.match(h.el('notice').textContent,/Copy unavailable.*Select the text/);h.noPosts();
+  }
+ });
+ test('chat feedback successful copy uses original saved text',async()=>{
+  const h=copyHarness();h.run('copiedText=null;navigator.clipboard={writeText:async text=>{copiedText=text;}}');
+  await h.el('messages').querySelectorAll('.copy')[0].onclick();
+  assert.equal(h.read('copiedText'),'Exact **saved** text.\nSecond line.');assert.equal(h.el('notice').textContent,'Copied.');h.noPosts();
+ });
+ test('chat feedback delayed clipboard results cannot replace another conversation notice',async()=>{
+  for(const rejected of [false,true]){
+   const h=copyHarness();h.run('navigator.clipboard={writeText:()=>new Promise((resolve,reject)=>{finishCopy=()=>'+(rejected?'reject(new Error("Denied"))':'resolve()')+';})}');
+   const copying=h.el('messages').querySelectorAll('.copy')[0].onclick();h.init(conversation(B));
+   h.el('notice').textContent='Current conversation feedback';h.run('finishCopy()');await copying;
+   assert.equal(h.el('notice').textContent,'Current conversation feedback');h.noPosts();
+  }
+ });
+ const csvModel=()=>({schema_version:'pocketchat-csv-preview.v1',source:{id:SID,conversation_id:A,name:'table.csv',sha256:'c'.repeat(64),citation:'S1'},
+  bom:true,total_rows:2,total_columns:2,selection:{columns:[0,1],row_start:1,row_end:2},headers:['ID','Text'],types:['text','text'],
+  rows:[{row_number:2,values:['001','<script>literal</script>']},{row_number:3,values:['002',' two\nlines ']}]});
+ const csvHarness=()=>{const h=harness(),c=conversation(A);c.sources=[{id:SID,name:'table.csv',bytes:80,sha256:'c'.repeat(64)}];h.init(c);return h;};
+ test('csv preview opens exact source as inert table without selection or sending',async()=>{
+  const h=csvHarness();h.route=call=>{assert.equal(call.path,'/api/conversations/'+A+'/sources/'+SID+'/csv');return csvModel();};
+  assert.equal(typeof h.run('typeof viewCsv'), 'string');assert.equal(h.run('typeof viewCsv'),'function');
+  h.el('consent').checked=true;await h.run("viewCsv('"+A+"','"+SID+"')");
+  assert.equal(h.el('csv-dialog').open,true);assert.equal(h.el('csv-table').querySelectorAll('table').length,1);
+  assert.ok(h.el('csv-table').textContent.includes('<script>literal</script>'));assert.equal(h.el('csv-table').querySelectorAll('script').length,0);
+  assert.match(h.el('csv-meta').textContent,/BOM/);assert.ok(h.el('csv-meta').textContent.includes('c'.repeat(64)));
+  assert.deepEqual(h.read('[...selected]'),[]);assert.equal(h.el('consent').checked,true);h.noPosts();
+ });
+ test('csv preview explicit selection pins source hash and keeps provider draft untouched',async()=>{
+  const h=csvHarness();h.route=()=>csvModel();h.edit('Saved draft');await h.run("viewCsv('"+A+"','"+SID+"')");
+  h.el('csv-columns').value='1,0';h.el('csv-start').value='2';h.el('csv-end').value='2';
+  h.route=call=>{assert.deepEqual(call.body,{source_sha256:'c'.repeat(64),columns:[1,0],row_start:2,row_end:2});
+   return {...csvModel(),selection:{columns:[1,0],row_start:2,row_end:2},headers:['Text','ID'],rows:[{row_number:3,values:[' two\nlines ','002']}]};};
+  await h.el('csv-apply').onclick();assert.ok(h.el('csv-table').textContent.includes('002'));
+  assert.equal(h.el('prompt').value,'Saved draft');assert.equal(h.draft(A).prompt,'Saved draft');
+  assert.equal(h.calls.filter(c=>c.method==='POST').length,1);
+ });
+ test('csv preview preserves non-leading BOM header as admitted source text',async()=>{
+  const h=csvHarness();h.route=()=>({...csvModel(),headers:['ID','\ufeff']});
+  await h.run("viewCsv('"+A+"','"+SID+"')");assert.equal(h.el('csv-table').querySelectorAll('table').length,1);h.noPosts();
+ });
+ test('csv preview close navigation and overlapping reads discard late replies',async()=>{
+  for(const action of ['close','navigate','replace']){
+   const h=csvHarness(),held=deferred();h.route=async()=>{await held.promise;return csvModel();};
+   const pending=h.run("viewCsv('"+A+"','"+SID+"')");
+   if(action==='close')h.el('csv-close').onclick();
+   if(action==='navigate'){h.route=call=>conversation(B);await h.run("openConversation('"+B+"')");}
+   if(action==='replace'){h.el('csv-close').onclick();h.route=()=>({...csvModel(),rows:[]});await h.run("viewCsv('"+A+"','"+SID+"')");}
+   held.resolve();await pending;assert.equal(h.el('csv-table').textContent.includes('001'),false);h.noPosts();
+  }
+ });
+ test('csv preview identity errors and explicit retry never render foreign data',async()=>{
+  const h=csvHarness();h.route=()=>({...csvModel(),source:{...csvModel().source,id:B}});
+  await h.run("viewCsv('"+A+"','"+SID+"')");assert.equal(h.el('csv-table').textContent,'');assert.match(h.el('csv-status').textContent,/identity/i);
+  h.route=()=>csvModel();await h.el('csv-reload').onclick();assert.ok(h.el('csv-table').textContent.includes('001'));
+  h.el('csv-columns').value='';await h.el('csv-apply').onclick();assert.equal(h.calls.filter(c=>c.method==='POST').length,0);
+ });
+ const analysisID='f'.repeat(32),analysisPendingKey='pocketchat.pending-analysis.v1:'+workspace;
+ const canonical=value=>JSON.stringify(value,(_,v)=>v && typeof v==='object' && !Array.isArray(v) ?
+  Object.fromEntries(Object.keys(v).sort().map(key=>[key,v[key]])):v);
+ const digest=value=>createHash('sha256').update(canonical(value)).digest('hex');
+ const analysisBody=(request_id='csv-fixture')=>({request_id,source_id:SID,selection:{source_sha256:'c'.repeat(64),columns:[0,1],row_start:1,row_end:2},types:['text','text'],steps:[],chart:null});
+ const analysisRecord=(body=analysisBody(),preview=csvModel())=>{
+  const input={source:preview.source,selection:{columns:body.selection.columns,row_start:body.selection.row_start,row_end:body.selection.row_end},types:body.types,steps:body.steps,chart:body.chart};
+  let headers=[...preview.headers],types=body.types,rows=preview.rows.map(r=>({values:r.values,source_rows:[r.row_number]}));
+  for(const step of body.steps)if(step.op==='group'){
+   headers=step.columns.map(c=>'Group: '+headers[c]).concat(['Rows'],step.value_column===null?[]:['Valid numbers','Sum','Mean']);
+   types=step.columns.map(c=>types[c]).concat(step.value_column===null?['decimal']:['decimal','decimal','decimal','decimal']);
+   rows=[{values:step.columns.map(c=>rows[0].values[c]).concat(['1'],step.value_column===null?[]:['1','1','1.000000']),source_rows:[2]}];
+  }
+  const table={headers,types,rows},summary={input_rows:preview.rows.length,output_rows:rows.length,filtered_rows:0,deduplicated_rows:0,steps:body.steps.map(s=>({op:s.op,before:preview.rows.length,after:rows.length})),rules:{mean_rounding:'half-even',mean_decimal_places:6}};
+  return {id:analysisID,conversation_id:A,request_id:body.request_id,created:1,document:{schema_version:'pocketchat-csv-analysis.v1',input,input_sha256:digest(input),table,summary,output_sha256:digest({table,summary})}};
+ };
+ const workbenchHarness=async()=>{const h=csvHarness();h.run('databaseVersion=7');h.route=()=>csvModel();await h.run("viewCsv('"+A+"','"+SID+"')");return h;};
+ const runWorkbench=async h=>{await h.el('csv-review-open').onclick();await h.el('csv-run').onclick();};
+ const resultHarness=async(record=analysisRecord())=>{
+  const h=csvHarness();h.run('databaseVersion=7');h.route=()=>record;
+  h.run('current.analyses='+JSON.stringify([{id:record.id,request_id:record.request_id,created:record.created}]));
+  await h.run("viewAnalysis('"+A+"','"+analysisID+"')");return h;
+ };
+ const exportedCsv="ID,Text\r\n001,'=1+2\r\n002,\" two\nlines \"\r\n";
+ const exportPreview=record=>{
+  const value={result_id:record.id,output_sha256:record.document.output_sha256,policy:'office-safe-csv.v1',encoding:'UTF-8',rule:'Prefix formula-like text with an apostrophe; numeric cells retain values.',escaped_cells:1,affected:[{row:2,column:2,original:'=1+2',exported:"'=1+2"}],csv_sha256:createHash('sha256').update(exportedCsv).digest('hex')};
+  return {...value,confirmation:digest(value)};
+ };
+ const binary=(type,bytes)=>({ok:true,headers:{get:name=>name.toLowerCase()==='content-type'?type:null},blob:async()=>new Blob([bytes],{type}),json:async()=>({})});
+ const reportRef=record=>({schema_version:'pocketchat-report-analysis-ref.v1',analysis_id:record.id,input_sha256:record.document.input_sha256,output_sha256:record.document.output_sha256});
+ const reportManifest=(record=analysisRecord(),citation='A1')=>({...reportRef(record),citation,...clone(record.document.input)});
+ const analysisReportHarness=async()=>{const h=await resultHarness();h.run('databaseVersion=8');h.edit('Explain these exact numbers');return h;};
+ const chooseAnalysis=async h=>{assert.equal(typeof h.el('analysis-use-report').onclick,'function','A verified saved result needs explicit report selection.');await h.el('analysis-use-report').onclick();};
+ const resultPreview=(record=analysisRecord(),explicit=[record.id])=>{
+  const reference=reportManifest(record),message='Report request\n'+JSON.stringify({request:'Explain these exact numbers',sources:[],analysis_results:[{reference,document:record.document}]});
+  return {confirmation:'c'.repeat(64),model_revision:null,analysis_refs:[reference],explicit_analysis_ids:explicit,message,prepared_payload:{messages:[{role:'user',content:message}]},context_manifest:{pending_context:message}};
+ };
+ test('analysis report explicit selection preserves prompt and raw source choice without sending',async()=>{
+  const h=await analysisReportHarness();h.el('consent').checked=true;await chooseAnalysis(h);
+  assert.deepEqual(h.read('draftValue().analysis_refs'),[reportRef(analysisRecord())]);assert.equal(h.read('report'),true);
+  assert.equal(h.el('prompt').value,'Explain these exact numbers');assert.deepEqual(h.read('[...selected]'),[]);
+  assert.equal(h.el('consent').checked,false);assert.equal(h.el('analysis-dialog').open,false);
+  assert.match(h.el('report-analysis-selection').textContent,/ffffffff/);h.noPosts();
+ });
+ test('analysis report draft restoration keeps exact descriptors and removal revokes preview consent',async()=>{
+  const h=await analysisReportHarness();await chooseAnalysis(h);h.init(h.read('current'));
+  assert.deepEqual(h.read('requestBody().analysis_refs'),[reportRef(analysisRecord())]);
+  h.run('contextReview={confirmation:"old"}');h.el('consent').checked=true;
+  const remove=h.el('report-analysis-selection').querySelectorAll('button')[0];assert.ok(remove);await remove.onclick();
+  assert.equal(h.read('requestBody().analysis_refs || null'),null);assert.equal(h.read('contextReview'),null);assert.equal(h.el('consent').checked,false);h.noPosts();
+ });
+ test('analysis report explicit upgrade saves backup first and schema eight retains calculations',async()=>{
+  const h=await analysisReportHarness();h.run('databaseVersion=7');await chooseAnalysis(h);
+  assert.equal(h.el('analysis-report-upgrade').hidden,false);h.route=()=>{throw new Error('Verified backup failed.');};
+  await h.el('analysis-report-upgrade').onclick();assert.equal(h.read('databaseVersion'),7);assert.match(h.el('report-analysis-status').textContent,/backup failed/i);
+  h.route=call=>{assert.equal(call.path,'/api/analysis-report-upgrade');assert.deepEqual(call.body,{});return {database_version:8,upgraded:true};};await h.el('analysis-report-upgrade').onclick();
+  assert.equal(h.read('databaseVersion'),8);assert.deepEqual(h.draft(A).analysis_refs,[reportRef(analysisRecord())]);
+  h.route=()=>csvModel();await h.run("viewCsv('"+A+"','"+SID+"')");await h.el('csv-review-open').onclick();
+  assert.equal(h.el('csv-run').disabled,false);assert.equal(h.el('analysis-upgrade').hidden,true);
+ });
+ test('analysis report chat and branch never carry result references',async()=>{
+  const h=await analysisReportHarness();await chooseAnalysis(h);h.run('setReport(false);changedDraft()');
+  assert.equal(h.read('requestBody().analysis_refs || null'),null);
+  h.run("setBranch('"+RID+"');changedDraft()");assert.equal(h.read('requestBody().analysis_refs || null'),null);h.noPosts();
+ });
+ test('analysis report selection rejects foreign tampered and archived records without draft changes',async()=>{
+  for(const mutate of [record=>record.conversation_id=B,record=>record.document.table.rows[0].values[0]='tampered']){
+   const h=csvHarness();h.run('databaseVersion=8;current.analyses='+JSON.stringify([{id:analysisID,request_id:'csv-fixture',created:1}])+';openMaterials();renderAnalyses()');h.edit('Keep draft');const before=h.read('draftValue()'),record=analysisRecord();mutate(record);
+   const button=h.el('analyses').querySelectorAll('.analysis-report-select')[0];assert.ok(button);h.route=()=>record;await button.onclick();
+   assert.deepEqual(h.read('draftValue()'),before);assert.equal(h.el('context-payload').textContent,'');h.noPosts();
+  }
+  const h=await analysisReportHarness();h.run('current.archived=true');await chooseAnalysis(h);assert.equal(h.read('requestBody().analysis_refs || null'),null);h.noPosts();
+ });
+ test('analysis report late card and dialog selection cannot overwrite another view or changed draft',async()=>{
+  for(const change of ['conversation','draft','dialog']){
+   const h=await analysisReportHarness(),held=deferred();h.run('closeAnalysis();openMaterials();renderAnalyses()');h.route=async()=>{await held.promise;return analysisRecord();};
+   const button=h.el('analyses').querySelectorAll('.analysis-report-select')[0];assert.ok(button);const pending=button.onclick();
+   if(change==='conversation')h.init(conversation(B));
+   if(change==='draft')h.edit('New requirements');
+   if(change==='dialog')h.el('analysis-close').onclick();
+   held.resolve();await pending;assert.equal(h.read('requestBody().analysis_refs || null'),null);h.noPosts();
+  }
+ });
+ test('analysis report descriptor selection is distinct bounded and historical results stay selectable',async()=>{
+  const h=await analysisReportHarness();await chooseAnalysis(h);h.route=()=>analysisRecord();await h.run("viewAnalysis('"+A+"','"+analysisID+"')");await chooseAnalysis(h);
+  assert.equal(h.read('draftValue().analysis_refs.length'),1);
+  const refs=Array.from({length:8},(_,i)=>({...reportRef(analysisRecord()),analysis_id:'old-result-'+i}));
+  h.run('reportAnalysisRefs='+JSON.stringify(refs)+';renderReportAnalyses()');h.route=()=>analysisRecord();await h.run("viewAnalysis('"+A+"','"+analysisID+"')");await chooseAnalysis(h);
+  assert.deepEqual(h.read('draftValue().analysis_refs'),refs);assert.match(h.el('notice').textContent,/eight|8/);h.noPosts();
+ });
+ test('analysis report send first previews exact documents labels inheritance and requires new consent',async()=>{
+  const h=await analysisReportHarness();await chooseAnalysis(h);h.route=call=>{assert.ok(call.path.endsWith('/preview'));return resultPreview();};
+  h.el('consent').checked=true;await h.run("$('composer').onsubmit({preventDefault(){}})");
+  assert.equal(h.calls.filter(c=>c.path.endsWith('/confirmed')||c.path.endsWith('/runs')).length,0);
+  assert.equal(h.el('context-preview').open,true);assert.equal(h.el('consent').checked,false);
+  assert.ok(h.el('context-payload').textContent.includes('<script>literal</script>'));assert.match(h.el('context-analyses').textContent,/Explicitly selected/);
+  assert.equal(h.el('context-analyses').querySelectorAll('table').length,1);assert.equal(h.el('context-analyses').querySelectorAll('script').length,0);
+  h.run('reportAnalysisRefs=[];changedDraft()');h.route=()=>resultPreview(analysisRecord(),[]);await h.run("$('composer').onsubmit({preventDefault(){}})");assert.match(h.el('context-analyses').textContent,/Inherited/);
+ });
+ test('analysis report preview identity and complete documents are validated before rendering or consent',async()=>{
+  for(const mutate of [p=>p.analysis_refs[0].source.conversation_id=B,p=>p.analysis_refs[0].output_sha256='0'.repeat(64),p=>{const envelope=JSON.parse(p.message.split('\n').slice(1).join('\n'));envelope.analysis_results[0].document.table.rows[0].values[0]='foreign-secret';p.message='Report request\n'+JSON.stringify(envelope);p.prepared_payload.messages[0].content=p.message;},p=>p.analysis_refs=[]]){
+   const h=await analysisReportHarness();await chooseAnalysis(h);const preview=resultPreview();mutate(preview);h.route=()=>preview;await h.run('previewRequest()');
+   assert.equal(h.read('contextReview'),null);assert.equal(h.el('context-payload').textContent,'');assert.equal(h.el('context-analyses').textContent,'');assert.equal(h.el('consent').checked,false);
+  }
+ });
+ test('analysis report pending recovery preserves exact body and refuses unconfirmed fallback',async()=>{
+  const h=await analysisReportHarness();await chooseAnalysis(h);const body=h.read('requestBody()');h.run('lastSubmission='+JSON.stringify({cid:A,body}));
+  await h.run('dispatchPending()');assert.equal(h.calls.filter(c=>c.path.endsWith('/runs')).length,0);assert.match(h.el('notice').textContent,/original confirmed preview/i);
+  h.run('lastSubmission='+JSON.stringify({cid:A,body,confirmation:'c'.repeat(64)}));h.route=call=>{assert.ok(call.path.endsWith('/confirmed'));assert.deepEqual(call.body.message,body);throw new Error('Network lost.');};
+  await h.run('dispatchPending()');assert.deepEqual(h.read('lastSubmission.body.analysis_refs'),body.analysis_refs);assert.match(h.el('notice').textContent,/unknown/i);
+ });
+ test('analysis report failed retry restores original references and requires review without replay',async()=>{
+  const h=await analysisReportHarness(),wire={prompt:'Original report requirements',intent:'report',source_ids:[],revision_id:null,analysis_refs:[reportRef(analysisRecord())]};
+  h.run('showFailure('+JSON.stringify({error:'Provider failed.',request:{wire}})+')');await h.el('notice').querySelectorAll('button')[0].onclick();
+  assert.deepEqual(h.draft(A).analysis_refs,wire.analysis_refs);assert.equal(h.el('prompt').value,wire.prompt);assert.equal(h.el('consent').checked,false);h.noPosts();
+ });
+ test('analysis report saved preview structure and fact review retain exact provenance and manual marks',async()=>{
+  const h=await analysisReportHarness(),record=analysisRecord(),manifest=reportManifest(record);h.run('current.artifacts='+JSON.stringify([{id:AID,created:1}])+';renderConversation(current)');
+  const view={...reportCopy(),analysis_refs:[manifest]},doc={...documentCopy(),analysis_refs:[manifest]},review={...reviewCopy(),analysis_refs:[manifest],analyses:[{reference:manifest,document:record.document}]};
+  h.route=call=>call.path.endsWith('/view')?view:call.path.endsWith('/document')?doc:review;await h.run("viewReport('"+A+"','"+AID+"')");
+  assert.ok(h.el('report-preview-analyses').textContent.includes(record.id));await h.el('report-document-open').onclick();assert.ok(h.el('report-document').textContent.includes(record.document.output_sha256));
+  await h.el('report-review-open').onclick();const region=h.el('report-review');assert.equal(region.querySelectorAll('table').length,1);assert.ok(region.textContent.includes('<script>literal</script>'));assert.equal(region.querySelectorAll('input').length,5);assert.match(region.textContent,/exact|immutable/i);
+  const box=region.querySelectorAll('input')[0];box.checked=true;box.onchange();assert.match(h.el('report-review-status').textContent,/1 of 5/);h.noPosts();
+ });
+ test('analysis report foreign or mismatched saved manifests never leak partial review data',async()=>{
+  const h=await analysisReportHarness(),manifest=reportManifest();h.run('current.artifacts='+JSON.stringify([{id:AID,created:1}])+';renderConversation(current)');
+  h.route=()=>({...reportCopy(),analysis_refs:[{...manifest,source:{...manifest.source,conversation_id:B,name:'foreign-secret'}}]});await h.run("viewReport('"+A+"','"+AID+"')");
+  assert.equal(h.el('preview-content').textContent,'');assert.equal(h.el('report-preview-analyses').textContent,'');h.noPosts();
+ });
+ test('analysis report saved input provenance must match its descriptor digest before body display',async()=>{
+  for(const mutate of [ref=>ref.selection.row_end=999,ref=>ref.types[0]='unsupported']){
+   const h=await analysisReportHarness(),manifest=reportManifest();mutate(manifest);h.route=()=>({...reportCopy(),analysis_refs:[manifest]});
+   await h.run("viewReport('"+A+"','"+AID+"')");assert.equal(h.el('preview-content').textContent,'');assert.equal(h.el('report-preview-analyses').textContent,'');h.noPosts();
+  }
+ });
+ test('analysis report preview refuses payload mismatch and stale asynchronous consent',async()=>{
+  const mismatched=await analysisReportHarness();await chooseAnalysis(mismatched);const preview=resultPreview();preview.prepared_payload.messages[0].content='foreign-secret';mismatched.route=()=>preview;
+  await mismatched.run('previewRequest()');assert.equal(mismatched.read('contextReview'),null);assert.equal(mismatched.el('context-payload').textContent,'');
+  const h=await analysisReportHarness();await chooseAnalysis(h);const held=deferred();h.route=async()=>{await held.promise;return resultPreview();};const pending=h.run('previewRequest()');h.edit('New report requirement');held.resolve();await pending;
+  assert.equal(h.read('contextReview'),null);assert.equal(h.el('context-payload').textContent,'');assert.equal(h.el('consent').checked,false);
+ });
+ test('analysis report references accompany exact block targets without selecting raw CSV',async()=>{
+  const h=await analysisReportHarness();h.run('current.artifacts='+JSON.stringify([{id:AID,created:1}])+';renderConversation(current)');await readyDocument(h);await documentButton(h).onclick();await pickTarget(h);
+  const target=h.read('reportTarget');h.route=()=>analysisRecord();await h.run("viewAnalysis('"+A+"','"+analysisID+"')");await chooseAnalysis(h);
+  assert.deepEqual(h.read('requestBody().report_target'),target);assert.deepEqual(h.read('requestBody().analysis_refs'),[reportRef(analysisRecord())]);assert.deepEqual(h.read('[...selected]'),[]);h.noPosts();
+ });
+ test('analysis report originating Materials view and composer generation own delayed card selection',async()=>{
+  for(const change of ['close-materials','saved-report','csv-view','draft-generation']){
+   const h=await analysisReportHarness(),held=deferred();h.run('closeAnalysis();openMaterials();renderAnalyses()');const before=h.read('draftValue()');
+   h.route=async call=>{if(call.path.includes('/analyses/')){await held.promise;return analysisRecord();}return call.path.endsWith('/csv')?csvModel():reportCopy();};
+   const pending=h.el('analyses').querySelectorAll('.analysis-report-select')[0].onclick();await settle();assert.equal(h.calls.filter(c=>c.path.includes('/analyses/')).length,2);
+   if(change==='close-materials')h.run('closeMaterials()');
+   if(change==='saved-report')await h.run("viewReport('"+A+"','"+AID+"')");
+   if(change==='csv-view')await h.run("viewCsv('"+A+"','"+SID+"')");
+   if(change==='draft-generation')h.run('changedDraft()');
+   held.resolve();await pending;assert.deepEqual(h.read('draftValue()'),before);h.noPosts();
+  }
+ });
+ test('analysis report dialog selection digest cannot outlive its result or a newer report preview',async()=>{
+  for(const change of ['close-result','saved-report']){
+   const h=await analysisReportHarness(),before=h.read('draftValue()');h.run('selectionHashGate=new Promise(resolve=>{releaseSelectionHash=resolve});originalSelectionHash=sha256Text;sha256Text=async text=>{await selectionHashGate;return originalSelectionHash(text)}');
+   const pending=chooseAnalysis(h);await settle();
+   if(change==='close-result')h.el('analysis-close').onclick();
+   if(change==='saved-report'){h.route=()=>reportCopy();await h.run("viewReport('"+A+"','"+AID+"')");}
+   h.run('releaseSelectionHash()');await pending;assert.deepEqual(h.read('draftValue()'),before);h.noPosts();
+  }
+ });
+ test('csv workbench review and close preserve source model selection draft and zero writes',async()=>{
+  const h=await workbenchHarness();h.edit('Retained provider draft');h.el('consent').checked=true;
+  assert.equal(h.el('csv-types').querySelectorAll('select').length,2);assert.deepEqual(h.el('csv-types').querySelectorAll('select').map(e=>e.value),['text','text']);
+  await h.el('csv-run').onclick();h.noPosts();
+  await h.el('csv-review-open').onclick();assert.equal(h.el('csv-run').disabled,false);
+  assert.match(h.el('csv-review').textContent,/1.*2/);assert.match(h.el('csv-review').textContent,/text/);assert.ok(h.el('csv-review').textContent.includes('c'.repeat(64)));
+  h.el('csv-close').onclick();assert.equal(h.el('csv-dialog').open,false);h.noPosts();
+  assert.equal(h.storage.has(analysisPendingKey),false);assert.deepEqual(h.read('[...selected]'),[]);assert.equal(h.el('consent').checked,true);assert.equal(h.el('prompt').value,'Retained provider draft');
+ });
+ test('csv workbench fixed operations use declared current schema and reviewed exact body',async()=>{
+  const h=await workbenchHarness(),kind=h.el('csv-types').querySelectorAll('select')[0];kind.value='decimal';kind.onchange();
+  const operation=async op=>{h.el('csv-op').value=op;h.el('csv-op').onchange();};
+  await operation('filter');h.el('csv-op-column').value='0';h.el('csv-op-comparison').value='ge';h.el('csv-op-value').value='1';h.el('csv-add-step').onclick();
+  await operation('sort');h.el('csv-op-column').value='0';h.el('csv-sort-descending').checked=true;h.el('csv-sort-add').onclick();h.el('csv-add-step').onclick();
+  await operation('deduplicate');h.el('csv-op-columns').value='1';h.el('csv-add-step').onclick();
+  await operation('group');h.el('csv-op-columns').value='1';h.el('csv-group-value').value='0';h.el('csv-add-step').onclick();
+  h.el('csv-chart-kind').value='bar';h.el('csv-chart-kind').onchange();h.el('csv-chart-x').value='0';h.el('csv-chart-y').value='4';h.el('csv-chart-unit').value='USD';
+  h.route=call=>{assert.equal(call.path,'/api/conversations/'+A+'/analyses');const body=call.body;assert.equal(h.storage.has(analysisPendingKey),true,'Receipt must precede POST.');
+   assert.deepEqual(body,{...analysisBody(body.request_id),types:['decimal','text'],steps:[{op:'filter',column:0,comparison:'ge',value:'1'},{op:'sort',columns:[{column:0,descending:true}]},{op:'deduplicate',columns:[1]},{op:'group',columns:[1],value_column:0}],chart:{kind:'bar',x:0,y:4,unit:'USD'}});return analysisRecord(body);};
+  await runWorkbench(h);assert.equal(h.el('analysis-dialog').open,true);assert.match(h.el('analysis-table').textContent,/1.000000/);assert.match(h.el('analysis-summary').textContent,/2/);
+  assert.equal(h.storage.has(analysisPendingKey),false);assert.equal(h.calls.filter(c=>c.method==='POST').length,1);
+ });
+ test('csv workbench edits invalidate review and unpreviewed ranges cannot run',async()=>{
+  for(const id of ['csv-columns','csv-start','csv-end','csv-chart-unit']){const h=await workbenchHarness();await h.el('csv-review-open').onclick();h.el(id).value=id==='csv-chart-unit'?'kg':'0';h.el(id).oninput();await h.el('csv-run').onclick();h.noPosts();assert.equal(h.el('csv-run').disabled,true);}
+  const h=await workbenchHarness();h.el('csv-start').value='2';await h.el('csv-review-open').onclick();assert.match(h.el('csv-status').textContent,/preview.*selection/i);h.noPosts();
+ });
+ test('csv workbench deliberate schema upgrade preserves draft and failures leave old mode',async()=>{
+  const h=await workbenchHarness();h.edit('Keep this brief');h.run('databaseVersion=6;renderCsvWorkbench()');await h.el('csv-review-open').onclick();assert.equal(h.el('csv-run').disabled,true);
+  h.route=()=>{throw new Error('Verified backup failed.');};await h.el('analysis-upgrade').onclick();assert.equal(h.read('databaseVersion'),6);assert.match(h.el('csv-status').textContent,/backup failed/i);
+  h.route=call=>{assert.equal(call.path,'/api/analysis-upgrade');assert.deepEqual(call.body,{});return {database_version:7,upgraded:true};};await h.el('analysis-upgrade').onclick();
+  assert.equal(h.read('databaseVersion'),7);assert.equal(h.el('analysis-upgrade').hidden,true);assert.equal(h.el('prompt').value,'Keep this brief');assert.equal(h.storage.has(analysisPendingKey),false);
+ });
+ test('csv workbench step budget and nontext contains refuse before saving',async()=>{
+  const h=await workbenchHarness(),kind=h.el('csv-types').querySelectorAll('select')[0];kind.value='decimal';kind.onchange();h.el('csv-op').value='filter';h.el('csv-op').onchange();h.el('csv-op-column').value='0';h.el('csv-op-comparison').value='contains';h.el('csv-op-value').value='1';h.el('csv-add-step').onclick();assert.match(h.el('csv-status').textContent,/contains.*text/i);
+  h.el('csv-op').value='deduplicate';h.el('csv-op').onchange();for(let i=0;i<9;i++){h.el('csv-op-columns').value='0';h.el('csv-add-step').onclick();}
+  assert.equal(h.el('csv-steps').querySelectorAll('li').length,8);assert.match(h.el('csv-status').textContent,/eight|8/);h.noPosts();
+ });
+ test('csv workbench unknown reply keeps receipt and recovery reads without replay',async()=>{
+  const h=await workbenchHarness();h.route=()=>{throw new Error('Connection lost.');};await runWorkbench(h);
+  const pending=JSON.parse(h.storage.get(analysisPendingKey));assert.equal(pending.cid,A);assert.equal(pending.request_id,pending.body.request_id);assert.match(h.el('csv-status').textContent,/unknown|recover/i);
+  await h.el('csv-run').onclick();assert.equal(h.calls.filter(c=>c.method==='POST').length,1);
+  h.route=call=>{assert.equal(call.method,'GET');assert.equal(call.path,'/api/conversations/'+A+'/analysis-requests/'+pending.request_id);return analysisRecord(pending.body);};
+  await h.el('analysis-recover').onclick();assert.equal(h.storage.has(analysisPendingKey),false);assert.equal(h.el('analysis-dialog').open,true);assert.equal(h.calls.filter(c=>c.method==='POST').length,1);
+ });
+ test('csv workbench missing receipt allows only explicit unchanged same-ID recalculation',async()=>{
+  const h=await workbenchHarness();h.route=()=>{throw new Error('Unknown.');};await runWorkbench(h);const receipt=JSON.parse(h.storage.get(analysisPendingKey));
+  h.route=()=>{const e=new Error('Not found.');e.status=404;throw e;};await h.el('analysis-recover').onclick();
+  assert.equal(h.storage.has(analysisPendingKey),true);assert.match(h.el('analysis-pending-status').textContent,/no result.*saved/i);assert.equal(h.el('analysis-recalculate').disabled,false);
+  h.route=call=>{assert.equal(call.method,'POST');assert.deepEqual(call.body,receipt.body);return analysisRecord(receipt.body);};await h.el('analysis-recalculate').onclick();
+  assert.equal(h.storage.has(analysisPendingKey),false);assert.equal(h.calls.filter(c=>c.method==='POST').length,2);
+ });
+ test('csv workbench refusal leaves no result and storage failure prevents submission',async()=>{
+  const h=await workbenchHarness();h.route=()=>{const e=new Error('CSV decimal is invalid at row 3, column 1.');e.status=400;throw e;};await runWorkbench(h);
+  assert.match(h.el('csv-status').textContent,/row 3, column 1/);assert.notEqual(h.el('analysis-dialog').open,true);assert.equal(h.storage.has(analysisPendingKey),false);assert.deepEqual(h.read('current.analyses || []'),[]);
+  const blocked=await workbenchHarness();blocked.run('sessionStorage.setItem=()=>{throw new Error("Storage disabled.");}');await runWorkbench(blocked);blocked.noPosts();assert.match(blocked.el('csv-status').textContent,/receipt|browser storage/i);
+ });
+ test('csv workbench close navigation and replacement discard late committed replies but retain receipt',async()=>{
+  for(const action of ['close','navigate','replace']){const h=await workbenchHarness(),held=deferred();h.route=async call=>{await held.promise;return analysisRecord(call.body);};await h.el('csv-review-open').onclick();const work=h.el('csv-run').onclick();await settle();
+   if(action==='close')h.el('csv-close').onclick();
+   if(action==='navigate')h.init(conversation(B));
+   if(action==='replace'){h.el('csv-close').onclick();h.route=()=>csvModel();await h.run("viewCsv('"+A+"','"+SID+"')");}
+   held.resolve();await work;assert.notEqual(h.el('analysis-dialog').open,true);assert.equal(h.storage.has(analysisPendingKey),true);assert.equal(h.calls.filter(c=>c.method==='POST').length,1);
+  }
+ });
+ test('csv workbench reopened result verifies ownership digests and inert exact cells',async()=>{
+  const valid=await resultHarness();assert.equal(valid.el('analysis-table').querySelectorAll('table').length,1);assert.ok(valid.el('analysis-table').textContent.includes('<script>literal</script>'));assert.equal(valid.el('analysis-table').querySelectorAll('script').length,0);valid.noPosts();
+  for(const mutate of [r=>r.id=B,r=>r.conversation_id=B,r=>r.document.input.source.id=B,r=>r.document.table.rows[0].values[0]='changed',r=>r.document.input_sha256='0'.repeat(64)]){const r=analysisRecord();mutate(r);const h=await resultHarness(r);assert.equal(h.el('analysis-table').textContent,'');assert.match(h.el('analysis-status').textContent,/identity|integrity/i);h.noPosts();}
+ });
+ test('csv workbench result close discards late reads and chart blobs are isolated and revoked',async()=>{
+  const h=csvHarness(),held=deferred();h.route=async()=>{await held.promise;return analysisRecord();};const reading=h.run("viewAnalysis('"+A+"','"+analysisID+"')");h.el('analysis-close').onclick();held.resolve();await reading;assert.equal(h.el('analysis-table').textContent,'');
+  const record=analysisRecord({...analysisBody(),types:['decimal','text'],chart:{kind:'bar',x:1,y:0,unit:'USD'}}),chart=await resultHarness(record);
+  chart.rawRoute=call=>{assert.equal(call.path,'/api/conversations/'+A+'/analyses/'+analysisID+'/svg');return binary('image/svg+xml','<svg xmlns="http://www.w3.org/2000/svg"/>');};
+  await chart.el('analysis-chart-load').onclick();assert.equal(chart.el('analysis-chart').src,'blob:fixture-0');assert.equal(chart.el('analysis-chart').hidden,false);assert.match(chart.el('analysis-chart-meta').textContent,/USD/);chart.el('analysis-close').onclick();assert.deepEqual(chart.revokedURLs,['blob:fixture-0']);
+  const bad=await resultHarness(record);bad.rawRoute=()=>binary('text/html','<script>bad</script>');await bad.el('analysis-chart-load').onclick();assert.equal(bad.blobURLs.length,0);assert.match(bad.el('analysis-status').textContent,/chart/i);
+ });
+ test('csv workbench export previews all affected cells before exact confirmed binary download',async()=>{
+  const record=analysisRecord();record.document.table.rows[0].values[1]='=1+2';
+  record.document.output_sha256=digest({table:record.document.table,summary:record.document.summary});
+  const h=await resultHarness(record),preview=exportPreview(record);
+  await h.el('analysis-export-download').onclick();assert.equal(h.rawCalls.length,0);
+  h.route=call=>{assert.equal(call.path,'/api/conversations/'+A+'/analyses/'+analysisID+'/export-preview');return preview;};await h.el('analysis-export-preview').onclick();
+  assert.ok(h.el('analysis-export-affected').textContent.includes('=1+2'));assert.ok(h.el('analysis-export-affected').textContent.includes("'=1+2"));assert.equal(h.el('analysis-export-download').disabled,false);
+  h.rawRoute=call=>{assert.equal(call.method,'POST');assert.equal(call.path,'/api/conversations/'+A+'/analyses/'+analysisID+'/csv');assert.deepEqual(JSON.parse(call.body),{confirmation:preview.confirmation});return binary('text/csv',exportedCsv);};await h.el('analysis-export-download').onclick();assert.equal(h.rawCalls.length,1);assert.equal(h.blobURLs.length,1);
+ });
+ test('csv workbench foreign export preview and archived mutation refuse while reads remain',async()=>{
+  const record=analysisRecord(),h=await resultHarness(record);h.route=()=>({...exportPreview(record),result_id:B});await h.el('analysis-export-preview').onclick();assert.equal(h.el('analysis-export-download').disabled,true);assert.equal(h.el('analysis-export-affected').textContent,'');
+  const archived=await workbenchHarness();archived.run('current.archived=true;renderCsvWorkbench()');await runWorkbench(archived);archived.noPosts();assert.equal(archived.el('csv-run').disabled,true);
+  archived.route=()=>record;await archived.run("viewAnalysis('"+A+"','"+analysisID+"')");assert.equal(archived.el('analysis-table').querySelectorAll('table').length,1);archived.noPosts();
+ });
+ test('csv workbench detached saved result cards cannot read or open in another conversation',async()=>{
+  const h=csvHarness();h.run('current.analyses='+JSON.stringify([{id:analysisID,request_id:'csv-fixture',created:1}])+';renderAnalyses()');
+  const button=h.el('analyses').querySelectorAll('button')[0];h.init(conversation(B));await button.onclick();
+  assert.deepEqual(h.calls,[]);assert.notEqual(h.el('analysis-dialog').open,true);
+ });
+ test('csv workbench export confirmation binds the complete changed-cell preview',async()=>{
+  const record=analysisRecord(),h=await resultHarness(record),preview=exportPreview(record);preview.affected=[];preview.escaped_cells=0;
+  h.route=()=>preview;await h.el('analysis-export-preview').onclick();
+  assert.equal(h.el('analysis-export-download').disabled,true);assert.equal(h.el('analysis-export-affected').textContent,'');assert.match(h.el('analysis-export-meta').textContent,/integrity|confirmation/i);
+ });
+ test('csv workbench result explains counts and saved rules without exposing raw JSON as the summary',async()=>{
+  const h=await resultHarness();assert.match(h.el('analysis-summary').textContent,/Input rows: 2/);assert.match(h.el('analysis-summary').textContent,/Output rows: 2/);
+  assert.match(h.el('analysis-rules').textContent,/Mean rounding: half-even/);assert.equal(h.el('analysis-summary').textContent.trim().startsWith('{'),false);
+ });
+ const wideCsvModel=()=>({...csvModel(),total_rows:1,total_columns:32,selection:{columns:Array.from({length:32},(_,i)=>i),row_start:1,row_end:1},headers:Array.from({length:32},(_,i)=>'N'+i),types:Array(32).fill('text'),rows:[{row_number:2,values:Array(32).fill('1')}]});
+ const wideRecipe=count=>Array.from({length:count},(_,i)=>({op:'group',columns:Array.from({length:32+i*4},(_,column)=>column),value_column:0}));
+ const wideRecord=count=>analysisRecord({...analysisBody(),selection:{source_sha256:'c'.repeat(64),...wideCsvModel().selection},types:Array(32).fill('decimal'),steps:wideRecipe(count),chart:{kind:'bar',x:0,y:31+count*4,unit:'count'}},wideCsvModel());
+ test('csv workbench grouped results admit all current columns through the 64-column bound',async()=>{
+  for(const groups of [1,8]){const record=wideRecord(groups),h=await resultHarness(record);assert.equal(record.document.table.headers.length,32+groups*4);assert.equal(h.el('analysis-table').querySelectorAll('td').length,32+groups*4);assert.equal(h.el('analysis-chart-load').disabled,false);h.noPosts();}
+  const invalid=wideRecord(8);invalid.document.table.headers.push('Impossible');invalid.document.table.types.push('decimal');invalid.document.table.rows[0].values.push('1');invalid.document.output_sha256=digest({table:invalid.document.table,summary:invalid.document.summary});
+  const h=await resultHarness(invalid);assert.equal(h.el('analysis-table').textContent,'');assert.match(h.el('analysis-status').textContent,/integrity/);h.noPosts();
+  const invalidInput=wideRecord(1);invalidInput.document.input.selection.columns.push(32);invalidInput.document.input.types.push('decimal');invalidInput.document.input_sha256=digest(invalidInput.document.input);
+  const refused=await resultHarness(invalidInput);assert.equal(refused.el('analysis-table').textContent,'');assert.match(refused.el('analysis-status').textContent,/identity/);refused.noPosts();
+ });
+ test('csv workbench grouped recipe can address widened current columns without raising the input limit',async()=>{
+  const h=csvHarness();h.run('databaseVersion=7');h.route=()=>wideCsvModel();await h.run("viewCsv('"+A+"','"+SID+"')");
+  const first=h.el('csv-types').querySelectorAll('select')[0];first.value='decimal';first.onchange();
+  h.el('csv-op').value='group';h.el('csv-op').onchange();
+  for(let i=0;i<8;i++){h.el('csv-op-columns').value=Array.from({length:32+i*4},(_,column)=>column).join(',');h.el('csv-group-value').value='0';h.el('csv-add-step').onclick();}
+  assert.equal(h.el('csv-steps').querySelectorAll('li').length,8);assert.equal(h.el('csv-op-column').querySelectorAll('option').length,64);
+  h.el('csv-chart-kind').value='bar';h.el('csv-chart-kind').onchange();h.el('csv-chart-x').value='0';h.el('csv-chart-y').value='63';h.el('csv-chart-unit').value='count';
+  await h.el('csv-review-open').onclick();assert.equal(h.el('csv-run').disabled,false);assert.match(h.el('csv-review').textContent,/"y":63/);
+  assert.equal(h.read('csvOptions().chart.y'),63);h.noPosts();
+  const blocked=csvHarness(),tooWide=wideCsvModel();tooWide.total_columns=33;tooWide.headers.push('N32');tooWide.types.push('text');tooWide.selection.columns.push(32);tooWide.rows[0].values.push('1');blocked.route=()=>tooWide;
+  await blocked.run("viewCsv('"+A+"','"+SID+"')");assert.equal(blocked.el('csv-table').textContent,'');assert.match(blocked.el('csv-status').textContent,/Invalid CSV/);blocked.noPosts();
+ });
+ const recoveryOwnerHarness=async recalculate=>{
+  const h=await workbenchHarness();h.route=()=>{throw new Error('Connection lost.');};await runWorkbench(h);
+  const receipt=JSON.parse(h.storage.get(analysisPendingKey));h.el('csv-close').onclick();h.run('openMaterials()');
+  if(recalculate){h.route=()=>{const error=new Error('Not found.');error.status=404;throw error;};await h.el('analysis-recover').onclick();assert.equal(h.el('analysis-recalculate').disabled,false);}
+  return {h,receipt};
+ };
+ test('csv workbench recovery owner retains a receipt when a newer result opens in the same conversation',async()=>{
+  for(const recalculate of [false,true]){
+   const {h,receipt}=await recoveryOwnerHarness(recalculate),held=deferred(),other=analysisRecord({...analysisBody(),request_id:'other-result'});other.id=B;
+   h.run('current.analyses='+JSON.stringify([{id:B,request_id:other.request_id,created:other.created}])+';renderAnalyses()');
+   h.route=async call=>{if(call.path.includes('/analysis-requests/') || call.method==='POST'){await held.promise;return analysisRecord(receipt.body);}return other;};
+   const pending=h.el(recalculate?'analysis-recalculate':'analysis-recover').onclick();await settle();
+   await h.run("viewAnalysis('"+A+"','"+B+"')");assert.equal(h.read('analysisOwner.aid'),B);
+   held.resolve();await pending;assert.equal(h.read('analysisOwner.aid'),B,'A late recovery or recalculation must not replace a newer exact result.');
+   assert.equal(h.storage.has(analysisPendingKey),true,'An unshown result retains its receipt for explicit recovery.');
+  }
+ });
+ test('csv workbench recovery owner survives neither Materials reopening nor a new CSV view',async()=>{
+  for(const recalculate of [false,true])for(const action of ['reopen-materials','open-csv']){
+   const {h,receipt}=await recoveryOwnerHarness(recalculate),held=deferred();
+   h.route=async call=>{if(call.path.includes('/analysis-requests/') || call.method==='POST'){await held.promise;return analysisRecord(receipt.body);}return csvModel();};
+   const pending=h.el(recalculate?'analysis-recalculate':'analysis-recover').onclick();await settle();
+   if(action==='reopen-materials')h.run('closeMaterials();openMaterials()');
+   else await h.run("viewCsv('"+A+"','"+SID+"')");
+   held.resolve();await pending;assert.notEqual(h.el('analysis-dialog').open,true,'A late recovery must not replace a new view with the same panel open flag.');
+   assert.equal(h.storage.has(analysisPendingKey),true);if(action==='open-csv')assert.equal(h.el('csv-dialog').open,true);
+  }
+ });
  const writingCatalog={templates:[{id:'email',title:'Email draft',sections:['Subject','Message']},
   {id:'weekly-report',title:'Weekly report',sections:['Progress','Risks']}],tones:['neutral','concise']};
  const writingHarness=()=>{
@@ -296,6 +717,68 @@ async function raceAcceptance() {
   h.run('fixtureRetry='+JSON.stringify({request:{prompt:'Retry fragment',intent:'report',source_ids:[SID],revision_id:AID,report_target:target},error:'Failed'}));
   h.run('showFailure(fixtureRetry)');await h.el('notice').querySelectorAll('button')[0].onclick();
   assert.equal(h.el('report-target-text').textContent,'Saved report');assert.equal(h.draft(A).report_target_text,'Saved report');h.noPosts();
+ });
+ const reviewButton=h=>h.el('report-review-open');
+ const reviewCopy=(id=AID,text='Saved report')=>({schema_version:'pocketchat-report-review.v1',conversation_id:A,version_id:id,
+  content_sha256:targetHash(text),sources:[],materials:[],notice:'Manual review is not fact verification. Temporary marks reset when this preview closes.',
+  checks:['dates','owners','numbers','conclusions','requirements'].map(id=>({id,label:id,guidance:'Check against original material.'}))});
+ const readyReview=async(h,id=AID,text='Saved report',model=reviewCopy(id,text))=>{
+  assert.equal(typeof reviewButton(h).onclick,'function','Fact review needs an explicit handler.');
+  h.route=call=>call.path.endsWith('/view')?reportCopy(id,text):model;
+  await previewButton(h,id===AID?0:1).onclick();
+ };
+ test('report review is lazy and offers five temporary manual checks without sends',async()=>{
+  const h=reportHarness(),held=deferred();assert.equal(typeof reviewButton(h).onclick,'function');h.route=()=>held.promise;
+  const pending=previewButton(h).onclick();assert.equal(reviewButton(h).hidden,true);
+  await reviewButton(h).onclick();assert.equal(h.calls.length,1);held.resolve(reportCopy());await pending;
+  assert.equal(reviewButton(h).hidden,false);assert.equal(h.calls.length,1);h.route=()=>reviewCopy();
+  await reviewButton(h).onclick();const region=h.el('report-review'),boxes=region.querySelectorAll('input');
+  assert.equal(boxes.length,5);assert.ok(boxes.every(b=>!b.checked&&b.type==='checkbox'));
+  assert.equal(region.querySelectorAll('label').length,5);assert.match(region.textContent,/manual|not.*verification/i);
+  boxes[0].checked=true;boxes[0].onchange();assert.match(h.el('report-review-status').textContent,/1.*5/);
+  for(const b of boxes){b.checked=true;b.onchange();}assert.match(h.el('report-review-status').textContent,/not.*verified|not.*verification/i);h.noPosts();
+ });
+ test('report review shows full original material as inert text with frozen identities',async()=>{
+  const text='<script>evil()</script> 🙂 12 pending',source={id:SID,citation:'S1',name:'notes.txt',sha256:targetHash(text)};
+  const h=reportHarness(),model=reviewCopy();model.sources=[source];model.materials=[{...source,text}];
+  await readyReview(h);h.route=call=>call.path.endsWith('/view')?{...reportCopy(),sources:[source]}:model;
+  await previewButton(h).onclick();await reviewButton(h).onclick();const region=h.el('report-review');
+  assert.ok(region.textContent.includes(text));assert.ok(region.textContent.includes(source.sha256));
+  assert.ok(region.textContent.includes('S1'));assert.equal(region.querySelectorAll('script').length,0);h.noPosts();
+ });
+ test('report review reset on close reopen and version change never persists marks',async()=>{
+  const h=reportHarness();await readyReview(h);await reviewButton(h).onclick();
+  const box=h.el('report-review').querySelectorAll('input')[0];box.checked=true;box.onchange();
+  const before=[...h.storage];h.run('closeReportPreview()');assert.equal(h.el('report-review').textContent,'');
+  assert.equal(reviewButton(h).hidden,true);await readyReview(h);await reviewButton(h).onclick();
+  assert.ok(h.el('report-review').querySelectorAll('input').every(b=>!b.checked));assert.deepEqual([...h.storage],before);
+  await readyReview(h,NEW_AID);await reviewButton(h).onclick();assert.ok(h.el('report-review').textContent.includes(NEW_AID));
+  assert.ok(h.el('report-review').querySelectorAll('input').every(b=>!b.checked));h.noPosts();
+ });
+ test('report review refuses foreign identity digest checks and material mismatch before rendering',async()=>{
+  for(const mutate of [m=>m.conversation_id=B,m=>m.version_id=NEW_AID,m=>m.content_sha256='0'.repeat(64),
+   m=>m.checks.pop(),m=>m.materials.push({text:'Private unexpected'}),m=>m.schema_version='other']){
+   const h=reportHarness(),model=reviewCopy();mutate(model);await readyReview(h,AID,'Saved report',model);
+   await reviewButton(h).onclick();assert.equal(h.el('report-review').textContent,'');
+   assert.match(h.el('report-review-status').textContent,/unavailable|invalid|mismatch/i);h.noPosts();
+  }
+ });
+ test('report review local read failure can retry while preserving draft and consent',async()=>{
+  const h=reportHarness();await readyReview(h);h.edit('Keep my draft');h.el('consent').checked=true;
+  h.route=()=>{throw new Error('PRIVATE source response');};await reviewButton(h).onclick();
+  assert.match(h.el('report-review-status').textContent,/unavailable/i);assert.doesNotMatch(h.el('report-review-status').textContent,/PRIVATE/);
+  assert.equal(h.el('prompt').value,'Keep my draft');assert.equal(h.el('consent').checked,true);
+  h.route=()=>reviewCopy();await reviewButton(h).onclick();assert.equal(h.el('report-review').hidden,false);h.noPosts();
+ });
+ test('report review late success and error cannot return after close navigation or newer version',async()=>{
+  for(const mode of ['close','navigate','newer'])for(const failure of [false,true]){
+   const h=reportHarness(),held=deferred();await readyReview(h);h.route=async()=>{await held.promise;if(failure)throw new Error('PRIVATE stale');return reviewCopy();};
+   const pending=reviewButton(h).onclick();
+   if(mode==='newer'){await readyReview(h,NEW_AID);await reviewButton(h).onclick();}
+   else if(mode==='close')h.run('closeReportPreview()');else{h.route=()=>conversation(B);await h.run('openConversation("'+B+'")');}
+   const saved=h.el('report-review').textContent;held.resolve();await pending;
+   assert.equal(h.el('report-review').textContent,saved);assert.doesNotMatch(h.el('report-review-status').textContent,/PRIVATE/);h.noPosts();
+  }
  });
  test('report document is lazy and unavailable until the exact body is read',async()=>{
   const h=reportHarness(),held=deferred();requireDocument(h);h.route=()=>held.promise;
@@ -1421,6 +1904,60 @@ async function layoutReviewAcceptance(page) {
  assert.deepEqual(failures,[]);return result;
 }
 
+async function factReviewAcceptance(page, cli, fixtureRoot) {
+ const checks=[],posts=[];
+ const fixture=JSON.parse(await fs.readFile(path.join(fixtureRoot,'seeded.json'),'utf8'));
+ const conversation=cli(['conversations','show','--conversation',fixture.conversation_id]);
+ const version=fixture.versions.at(-1).id;
+ const expected=cli(['report','review','--conversation',conversation.id,'--version',version]);
+ page.on('request',request=>{if(request.method()==='POST')posts.push(new URL(request.url()).pathname);});
+ await page.getByRole('button',{name:conversation.title,exact:true}).click();
+ await materialsPanel(page,true);await page.locator('.artifact').first().waitFor();
+ await page.getByRole('button',{name:'Preview',exact:true}).first().click();
+ await page.waitForFunction(id=>document.getElementById('report-preview-meta').textContent.includes(id),version);
+ await page.getByRole('button',{name:'Fact review',exact:true}).click();
+ await page.locator('#report-review').waitFor({state:'visible'});
+ assert.equal(await page.locator('#report-review input[type=checkbox]').count(),5);
+ assert.equal(await page.locator('#report-review input[type=checkbox]:checked').count(),0);
+ assert.ok((await page.locator('#report-review').innerText()).includes(expected.content_sha256));
+ assert.match(await page.locator('#report-review').innerText(),/not.*verify|manual review/i);
+ for(const material of expected.materials){
+  assert.ok((await page.locator('#report-review').textContent()).includes(material.text));
+  assert.ok((await page.locator('#report-review').textContent()).includes(material.sha256));
+ }
+ await page.locator('#report-review input[type=checkbox]').first().check();
+ assert.match(await page.locator('#report-review-status').innerText(),/1 of 5/);
+ checks.push('exact shared CLI/browser report and complete source identities; five manual checks');
+ await page.locator('#report-review-open').focus();await page.keyboard.press('Escape');
+ await page.locator('#report-preview').waitFor({state:'hidden',timeout:2500});
+ checks.push('keyboard Escape clears the current review');
+ for(const width of [320,390,1440]){
+  await page.setViewportSize({width,height:844});
+  await page.getByRole('button',{name:'Preview',exact:true}).first().click();
+  await page.getByRole('button',{name:'Fact review',exact:true}).click();
+  await page.locator('#report-review').waitFor({state:'visible'});
+  assert.equal(await page.locator('#report-review input[type=checkbox]:checked').count(),0);
+  await page.locator('#report-review details').first().locator('summary').click();
+  const metrics=await page.locator('#report-preview').evaluate(e=>({client:e.clientWidth,scroll:e.scrollWidth}));
+  assert.ok(metrics.scroll<=metrics.client+1,'Fact review must wrap source text and identities at '+width+'px: '+JSON.stringify(metrics));
+  await page.screenshot({path:path.join(output,'fact-review-'+width+'.png')});
+  await page.locator('#close-preview').click();await page.locator('#report-preview').waitFor({state:'hidden'});
+ }
+ checks.push('review and original material fit 320/390/1440 pixel viewports');
+ await page.getByRole('button',{name:'Preview',exact:true}).first().click();
+ await page.getByRole('button',{name:'Fact review',exact:true}).click();
+ await page.locator('#report-review').waitFor({state:'visible'});
+ for(const width of [320,390,1440])await page.setViewportSize({width,height:844});
+ await page.locator('#report-review-open').focus();await page.keyboard.press('Escape');
+ await page.locator('#report-preview').waitFor({state:'hidden',timeout:2500});
+ checks.push('open report review cross-breakpoint Escape regression passed');
+
+ assert.ok(!posts.some(pathname=>pathname.endsWith('/runs') || pathname.endsWith('/confirmed')));
+ assert.deepEqual(cli(['conversations','show','--conversation',conversation.id]),conversation);
+ checks.push('Escape/reopen clears marks and review creates no model request or conversation write');
+ return {checks,conversation:conversation.id,version,source_ids:expected.sources.map(s=>s.id),posts};
+}
+
 async function layoutAcceptance(page, cli) {
  const checks = [];
  const original = cli(['conversations', 'list']).items[0];
@@ -1968,6 +2505,222 @@ async function writingBriefAcceptance(page,cli,send,fixtureRoot) {
  return {mode:'five-writing-briefs',fixture:true,quality_claim:false,checks,prepared,receipts};
 }
 
+async function csvPreviewAcceptance(page,cli,fixtureRoot) {
+ const checks=[],posts=[],c=cli(['conversations','create','--title','CSV owned fixture']);
+ const file=path.join(output,'csv-preview.csv');
+ await fs.writeFile(file,'\ufeffID,Team,Note\r\n001,A,"two\r\nlines"\r\n002,B,"<script>literal</script>"\r\n003,A,"=1+2"');
+ const source=cli(['materials','add','--conversation',c.id,'--file',file]);
+ const expected=cli(['csv','preview','--conversation',c.id,'--source',source.id]);
+ const before=cli(['conversations','show','--conversation',c.id]);
+ page.on('request',request=>{if(request.method()==='POST')posts.push(new URL(request.url()).pathname);});
+ await page.reload();await page.getByRole('button',{name:c.title,exact:true}).click();
+ await materialsPanel(page,true);await page.getByRole('button',{name:'Preview CSV table csv-preview.csv',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelectorAll('#csv-table tbody tr').length===3);
+ assert.equal(await page.locator('#csv-table tbody tr').first().locator('td').first().textContent(),'001');
+ assert.equal(await page.locator('#csv-table tbody tr').first().locator('td').last().textContent(),'two\r\nlines');
+ assert.equal(await page.locator('#csv-table script').count(),0);
+ assert.ok((await page.locator('#csv-meta').textContent()).includes(expected.source.sha256));
+ checks.push('browser and CLI exact immutable source, BOM, text values, quoted newline and inert formula/script text');
+ await page.locator('#csv-columns').fill('2,0');await page.locator('#csv-start').fill('2');await page.locator('#csv-end').fill('3');
+ await page.locator('#csv-apply').click();await page.waitForFunction(()=>document.querySelectorAll('#csv-table tbody tr').length===2);
+ const selected=cli(['csv','preview','--conversation',c.id,'--source',source.id,'--source-sha256',source.sha256,
+  '--column','2','--column','0','--row-start','2','--row-end','3']);
+ const values=await page.locator('#csv-table tbody tr').evaluateAll(rows=>rows.map(r=>[...r.querySelectorAll('td')].map(c=>c.textContent)));
+ assert.deepEqual(values,selected.rows.map(r=>r.values));
+ assert.deepEqual(await page.locator('#csv-table tbody th').allTextContents(),['3','4']);
+ checks.push('explicit reordered columns and row range match CLI; original logical row numbers retained');
+ for(const width of [320,390,1440]){
+  await page.setViewportSize({width,height:844});
+  const metrics=await page.locator('#csv-dialog').evaluate(e=>({client:e.clientWidth,scroll:e.scrollWidth}));
+  assert.ok(metrics.scroll<=metrics.client+1,'CSV dialog must contain the scrollable table '+JSON.stringify(metrics));
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ }
+ await page.locator('#csv-close').focus();await page.keyboard.press('Escape');
+ await page.locator('#csv-dialog').waitFor({state:'hidden',timeout:2500});
+ await page.keyboard.press('Escape');await page.locator('#materials-panel').waitFor({state:'hidden',timeout:2500});
+ await page.waitForFunction(()=>document.getElementById('sidebar-panel').open);
+ await materialsPanel(page,true);
+ checks.push('320/390/1440 widths; nested Escape after resizing and navigation resynchronization');
+ await page.getByRole('button',{name:'Preview CSV table csv-preview.csv',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelectorAll('#csv-table tbody tr').length===3);
+ assert.equal(await page.locator('#csv-columns').inputValue(),'0,1,2');
+ await page.setViewportSize({width:320,height:844});await page.locator('#csv-close').click();
+ await page.keyboard.press('Escape');await page.locator('#materials-panel').waitFor({state:'hidden',timeout:2500});
+ await page.waitForFunction(()=>!document.getElementById('sidebar-panel').open);
+ await page.reload();
+ await page.waitForFunction(()=>!document.getElementById('prompt').disabled);
+ await materialsPanel(page,true);await page.getByRole('button',{name:'Preview CSV table csv-preview.csv',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelectorAll('#csv-table tbody tr').length===3);
+ assert.ok((await page.locator('#csv-meta').textContent()).includes(source.sha256));
+ assert.deepEqual(cli(['conversations','show','--conversation',c.id]),before);
+ assert.deepEqual(posts,['/api/conversations/'+c.id+'/sources/'+source.id+'/csv']);
+ checks.push('close and reload discard temporary selection; no source, run, draft or provider write');
+ return {checks,conversation:c.id,source_id:source.id,source_sha256:source.sha256,posts};
+}
+
+async function csvWorkbenchAcceptance(page,cli,fixtureRoot) {
+ const checks=[],posts=[],c=cli(['conversations','create','--title','CSV workbench fixture']);
+ const file=path.join(output,'csv-workbench.csv');
+ await fs.writeFile(file,'Team,Amount,Date,Note\r\nA,1.5,2026-12-01,=1+2\r\nA,2.5,2026-12-02,plain\r\nB,-3,2026-12-03,-label\r\nA,1.5,2026-12-01,=1+2\r\nC,,2026-12-04,<script>literal</script>\r\n');
+ const source=cli(['materials','add','--conversation',c.id,'--file',file]);
+ const before=cli(['conversations','show','--conversation',c.id]);
+ const hash=bytes=>require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+ const show=id=>cli(['csv','show','--conversation',c.id,'--result',id]);
+ const openCsv=async()=>{await materialsPanel(page,true);await page.getByRole('button',{name:'Preview CSV table csv-workbench.csv',exact:true}).click();await page.waitForFunction(()=>document.querySelectorAll('#csv-table tbody tr').length===5);};
+ const types=async()=>{await page.getByRole('combobox',{name:'Type for column 1 Amount',exact:true}).selectOption('decimal');await page.getByRole('combobox',{name:'Type for column 2 Date',exact:true}).selectOption('date');};
+ const op=async value=>page.locator('#csv-op').selectOption(value);
+ const run=async()=>{
+  await page.locator('#csv-review-open').click();
+  const response=page.waitForResponse(r=>r.url().endsWith('/api/conversations/'+c.id+'/analyses') && r.request().method()==='POST');
+  await page.locator('#csv-run').click();return (await response).json();
+ };
+ const assertTable=async record=>{
+  await page.waitForFunction(()=>document.querySelectorAll('#analysis-table tbody tr').length>0);
+  assert.deepEqual(await page.locator('#analysis-table tbody tr').evaluateAll(rows=>rows.map(r=>[...r.querySelectorAll('td')].map(cell=>cell.textContent))),record.document.table.rows.map(row=>row.values));
+  assert.deepEqual(await page.locator('#analysis-table tbody th').allTextContents(),record.document.table.rows.map(row=>row.source_rows.join(', ')));
+  assert.ok((await page.locator('#analysis-meta').textContent()).includes(record.document.output_sha256));
+ };
+ const exportCopy=async record=>{
+  assert.equal(await page.locator('#analysis-export-download').isDisabled(),true);
+  await page.locator('#analysis-export-preview').click();await page.waitForFunction(()=>!document.getElementById('analysis-export-download').disabled);
+  const preview=cli(['csv','export-preview','--conversation',c.id,'--result',record.id]);
+  assert.equal(await page.locator('#analysis-export-affected .csv-export-cell').count(),preview.escaped_cells);
+  for(const cell of preview.affected){assert.ok((await page.locator('#analysis-export-affected').textContent()).includes(cell.original));assert.ok((await page.locator('#analysis-export-affected').textContent()).includes(cell.exported));}
+  const receiving=page.waitForEvent('download');await page.locator('#analysis-export-download').click();const received=await receiving;
+  const target=path.join(output,'browser-'+record.id+'.csv');await received.saveAs(target);
+  assert.equal(hash(await fs.readFile(target)),preview.csv_sha256);
+  const cliTarget=path.join(output,'cli-'+record.id+'.csv');cli(['csv','export','--conversation',c.id,'--result',record.id,'--format','csv','--confirmation',preview.confirmation,'--out',cliTarget]);
+  assert.deepEqual(await fs.readFile(target),await fs.readFile(cliTarget));return preview;
+ };
+ page.on('request',request=>{if(request.method()==='POST')posts.push(new URL(request.url()).pathname);});
+ await page.reload();await page.getByRole('button',{name:c.title,exact:true}).click();
+ await materialsPanel(page,false);await page.locator('#prompt').fill('Retained provider draft');
+ await openCsv();await page.locator('#csv-review-open').click();assert.equal(await page.locator('#csv-run').isDisabled(),true);
+ await page.locator('#csv-close').click();assert.deepEqual(cli(['conversations','show','--conversation',c.id]),before);
+ checks.push('close before Run writes no result; preview and review leave source and provider draft unchanged');
+ await openCsv();await types();
+ const upgrading=page.waitForResponse(r=>r.url().endsWith('/api/analysis-upgrade') && r.request().method()==='POST');
+ await page.locator('#analysis-upgrade').click();const upgrade=await (await upgrading).json();assert.equal(upgrade.database_version,7);
+ assert.equal(hash(await fs.readFile(path.join(fixtureRoot,'workspace',upgrade.backup))),upgrade.sha256);
+ assert.equal(await page.locator('#prompt').inputValue(),'Retained provider draft');
+ checks.push('explicit schema-five to seven upgrade returns a verified durable backup and preserves the unsent draft');
+ await op('filter');await page.locator('#csv-op-column').selectOption('3');await page.locator('#csv-op-comparison').selectOption('not_empty');await page.locator('#csv-add-step').click();
+ await op('sort');await page.locator('#csv-op-column').selectOption('1');await page.locator('#csv-sort-descending').check();await page.locator('#csv-sort-add').click();
+ await page.locator('#csv-op-column').selectOption('0');await page.locator('#csv-sort-descending').uncheck();await page.locator('#csv-sort-add').click();await page.locator('#csv-add-step').click();
+ await op('deduplicate');await page.locator('#csv-op-columns').fill('0,1,2,3');await page.locator('#csv-add-step').click();
+ await op('group');await page.locator('#csv-op-columns').fill('0');await page.locator('#csv-group-value').selectOption('1');await page.locator('#csv-add-step').click();
+ await page.locator('#csv-chart-kind').selectOption('bar');await page.locator('#csv-chart-x').selectOption('0');await page.locator('#csv-chart-y').selectOption('3');await page.locator('#csv-chart-unit').fill('USD');
+ await page.locator('#csv-review-open').click();assert.match(await page.locator('#csv-review').textContent(),/date/);
+ await page.locator('#csv-chart-unit').fill('EUR');assert.equal(await page.locator('#csv-run').isDisabled(),true);await page.locator('#csv-chart-unit').fill('USD');
+ const grouped=await run();await assertTable(show(grouped.id));
+ assert.deepEqual(grouped.document.summary.steps.map(s=>s.op),['filter','sort','deduplicate','group']);
+ assert.deepEqual(grouped.document.table.headers,['Group: Team','Rows','Valid numbers','Sum','Mean']);
+ const a=grouped.document.table.rows.find(row=>row.values[0]==='A');assert.equal(a.values[1],'2');assert.equal(Number(a.values[3]),4);assert.equal(a.values[4],'2.000000');
+ checks.push('fixed filter, two-key stable sort, selected-column deduplication and typed grouped decimal statistics save one exact immutable result');
+ await page.locator('#analysis-chart-load').click();await page.waitForFunction(()=>document.getElementById('analysis-chart').naturalWidth>0);
+ assert.match(await page.locator('#analysis-chart').getAttribute('src'),/^blob:/);assert.match(await page.locator('#analysis-chart-meta').textContent(),/USD/);
+ for(const width of [320,390,1440]){await page.setViewportSize({width,height:900});const metrics=await page.locator('#analysis-dialog').evaluate(e=>({client:e.clientWidth,scroll:e.scrollWidth}));assert.ok(metrics.scroll<=metrics.client+1,JSON.stringify(metrics));assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
+ await page.screenshot({path:path.join(output,'csv-result.png'),fullPage:true});
+ await exportCopy(grouped);checks.push('actual Chrome renders blob SVG with explicit unit and exact table at 320/390/1440 widths; confirmed CSV bytes match CLI');
+ await page.locator('#analysis-close').click();await page.getByRole('button',{name:'Open CSV result '+grouped.id,exact:true}).click();await assertTable(grouped);await page.locator('#analysis-close').click();
+ await openCsv();await types();
+ let interrupted=null;
+ const routePattern='**/api/conversations/'+c.id+'/analyses';
+ await page.route(routePattern,async route=>{if(route.request().method()!=='POST'){await route.continue();return;}const response=await route.fetch();interrupted=await response.json();await route.abort('connectionreset');});
+ await page.locator('#csv-review-open').click();await page.locator('#csv-run').click();await page.waitForFunction(()=>document.getElementById('csv-status').textContent.includes('unknown'));
+ const pending=await page.evaluate(()=>{const key=Object.keys(sessionStorage).find(key=>key.startsWith('pocketchat.pending-analysis.v1:'));return {key,value:JSON.parse(sessionStorage.getItem(key))};});
+ assert.equal(pending.value.request_id,interrupted.request_id);assert.equal(pending.value.cid,c.id);
+ const postCount=posts.filter(p=>p==='/api/conversations/'+c.id+'/analyses').length;
+ await page.unroute(routePattern);await page.reload();await page.waitForFunction(()=>!document.getElementById('prompt').disabled);await materialsPanel(page,true);
+ await page.locator('#analysis-recover').click();await assertTable(interrupted);
+ assert.equal(posts.filter(p=>p==='/api/conversations/'+c.id+'/analyses').length,postCount);
+ assert.equal(await page.evaluate(key=>sessionStorage.getItem(key),pending.key),null);
+ checks.push('lost POST response after actual commit retains workspace receipt across reload; explicit GET recovery reopens the same result without replay');
+ const escaped=await exportCopy(interrupted);assert.equal(escaped.escaped_cells,3);assert.equal(escaped.affected.some(cell=>cell.original==='-3'),false);assert.equal(escaped.affected.filter(cell=>cell.original==='=1+2').length,2);
+ assert.equal(await page.locator('#analysis-table script').count(),0);checks.push('every formula-like text cell is previewed; declared negative decimal stays numeric; original source and result stay unchanged');
+ await page.locator('#analysis-close').click();await openCsv();await types();await page.getByRole('combobox',{name:'Type for column 3 Note',exact:true}).selectOption('date');
+ const refused=await run();assert.match(refused.error,/row 2, column 4/);await page.waitForFunction(()=>document.getElementById('csv-status').textContent.includes('No result was saved'));
+ assert.equal(cli(['csv','list','--conversation',c.id]).items.length,2);
+ for(const width of [320,390,1440]){await page.setViewportSize({width,height:900});const metrics=await page.locator('#csv-dialog').evaluate(e=>({client:e.clientWidth,scroll:e.scrollWidth}));assert.ok(metrics.scroll<=metrics.client+1,JSON.stringify(metrics));}
+ await page.locator('#csv-close').focus();await page.keyboard.press('Escape');await page.locator('#csv-dialog').waitFor({state:'hidden'});
+ await page.keyboard.press('Escape');await page.locator('#materials-panel').waitFor({state:'hidden'});assert.equal(await page.locator('#prompt').inputValue(),'Retained provider draft');
+ assert.deepEqual(cli(['csv','show','--conversation',c.id,'--result',grouped.id]),grouped);
+ checks.push('named invalid date location refuses atomic save; keyboard Escape closes the temporary recipe; saved history and unsent draft survive');
+ await fs.writeFile(path.join(output,'csv-records.json'),JSON.stringify({grouped,interrupted,escaped,refused,upgrade},null,2));
+ return {checks,conversation:c.id,source_id:source.id,source_sha256:source.sha256,result_ids:[grouped.id,interrupted.id],posts};
+}
+
+async function analysisReportAcceptance(page,cli,fixtureRoot) {
+ const {createHash}=require('node:crypto'),hash=value=>createHash('sha256').update(value).digest('hex');
+ const seed=JSON.parse(await fs.readFile(path.join(fixtureRoot,'seeded.json'),'utf8')),cid=seed.conversation_id,record=seed.analysis,checks=[],exports=[],versions=[],posts=[];
+ const show=()=>cli(['conversations','show','--conversation',cid]);
+ const read=async suffix=>{const response=await page.request.get(new URL('/api/conversations/'+cid+suffix,page.url()).href);assert.equal(response.status(),200);return response.json();};
+ const artifact=id=>read('/artifacts/'+id+'/view');
+ const card=id=>page.locator('#artifacts > .artifact').nth(show().artifacts.findIndex(a=>a.id===id));
+ const inspect=async id=>{await materialsPanel(page,true);await card(id).getByRole('button',{name:'Preview',exact:true}).click();await page.locator('#report-document-open').click();await page.locator('#report-document').waitFor({state:'visible'});return read('/artifacts/'+id+'/document');};
+ const finish=async count=>{await page.waitForFunction(()=>!document.getElementById('prompt').disabled && document.getElementById('stop').hidden,{},{timeout:20000});assert.equal(show().artifacts.length,count);};
+ const preview=async(prompt,explicit)=>{
+  await materialsPanel(page,false);await page.locator('#prompt').fill(prompt);await page.locator('#send').click();await page.locator('#context-preview').waitFor({state:'visible'});
+  const payload=JSON.parse(await page.locator('#context-payload').textContent()),message=(payload.messages || payload.input).at(-1).content,envelope=JSON.parse(message.split('\n').slice(1).join('\n'));
+  assert.deepEqual(envelope.analysis_results.map(item=>item.document),[record.document]);assert.equal(envelope.analysis_results[0].reference.analysis_id,record.id);
+  assert.equal(envelope.sources.some(source=>source.id===seed.csv_source_id),false);assert.match(await page.locator('#context-analyses').textContent(),explicit?/Explicitly selected/:/Inherited/);
+  assert.equal(await page.locator('#context-analyses table').count(),1);assert.equal(await page.locator('#consent').isChecked(),false);
+  await page.locator('#close-context-preview').click();await page.locator('#consent').check();return envelope;
+ };
+ const submit=async count=>{const accepted=page.waitForResponse(r=>r.url().endsWith('/confirmed') && r.request().method()==='POST');await page.locator('#send').click();assert.ok([200,202].includes((await accepted).status()));await finish(count);};
+ const splice=(text,block,replacement)=>Array.from(text).slice(0,block.start).join('')+replacement+Array.from(text).slice(block.end).join('');
+ page.on('request',request=>{if(request.method()==='POST')posts.push(new URL(request.url()).pathname);});
+ await page.waitForFunction(()=>!document.getElementById('prompt').disabled);assert.equal((await page.request.get(new URL('/api/bootstrap',page.url()).href).then(r=>r.json())).database_version,7);
+ await page.locator('#prompt').fill('Report exact totals and retain missing owner.');await materialsPanel(page,true);
+ await page.locator('#sources .source').filter({hasText:'progress.md'}).locator('input').check();
+ await page.getByRole('button',{name:'Use CSV result '+record.id+' in report',exact:true}).click();
+ await page.locator('#report-analyses').waitFor({state:'visible'});
+ assert.equal(await page.locator('#prompt').inputValue(),'Report exact totals and retain missing owner.');assert.equal(await page.locator('#report-toggle').getAttribute('aria-pressed'),'true');
+ assert.equal(posts.length,0);assert.equal(await page.locator('#analysis-report-upgrade').isVisible(),true);
+ const upgraded=page.waitForResponse(r=>r.url().endsWith('/api/analysis-report-upgrade') && r.request().method()==='POST');await page.locator('#analysis-report-upgrade').click();const upgrade=await (await upgraded).json();assert.equal(upgrade.database_version,8);assert.equal(upgrade.upgraded,true);
+ assert.ok(upgrade.backup);assert.match(upgrade.sha256,/^[a-f0-9]{64}$/);checks.push('historical owned result selected explicitly without sending; prompt and separately selected brief retained; verified-backup seven-to-eight upgrade is deliberate');
+ await preview('Report exact totals and retain missing owner.',true);
+ let dropped=false,wire,confirmation;const confirmed='**/api/conversations/'+cid+'/confirmed';
+ await page.route(confirmed,async route=>{if(dropped){await route.continue();return;}dropped=true;const body=route.request().postDataJSON();wire=body.message;confirmation=body.confirmation;await route.fetch({maxRetries:0});await route.abort('failed');});
+ await page.locator('#send').click();await page.getByRole('button',{name:'Recover request',exact:true}).waitFor();
+ await page.reload();await page.getByRole('button',{name:'Recover request',exact:true}).waitFor();
+ const pending=await page.evaluate(()=>JSON.parse(sessionStorage.getItem(Object.keys(sessionStorage).find(key=>key.startsWith('pocketchat.pending-request.v2:')))));
+ assert.deepEqual(pending.body,wire);assert.equal(pending.confirmation,confirmation);await page.getByRole('button',{name:'Recover request',exact:true}).click();await finish(1);await page.unroute(confirmed);
+ const first=await artifact(show().artifacts[0].id);versions.push(first);assert.equal(first.analysis_refs[0].analysis_id,record.id);
+ assert.equal(cli(['runs','show','--run',first.run_id]).request_id,wire.request_id);checks.push('full immutable document is previewed without raw CSV; lost confirmed response survives reload and recovers the original request receipt');
+ await inspect(first.id);await page.locator('#report-review-open').click();await page.locator('#report-review').waitFor({state:'visible'});
+ assert.equal(await page.locator('#report-review table').count(),1);assert.match(await page.locator('#report-review').textContent(),/30.30/);assert.match(await page.locator('#report-review').textContent(),/20.00/);
+ assert.equal(await page.locator('#report-review input').count(),5);await page.locator('#report-review input').first().check();assert.match(await page.locator('#report-review-status').textContent(),/1 of 5/);
+ await page.locator('#close-preview').click();await inspect(first.id);await page.locator('#report-review-open').click();await page.locator('#report-review input').first().waitFor({state:'visible'});assert.equal(await page.locator('#report-review input:checked').count(),0);
+ await page.locator('#close-preview').click();checks.push('saved report fact review shows exact known decimal totals and result lineage separately from five temporary manual checklist marks');
+ for(const [index,prompt] of ['Clarify the exact deduplicated scope.','State both exact decimal totals.'].entries()){
+  const before=versions.at(-1),model=await inspect(before.id),block=model.blocks.find(block=>block.text.startsWith('A total'));assert.ok(block);
+  await page.getByRole('button',{name:'Revise this block '+block.id+' in report version '+before.id,exact:true}).click();
+  if(index===0)await page.getByRole('button',{name:'Remove CSV result '+record.id+' from this draft',exact:true}).click();
+  const envelope=await preview(prompt,false);assert.equal(envelope.report_target.descriptor.version_id,before.id);await submit(index+2);
+  const after=await artifact(show().artifacts[0].id),run=cli(['runs','show','--run',after.run_id]);assert.equal(after.content,splice(before.content,block,run.reply));assert.deepEqual(after.analysis_refs,first.analysis_refs);assert.deepEqual(await artifact(before.id),before);versions.push(after);
+ }
+ checks.push('two browser block revisions inherit the exact result without explicit reselection and preserve all report bytes outside each selected block plus both earlier versions');
+ for(const saved of versions){
+  await materialsPanel(page,true);for(const [label,format] of [['Markdown','md'],['Word','docx']]){
+   const event=page.waitForEvent('download');await card(saved.id).getByRole('button',{name:label,exact:true}).click();const download=await event,file=path.join(output,saved.id+'-browser.'+format);await download.saveAs(file);const bytes=await fs.readFile(file);
+   const cliFile=path.join(output,saved.id+'-cli.'+format);cli(['export','--conversation',cid,'--version',saved.id,'--format',format,'--out',cliFile]);
+   if(format==='md'){assert.deepEqual(bytes,await fs.readFile(cliFile));assert.ok(bytes.toString('utf8').includes(record.id));assert.ok(bytes.toString('utf8').includes(record.document.output_sha256));assert.match(bytes.toString('utf8'),/30.30/);}
+   else execFileSync(python,['-c',"import sys,zipfile; a=zipfile.ZipFile(sys.argv[1]); b=zipfile.ZipFile(sys.argv[2]); assert a.namelist()==b.namelist(); assert all(a.read(n)==b.read(n) for n in a.namelist())",file,cliFile],{cwd:root,timeout:15000});
+   exports.push({version_id:saved.id,format,sha256:hash(bytes),bytes:bytes.length});
+  }
+ }
+ checks.push('all three saved versions download as Markdown and editable Word; actual browser files cross-check CLI exports and immutable result provenance');
+ const latest=versions.at(-1);await inspect(latest.id);await page.locator('#report-review-open').click();await page.locator('#report-review table').waitFor({state:'visible'});
+ for(const width of [320,390,1440]){await page.setViewportSize({width,height:950});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);const metrics=await page.locator('#report-preview').evaluate(e=>({client:e.clientWidth,scroll:e.scrollWidth}));assert.ok(metrics.scroll<=metrics.client+1,JSON.stringify(metrics));}
+ await page.screenshot({path:path.join(output,'analysis-report-review.png'),fullPage:true});await page.locator('#close-preview').click();await materialsPanel(page,false);
+ await page.locator('#archive').click();await page.waitForFunction(()=>document.getElementById('archive').textContent==='Restore');await materialsPanel(page,true);assert.equal(await page.locator('#analyses .analysis-report-select:enabled').count(),0);await page.getByRole('button',{name:'Open CSV result '+record.id,exact:true}).click();await page.locator('#analysis-table table').waitFor({state:'visible'});assert.equal(await page.locator('#analysis-use-report').isDisabled(),true);assert.equal(await page.locator('#analysis-table table').count(),1);await page.locator('#analysis-close').click();await materialsPanel(page,false);await page.locator('#archive').click();await page.waitForFunction(()=>document.getElementById('archive').textContent==='Archive' && !document.getElementById('prompt').disabled);
+ await page.reload();await page.waitForFunction(()=>!document.getElementById('prompt').disabled);assert.equal(show().artifacts.length,3);
+ checks.push('320/390/1440 layouts contain the exact table; archive disables result selection while preserving read/export; page reload retains all report/result identities');
+ await fs.writeFile(path.join(output,'analysis-report-records.json'),JSON.stringify({seed,upgrade,versions,wire,confirmation},null,2));
+ return {mode:'analysis-report',checks,exports,conversation_id:cid,result_id:record.id,versions:versions.map(a=>a.id),posts,external_provider_requests:0,stub_calls:null};
+}
+
 async function browserAcceptance() {
  const composerOnly=process.env.OFFICE_COMPOSER_ONLY==='1';
  const layoutOnly=process.env.OFFICE_LAYOUT_ONLY==='1';
@@ -1980,6 +2733,10 @@ async function browserAcceptance() {
  const docxOnly=process.env.OFFICE_DOCX_STRUCTURE_ONLY==='1';
  const targetOnly=process.env.OFFICE_REPORT_TARGET_ONLY==='1';
  const writingOnly=process.env.OFFICE_WRITING_ONLY==='1';
+ const factReviewOnly=process.env.OFFICE_FACT_REVIEW_ONLY==='1';
+ const csvOnly=process.env.OFFICE_CSV_PREVIEW_ONLY==='1';
+ const csvWorkbenchOnly=process.env.OFFICE_CSV_WORKBENCH_ONLY==='1';
+ const analysisReportOnly=process.env.OFFICE_ANALYSIS_REPORT_ONLY==='1';
  const targetServer="import json,sys,threading,time\nfrom pathlib import Path\nfrom http.server import BaseHTTPRequestHandler,ThreadingHTTPServer\nfrom pocketchat.config import load_config,profile_config\nfrom pocketchat.office import OfficeWorkspace\nfrom pocketchat.office_web import create_server\nfrom pocketchat.office_backup import snapshot\nroot=Path(sys.argv[1]).resolve();root.mkdir(mode=0o700)\nclass Provider(BaseHTTPRequestHandler):\n def log_message(self,*args): pass\n def do_POST(self):\n  data=json.loads(self.rfile.read(int(self.headers['Content-Length'])))\n  provider.requests.append(data)\n  envelope=json.loads(data['messages'][-1]['content'].split('\\n',1)[1]);prompt=envelope['request']\n  if prompt=='Target cancel':\n   (root/'cancel.started').touch()\n   deadline=time.monotonic()+12\n   while not (root/'cancel.release').exists() and time.monotonic()<deadline: time.sleep(.02)\n  if prompt=='Target failure':\n   self.send_response(500);self.send_header('Content-Length','0');self.end_headers();return\n  fragments={'CLI targeted':'CLI replacement \u5468\u62a5 [S1].\\r\\n','Browser targeted':'Browser replacement \ud83d\ude42 [S1].\\r\\n','Target cancel':'Cancelled fragment [S1].\\r\\n'}\n  if prompt not in fragments: raise AssertionError('Unexpected provider call: '+prompt)\n  text=fragments[prompt]\n  body=json.dumps({'choices':[{'message':{'role':'assistant','content':text},'finish_reason':'stop'}],'model':'offline-fixture','usage':{'prompt_tokens':50,'completion_tokens':8}}).encode()\n  self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(body)));self.end_headers()\n  try:self.wfile.write(body)\n  except (BrokenPipeError,ConnectionResetError):pass\nprovider=ThreadingHTTPServer(('127.0.0.1',0),Provider);provider.requests=[]\nthreading.Thread(target=provider.serve_forever,daemon=True).start()\nconfig=profile_config(load_config(Path('examples/config.json')))\nconfig.update(model='offline-fixture',base_url='http://127.0.0.1:%d/v1'%provider.server_port,requires_api_key=False,timeout_seconds=15,max_context_chars=60000)\napp=OfficeWorkspace(root/'workspace',config)\ncid=app.store.create('Targeted report fixture')['id']\nsource=app.store.add_source(cid,'evidence.md','Owned evidence citation remains [S1].')\noriginal='# Original \u5468\u62a5\\r\\n\\r\\nKeep \ud83d\udc4b [S1].\\r\\n\\r\\nChange this block.\\r\\n\\r\\nKeep final citation [S1].\\r\\n'\npayload=dict(prompt='Seed report',intent='report',source_ids=[source['id']],revision_id=None)\npayload['wire']=dict(payload)\nrun=app.store.begin(cid,'target-seed',payload);app.store.finish(run['id'],'completed',original,None)\naid=app.store.get(cid)['artifacts'][0]['id']\n(root/'seeded.json').write_text(json.dumps(dict(conversation_id=cid,source_id=source['id'],artifact=app.store.artifact(cid,aid))))\n(root/'baseline.json').write_bytes(snapshot(app.store))\nserver=create_server(app)\nprint(json.dumps(dict(origin=server.origin,token=server.bootstrap_token,fixture=True)),flush=True)\ntry:server.serve_forever(poll_interval=.01)\nexcept KeyboardInterrupt:pass\nfinally:\n server.server_close();app.close();provider.shutdown();provider.server_close()\n (root/'provider-requests.json').write_text(json.dumps(provider.requests,indent=2))\n";
  const {chromium} = require('playwright');
  if (!output) throw new Error('Set OFFICE_OUTPUT to an existing private evidence directory.');
@@ -2008,7 +2765,41 @@ async function browserAcceptance() {
   ' server.server_close(); app.close()',
   " (root/'provider-attempts.json').write_text(json.dumps(adapter.calls))",
  ].join('\n');
- const server = spawn(python, targetOnly ? ['-u','-c',targetServer,fixtureRoot] : docxOnly ? ['-u','-c',docxServer,fixtureRoot] : ['examples/office-demo.py', '--output', fixtureRoot, ...(remainingOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly ? ['--acceptance'] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
+ const analysisReportServer=[
+  'import json,sys',
+  'from pathlib import Path',
+  'from pocketchat.config import load_config,profile_config',
+  'from pocketchat.office import OfficeWorkspace',
+  'from pocketchat.office_web import create_server',
+  'from pocketchat.office_service import dispatch',
+  'from tests.test_office_analysis_store import T01',
+  'from tests.test_session import FakeContextAdapter,text_response',
+  'root=Path(sys.argv[1]).resolve();root.mkdir(mode=0o700)',
+  'responses=["# CSV report\\n\\nA total 30.30 USD; B total 20.00 USD. [A1]\\n\\nOwner unassigned. [S1]\\n", "A total 30.30 USD; B total 20.00 USD; scoped to the deduplicated rows. [A1]\\n", "A total 30.30 USD; B total 20.00 USD; both totals use exact decimal values. [A1]\\n"]',
+  'adapter=FakeContextAdapter([text_response(text) for text in responses])',
+  "config=profile_config(load_config(Path('examples/config.json')))",
+  "config.update(model='offline-fixture',base_url='http://127.0.0.1:9/v1',requires_api_key=False,provider_adapter=adapter,max_context_chars=1000000)",
+  "app=OfficeWorkspace(root/'workspace',config)",
+  "cid=app.store.create('CSV result report fixture')['id']",
+  "source=app.store.add_source(cid,'numbers.csv',T01)",
+  "material=app.store.add_source(cid,'progress.md','Project CEDAR-47 has 12 completed items. Owner unassigned.')",
+  "dispatch(app,'/api/analysis-upgrade','POST',{})",
+  "body=dict(request_id='browser-report-calculation',source_id=source['id'],selection=dict(source_sha256=source['sha256'],columns=[0,1],row_start=1,row_end=6),types=['text','decimal'],steps=[dict(op='deduplicate',columns=[0,1]),dict(op='group',columns=[0],value_column=1)],chart=dict(kind='bar',x=0,y=3,unit='USD'))",
+  "analysis=dispatch(app,'/api/conversations/'+cid+'/analyses','POST',body)[1]",
+  "newer=dict(body,request_id='browser-newer-result',steps=[],chart=None)",
+  "dispatch(app,'/api/conversations/'+cid+'/analyses','POST',newer)",
+  "(root/'seeded.json').write_text(json.dumps(dict(conversation_id=cid,csv_source_id=source['id'],material_id=material['id'],analysis=analysis)))",
+  'server=create_server(app)',
+  'print(json.dumps(dict(origin=server.origin,token=server.bootstrap_token,fixture=True)),flush=True)',
+  'try:',
+  ' server.serve_forever(poll_interval=0.01)',
+  'except KeyboardInterrupt:',
+  ' pass',
+  'finally:',
+  ' server.server_close();app.close()',
+  " (root/'stub-calls.json').write_text(json.dumps(adapter.calls))",
+ ].join('\n');
+ const server = spawn(python, analysisReportOnly ? ['-u','-c',analysisReportServer,fixtureRoot] : targetOnly ? ['-u','-c',targetServer,fixtureRoot] : (docxOnly || factReviewOnly || csvOnly || csvWorkbenchOnly) ? ['-u','-c',docxServer,fixtureRoot] : ['examples/office-demo.py', '--output', fixtureRoot, ...(remainingOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly || factReviewOnly ? ['--acceptance'] : [])], {cwd: root, stdio: ['ignore', 'pipe', 'pipe']});
  const serverErrors=[];server.stderr.on('data',chunk=>serverErrors.push(String(chunk)));
  let browser;
  try {
@@ -2032,21 +2823,28 @@ async function browserAcceptance() {
    assert.equal(cli([...args, '--confirm', preview.confirmation]).id, done.id);
    return done;
   };
-  if (writingOnly || targetOnly || docxOnly || documentOnly || remainingOnly || reverseOnly || previewOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly) {
+  if (analysisReportOnly || writingOnly || targetOnly || docxOnly || documentOnly || remainingOnly || reverseOnly || previewOnly || usabilityOnly || layoutOnly || reviewOnly || composerOnly || factReviewOnly || csvOnly || csvWorkbenchOnly) {
    browser = await chromium.launch({headless:true,channel:'chrome'});
    const page = await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
    const errors=[];page.on('pageerror',error=>errors.push(error.message));
-   if(writingOnly || targetOnly || documentOnly || docxOnly)await fs.writeFile(path.join(output,'runtime.json'),JSON.stringify({node:process.version,chrome:browser.version(),channel:'chrome',python},null,2));
+   if(analysisReportOnly || writingOnly || targetOnly || documentOnly || docxOnly || factReviewOnly || csvOnly || csvWorkbenchOnly)await fs.writeFile(path.join(output,'runtime.json'),JSON.stringify({node:process.version,chrome:browser.version(),channel:'chrome',python},null,2));
    await page.goto(launch.origin+'/#'+launch.token);
    await page.waitForFunction(() => document.getElementById('model').textContent === 'offline-fixture');
    let result,filename;
-   if(writingOnly){result=await writingBriefAcceptance(page,cli,send,fixtureRoot);filename='writing-brief-result.json';}
+   if(analysisReportOnly){
+    try{result=await analysisReportAcceptance(page,cli,fixtureRoot);filename='analysis-report-result.json';}
+    catch(error){await page.screenshot({path:path.join(output,'analysis-report-error.png'),fullPage:true});await fs.writeFile(path.join(output,'analysis-report-error.txt'),await page.locator('body').innerText());throw error;}
+   }
+   else if(csvWorkbenchOnly){result=await csvWorkbenchAcceptance(page,cli,fixtureRoot);filename='csv-workbench-result.json';}
+   else if(csvOnly){result=await csvPreviewAcceptance(page,cli,fixtureRoot);filename='csv-preview-result.json';}
+   else if(writingOnly){result=await writingBriefAcceptance(page,cli,send,fixtureRoot);filename='writing-brief-result.json';}
    else if(targetOnly){result=await reportTargetAcceptance(page,cli,send,fixtureRoot);filename='report-target-result.json';}
    else if(docxOnly){result=await docxStructureAcceptance(page,cli,fixtureRoot);filename='docx-structure-result.json';}
    else if(documentOnly){result=await reportDocumentAcceptance(page,cli,send);filename='report-document-result.json';}
    else if(previewOnly){result=await reportPreviewAcceptance(page,cli,send);filename='report-preview-result.json';}
    else if(composerOnly){result=await composerAcceptance(page,cli,fixtureRoot);filename='composer-result.json';}
    else if(reviewOnly){result=await layoutReviewAcceptance(page);filename='layout-review-result.json';}
+   else if(factReviewOnly){result=await factReviewAcceptance(page,cli,fixtureRoot);filename='fact-review-result.json';}
    else if(layoutOnly){result=await layoutAcceptance(page,cli);filename='layout-result.json';}
    else if(usabilityOnly){result=await usabilityAcceptance(page,cli);filename='usability-result.json';}
    else if(reverseOnly){result=await reverseExportAcceptance(page,cli);filename='p1-reverse-export-result.json';}
@@ -2190,7 +2988,13 @@ async function browserAcceptance() {
   if (browser) await browser.close();
   if (server.exitCode === null) {server.kill('SIGINT'); await Promise.race([once(server, 'exit'), new Promise(resolve => setTimeout(resolve, 5000))]);}
   if (server.exitCode === null) {server.kill('SIGTERM'); await once(server, 'exit');}
-  if(targetOnly || documentOnly || docxOnly)await fs.writeFile(path.join(output,'fixture.stderr'),serverErrors.join(''));
+  if(analysisReportOnly || targetOnly || documentOnly || docxOnly)await fs.writeFile(path.join(output,'fixture.stderr'),serverErrors.join(''));
+  if(analysisReportOnly){
+   const calls=JSON.parse(await fs.readFile(path.join(fixtureRoot,'stub-calls.json'),'utf8'));
+   const filename=path.join(output,'analysis-report-result.json'),result=await fs.readFile(filename,'utf8').then(JSON.parse,()=>null);
+   if(result){assert.equal(calls.length,3,'Only the initial report and two deliberate block revisions call the local stub.');result.stub_calls=calls.length;await fs.writeFile(filename,JSON.stringify(result,null,2));}
+   console.log(JSON.stringify({mode:'analysis-report-stub-readback',calls:calls.length,external_provider_requests:0}));
+  }
   if(targetOnly && await fs.stat(path.join(fixtureRoot,'provider-requests.json')).then(()=>true,()=>false)){
    const requests=JSON.parse(await fs.readFile(path.join(fixtureRoot,'provider-requests.json'),'utf8'));
    const prompts=requests.map(r=>JSON.parse(r.messages.at(-1).content.split('\n').slice(1).join('\n')).request);
@@ -2198,13 +3002,13 @@ async function browserAcceptance() {
    if(result){assert.deepEqual(prompts,['CLI targeted','Browser targeted','Target failure','Target cancel'],'Exactly two replacement calls and two explicit failure/cancel calls.');result.provider_requests=requests.length;await fs.writeFile(filename,JSON.stringify(result,null,2));}
    console.log(JSON.stringify({mode:'report-target-provider-readback',requests:requests.length,expected:4}));
   }
-  if(docxOnly){
+  if(docxOnly || csvWorkbenchOnly){
    const attempts=JSON.parse(await fs.readFile(path.join(fixtureRoot,'provider-attempts.json'),'utf8'));
    assert.deepEqual(attempts,[],'No provider request, including synthetic setup, is allowed.');
-   const filename=path.join(output,'docx-structure-result.json');
+   const filename=path.join(output,csvWorkbenchOnly?'csv-workbench-result.json':'docx-structure-result.json');
    const result=await fs.readFile(filename,'utf8').then(JSON.parse,()=>null);
    if(result){result.provider_requests=attempts.length;await fs.writeFile(filename,JSON.stringify(result,null,2));}
-   console.log(JSON.stringify({mode:'docx-structure-provider-readback',requests:attempts.length,expected:0}));
+   console.log(JSON.stringify({mode:csvWorkbenchOnly?'csv-workbench-provider-readback':'docx-structure-provider-readback',requests:attempts.length,expected:0}));
   }
   if((previewOnly || documentOnly) && await fs.stat(path.join(fixtureRoot,'provider-requests.json')).then(()=>true,()=>false)){
    const requests=JSON.parse(await fs.readFile(path.join(fixtureRoot,'provider-requests.json'),'utf8'));

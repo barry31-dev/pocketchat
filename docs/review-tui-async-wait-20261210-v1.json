@@ -1,0 +1,36 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "paths": [
+    "docs/handovers/2026-12-10-tui-async-wait.md",
+    "docs/review-tui-async-wait-20261210-v1.json",
+    "tests/test_agent.py"
+  ],
+  "categories": ["python-tools", "docs"],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 1,
+  "round_decision": "review",
+  "round_scope": "full",
+  "findings": [],
+  "changed_paths": [
+    "docs/handovers/2026-12-10-tui-async-wait.md",
+    "docs/review-tui-async-wait-20261210-v1.json",
+    "tests/test_agent.py"
+  ],
+  "commit_or_candidate_sha": "self",
+  "reviewed_evidence": [
+    "C: the source commit f437c38efa4bfc367dfec53ef1ada426a4a3efec adds self._wait_for_tui_idle(tui) in the async TUI key-path test; its unrelated unittest.mock import cleanup and docs/review-tui-cleanup-v1.json were intentionally excluded.",
+    "C: the existing _wait_for_tui_idle helper joins the TUI worker and asserts that busy is settled before TemporaryDirectory cleanup.",
+    "V: a temporary bounded regression probe without the wait failed because the worker was still alive; the probe was removed and only the requested wait call remains.",
+    "V: python3 -m unittest tests.test_agent.AgentCommandTests.test_tui_real_terminal_enter_sends_but_raw_ctrl_j_does_not -v passed, exit 0.",
+    "V: python3 -m unittest tests.test_agent -q passed 95 tests, exit 0.",
+    "V: python3 -m unittest discover -s tests -v passed 2141 tests with 30 skipped, exit 0, on macOS CPython 3.9.6.",
+    "V: uvx ruff==0.17.3 check --select E9,F pocketchat tests passed, exit 0.",
+    "V: uv run --no-project --with build python -m build produced pocketchat-1.2.0.tar.gz and pocketchat-1.2.0-py3-none-any.whl, exit 0; existing setuptools license deprecation warnings were emitted.",
+    "R: fresh-context review of the uncommitted diff found no actionable regressions and confirmed the wait only synchronizes the existing async worker; the reviewer sandbox could not bind the local HTTP fixture socket, so its targeted execution was not evidence.",
+    "V: git diff --check passed and the final uncommitted implementation diff contains one insertion in tests/test_agent.py."
+  ],
+  "unverified_scope": "This test-only change was not run on Linux or Windows, and exact-candidate CI and merged-main readback remain unverified. No provider quality, release, tag, package-index upload or profile_explain behavior is claimed.",
+  "review_status": "approved-no-actionable-findings",
+  "ready_for_integration": true
+}

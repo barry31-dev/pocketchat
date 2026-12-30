@@ -311,6 +311,7 @@ class Session:
             "max_context_chars": self.config["max_context_chars"],
             "api_key_env": self.config["api_key_env"],
             "provider_adapter": self.provider_adapter.name,
+            "wire_api": self.config.get("wire_api", "chat"),
             "reasoning_effort": self.config.get("reasoning_effort") or "",
             "retry_max_attempts": _attempt_budget(
                 self.config, "retry_max_attempts", 1),
@@ -818,7 +819,7 @@ class Session:
             if isinstance(ttft, int) and ttft >= 0:
                 payload["time_to_first_token_ms"] = ttft
             for key in ("first_delta_kind", "time_to_first_reasoning_ms",
-                        "time_to_first_content_ms"):
+                        "time_to_first_content_ms", "response_model", "response_id"):
                 if key in response:
                     payload[key] = response[key]
             self.recorder.append("model.response.completed", payload)

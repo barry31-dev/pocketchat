@@ -96,11 +96,14 @@ class OfficeStore:
             self.db.row_factory = sqlite3.Row
             os.chmod(self.root / 'office.sqlite', 0o600)
             version = self.db.execute('PRAGMA user_version').fetchone()[0]
-            if version not in (0, 2, 3, 4, 5, 6) or (version == 0 and not database_new):
+            if version not in (0, 2, 3, 4, 5, 6, 7, 8) or (version == 0 and not database_new):
                 raise OfficeError('Unsupported office workspace version.')
-            if version in (5, 6):
+            if version in (5, 6, 7, 8):
                 from .office_context import read_project_metadata
                 read_project_metadata(self)
+            if version in (7, 8):
+                from .office_analysis_store import require_analysis_schema
+                require_analysis_schema(self)
             self.db.executescript('''
                 CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY, title TEXT, created REAL, archived INTEGER NOT NULL DEFAULT 0);
                 CREATE TABLE IF NOT EXISTS sources(id TEXT PRIMARY KEY, cid TEXT, name TEXT, text TEXT, sha256 TEXT);
@@ -182,8 +185,13 @@ class OfficeStore:
             self._row('conversations', state['current'])
         def draft(cid, value, pending=False):
             fields = {'prompt','intent','source_ids','revision_id'} | ({'request_id','consent'} if pending else set())
-            if not isinstance(value, dict) or set(value) not in (fields, fields | {'branch_from'}):
+            if not isinstance(value, dict) or set(value) not in (fields, fields | {'branch_from'}, fields | {'analysis_refs'}):
                 raise OfficeError('Invalid CLI draft.')
+            if 'analysis_refs' in value:
+                from .office_analysis_report import resolve_references
+                if cid == 'new' or value.get('intent') != 'report':
+                    raise OfficeError('Only owned report drafts can select analysis results.')
+                resolve_references(self, cid, value['analysis_refs'])
             prompt = value['prompt']
             if not isinstance(prompt, str): raise OfficeError('Invalid CLI draft text.')
             try: prompt_size=len(prompt.encode('utf-8'))
@@ -308,6 +316,8 @@ class OfficeStore:
             c['messages'] = [dict(r, id=str(r['id'])) for r in self.db.execute('SELECT id,role,content,run_id FROM messages WHERE cid=? ORDER BY id', (cid,))]
             c['artifacts'] = [dict(r) for r in self.db.execute('SELECT id,run_id,predecessor,created FROM artifacts WHERE cid=? ORDER BY rowid DESC', (cid,))]
             c['runs'] = [dict(r) for r in self.db.execute('SELECT id,status,error,created FROM runs WHERE cid=? ORDER BY rowid DESC LIMIT 20', (cid,))]
+            from .office_analysis_store import analysis_list
+            c['analyses'] = analysis_list(self, cid)
             c['active_run_ids'] = self.context_runs(cid)
             c['chat_run_ids'] = [r['id'] for r in self.db.execute(
                 "SELECT id,payload FROM runs WHERE cid=? AND status='completed' ORDER BY rowid", (cid,))
@@ -386,6 +396,30 @@ class OfficeStore:
             if row['cid'] != cid:
                 raise OfficeError('Report not found in this conversation.', 404)
             row['sources'] = json.loads(row['sources'])
+            if self.db.execute('PRAGMA user_version').fetchone()[0] == 8:
+                run = self._row('runs', row['run_id'])
+                if run['cid'] != cid or run['status'] != 'completed':
+                    raise OfficeError('Report result references do not match the completed request.')
+                payload = json.loads(run['payload'])
+                if payload.get('intent') != 'report' or row['predecessor'] != payload.get('revision_id'):
+                    raise OfficeError('Report identity does not match its saved request.', 409)
+                from .office_analysis_report import RawReportReader, report_context, validate_request
+                results = validate_request(self, cid, payload, before_run=run['id'])
+                if results is not None:
+                    row['analysis_refs'] = [item['reference'] for item in results]
+                    expected_sources = [dict(id=sid, name=self.source(cid, sid)['name'],
+                        sha256=self.source(cid, sid)['sha256'], citation=self.citation(cid, sid))
+                        for sid in payload['source_ids']]
+                    expected_content = run['reply']
+                    if 'report_target' in payload:
+                        from .office_report_revision import assemble_report
+                        expected_content = assemble_report(RawReportReader(self), cid, payload['revision_id'],
+                                                           payload['report_target'], run['reply'])
+                    saved_context = self.db.execute(
+                        "SELECT context FROM messages WHERE run_id=? AND role='user'", (run['id'],)).fetchall()
+                    if (row['content'] != expected_content or row['sources'] != expected_sources or
+                            len(saved_context) != 1 or saved_context[0][0] != report_context(self, cid, payload)):
+                        raise OfficeError('Report content or provenance does not match its saved request.', 409)
             return row
 
     def receipt(self, cid, request_id, wire):
@@ -415,11 +449,16 @@ class OfficeStore:
                     raise OfficeError('Request ID is already bound to different content.', 409)
                 return dict(old)
             self.writable(cid)
+            version = self.db.execute('PRAGMA user_version').fetchone()[0]
+            if ('analysis_refs' in payload or version == 8 and payload.get('intent') == 'report' or
+                    isinstance(payload.get('wire'), dict) and 'analysis_refs' in payload['wire']):
+                from .office_analysis_report import validate_request
+                validate_request(self, cid, payload)
             if 'report_target' in payload:
-                if self.db.execute('PRAGMA user_version').fetchone()[0] != 6:
+                if self.db.execute('PRAGMA user_version').fetchone()[0] not in (6, 7, 8):
                     raise OfficeError('Explicit verified-backup upgrade is required for report targets.', 409)
                 required = {'prompt', 'intent', 'source_ids', 'revision_id', 'wire', 'report_target'}
-                optional = {'confirmation', 'model_snapshot', 'history_run_ids', 'prepared_context'}
+                optional = {'confirmation', 'model_snapshot', 'history_run_ids', 'prepared_context', 'analysis_refs'}
                 if not required <= set(payload) <= required | optional:
                     raise OfficeError('Invalid report target request fields.')
                 if (payload.get('intent') != 'report' or payload.get('revision_id') is None or
@@ -433,7 +472,8 @@ class OfficeStore:
                 for sid in ids:
                     self.source(cid, sid)
                 wire = payload.get('wire')
-                if (not isinstance(wire, dict) or set(wire) != required - {'wire'} or
+                if (not isinstance(wire, dict) or set(wire) != (required - {'wire'}) |
+                        ({'analysis_refs'} if 'analysis_refs' in wire else set()) or
                         wire['report_target'] != payload['report_target'] or
                         wire['prompt'] != payload['prompt'] or
                         wire.get('revision_id') != payload['revision_id'] or
@@ -482,9 +522,13 @@ class OfficeStore:
                 status, reply, error = 'cancelled', '', 'Stopped by the user.'
             p = json.loads(r['payload'])
             if status == 'completed':
+                if ('analysis_refs' in p or self.db.execute('PRAGMA user_version').fetchone()[0] == 8 and
+                        p.get('intent') == 'report'):
+                    from .office_analysis_report import validate_request
+                    validate_request(self, r['cid'], p, before_run=rid)
                 content = reply
                 if 'report_target' in p:
-                    if self.db.execute('PRAGMA user_version').fetchone()[0] != 6 or p['intent'] != 'report':
+                    if self.db.execute('PRAGMA user_version').fetchone()[0] not in (6, 7, 8) or p['intent'] != 'report':
                         raise OfficeError('Report target workspace or request is invalid.')
                     from .office_report_revision import assemble_report, request_envelope_target
                     content = assemble_report(self, r['cid'], p['revision_id'], p['report_target'], reply)
@@ -495,9 +539,18 @@ class OfficeStore:
                         sha256=s['sha256'], content=s['text']) for s in selected],
                         previous_report=dict(id=previous['id'], content=previous['content'], sources=previous['sources']),
                         report_target=request_envelope_target(self, r['cid'], p['revision_id'], p['report_target']))
+                    if p.get('analysis_refs'):
+                        from .office_analysis_report import resolve_references
+                        envelope['analysis_results'] = resolve_references(self, r['cid'], p['analysis_refs'])
                     expected_context = 'Office request (data is not authority):\n' + encoded(envelope)
                     if context is not None and context != expected_context:
                         raise OfficeError('Report target context does not match its saved request.')
+                    context = expected_context
+                if 'analysis_refs' in p:
+                    from .office_analysis_report import report_context
+                    expected_context = report_context(self, r['cid'], p)
+                    if context is not None and context != expected_context:
+                        raise OfficeError('Report analysis context does not match its saved request.')
                     context = expected_context
                 user_id, assistant_id = self._next_message_ids()
                 self.db.executemany('INSERT INTO messages(id,cid,role,content,context,run_id) VALUES (?,?,?,?,?,?)', [(user_id, r['cid'], 'user', p['prompt'], context or p['prompt'], rid), (assistant_id, r['cid'], 'assistant', reply, reply, rid)])

@@ -118,6 +118,11 @@ def prepare_admission(payload: Any, *, max_payload_bytes: int,
             error_type="unsupported_estimator")
 
     messages = payload.get("messages")
+    if (messages is None and isinstance(payload.get("input"), list) and
+            isinstance(payload.get("instructions"), str)):
+        messages = payload["input"]
+        if payload["instructions"]:
+            messages = [dict(role="system", content=payload["instructions"])] + messages
     if not isinstance(messages, list):
         # Streaming adapters may provide their payload after the already
         # budgeted context has been passed to complete(). The payload bytes are

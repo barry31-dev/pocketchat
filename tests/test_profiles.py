@@ -326,7 +326,7 @@ class ProfileConfigTests(unittest.TestCase):
             self.assertNotIn("name", selected)
             self.assertNotIn("schema_version", selected)
             self.assertEqual(set(selected), {
-                "base_url", "model", "api_key_env", "timeout_seconds",
+                "base_url", "model", "wire_api", "api_key_env", "timeout_seconds",
                 "max_context_chars", "summary_prefix_chars",
                 "input_price_per_million", "output_price_per_million",
                 "reasoning_effort_supported", "requires_api_key",

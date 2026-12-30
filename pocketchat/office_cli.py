@@ -75,8 +75,13 @@ def add_parser(subparsers):
         else:
             action.add_argument('--enabled', choices=('true', 'false'), required=True)
     upgrade = commands.add_parser('upgrade', help='back up and explicitly upgrade an existing office workspace')
-    upgrade.add_argument('--report-revisions', action='store_true',
+    upgrades = upgrade.add_mutually_exclusive_group()
+    upgrades.add_argument('--report-revisions', action='store_true',
                          help='explicitly enable version-six block revisions after a verified backup')
+    upgrades.add_argument('--analyses', action='store_true',
+                          help='enable version-seven immutable CSV analyses after a verified backup')
+    upgrades.add_argument('--analysis-reports', action='store_true',
+                          help='enable version-eight exact CSV references in reports after a verified backup')
     search = commands.add_parser('search', help='find literal text in message bodies')
     search.add_argument('--query', required=True)
     search.add_argument('--archived', action='store_true')
@@ -103,6 +108,40 @@ def add_parser(subparsers):
     show = actions.add_parser('show', help='read an immutable owned material snapshot')
     show.add_argument('--conversation', required=True)
     show.add_argument('--source', required=True, help='saved material ID, not a host path')
+    csv_command = commands.add_parser('csv', help='preview, calculate and export owned CSV data locally; no sending')
+    csv_actions = csv_command.add_subparsers(dest='action', required=True)
+    csv_preview = csv_actions.add_parser('preview')
+    csv_preview.add_argument('--conversation', required=True)
+    csv_preview.add_argument('--source', required=True, help='saved CSV material ID')
+    csv_preview.add_argument('--source-sha256', help='exact source hash; required with selection')
+    csv_preview.add_argument('--column', type=int, action='append', help='zero-based column index; repeat in desired order')
+    csv_preview.add_argument('--row-start', type=int, help='inclusive first data row, one-based')
+    csv_preview.add_argument('--row-end', type=int, help='inclusive last data row, one-based')
+    calculate = csv_actions.add_parser('run', help='atomically calculate and save an explicit fixed recipe')
+    calculate.add_argument('--conversation', required=True)
+    calculate.add_argument('--source', required=True)
+    calculate.add_argument('--source-sha256', required=True)
+    calculate.add_argument('--column', type=int, action='append', required=True)
+    calculate.add_argument('--row-start', type=int, required=True)
+    calculate.add_argument('--row-end', type=int, required=True)
+    calculate.add_argument('--types', required=True, help='comma-separated text, decimal or date per selected column')
+    calculate.add_argument('--step-json', action='append', default=[], help='one closed filter/sort/deduplicate/group object; repeat up to eight times')
+    calculate.add_argument('--request-id', required=True, help='stable content-bound receipt ID; recover before repeating an unknown result')
+    calculate.add_argument('--chart', choices=('bar', 'line'))
+    calculate.add_argument('--x', type=int, help='zero-based final table label column')
+    calculate.add_argument('--y', type=int, help='zero-based final decimal column')
+    calculate.add_argument('--unit', default='', help='explicit chart unit; never inferred')
+    for name in ('list', 'show', 'recover', 'export-preview', 'export'):
+        action = csv_actions.add_parser(name)
+        action.add_argument('--conversation', required=True)
+        if name == 'recover':
+            action.add_argument('--request-id', required=True)
+        elif name != 'list':
+            action.add_argument('--result', required=True, help='exact immutable analysis ID')
+        if name == 'export':
+            action.add_argument('--format', choices=('csv', 'svg'), required=True)
+            action.add_argument('--confirmation', help='exact safe CSV export preview hash; required for CSV')
+            action.add_argument('--out', type=Path, required=True, help='new file; never overwritten')
     for name in ('chat', 'report'):
         command = commands.add_parser(name, help='preview a request, then send with its exact confirmation hash')
         if name == 'report':
@@ -117,12 +156,17 @@ def add_parser(subparsers):
             inspect = actions.add_parser('inspect', help='read saved blocks and exact predecessor text changes; no sending')
             inspect.add_argument('--conversation', required=True)
             inspect.add_argument('--version', required=True, help='exact saved version to inspect')
+            review = actions.add_parser('review', help='read an exact-version human fact checklist and original material; no sending')
+            review.add_argument('--conversation', required=True)
+            review.add_argument('--version', required=True, help='exact saved version to review')
         else:
             targets = [command]
         for target in targets:
             target.add_argument('--conversation', required=True)
             target.add_argument('--prompt', required=True)
             target.add_argument('--source', action='append', default=[], help='material ID; repeat for each selection')
+            if name == 'report':
+                target.add_argument('--analysis', action='append', help='exact saved CSV result ID; repeat for each selection')
             target.add_argument('--request-id', required=True, help='stable ID; reuse only to recover this same request')
             if name == 'chat':
                 target.add_argument('--branch-from', help='completed chat run ID to edit or regenerate; keeps saved history')
@@ -137,6 +181,56 @@ def add_parser(subparsers):
     export.add_argument('--version', required=True)
     export.add_argument('--format', choices=('md', 'docx'), required=True)
     export.add_argument('--out', type=Path, required=True)
+
+
+def _csv_operate(args, client, prefix):
+    if args.action == 'preview':
+        path = prefix + '/sources/' + identifier(args.source) + '/csv'
+        values = (args.source_sha256, args.column, args.row_start, args.row_end)
+        if all(value is None for value in values):
+            return client.request(path)
+        if any(value is None for value in values):
+            raise OfficeError('CSV selection requires source hash, columns and both row bounds.')
+        return client.request(path, dict(source_sha256=args.source_sha256, columns=args.column,
+            row_start=args.row_start, row_end=args.row_end))
+    if args.action == 'list':
+        return client.request(prefix + '/analyses')
+    if args.action == 'recover':
+        return client.request(prefix + '/analysis-requests/' + identifier(args.request_id))
+    if args.action == 'run':
+        from .json_input import decode_json_bytes, JSONInputError
+        try:
+            steps = [decode_json_bytes(value.encode('utf-8'), 24 * 1024, 8, 2048)
+                     for value in args.step_json]
+        except (UnicodeError, JSONInputError) as exc:
+            raise OfficeError('CSV steps must be bounded closed JSON operation objects.') from exc
+        chart = None
+        if args.chart:
+            if args.x is None or args.y is None:
+                raise OfficeError('A chart requires explicit x and y result-column indexes.')
+            chart = dict(kind=args.chart, x=args.x, y=args.y, unit=args.unit)
+        elif args.x is not None or args.y is not None or args.unit:
+            raise OfficeError('Chart columns and units require an explicit chart kind.')
+        return client.request(prefix + '/analyses', dict(request_id=identifier(args.request_id),
+            source_id=identifier(args.source), selection=dict(source_sha256=args.source_sha256,
+                columns=args.column, row_start=args.row_start, row_end=args.row_end),
+            types=args.types.split(','), steps=steps, chart=chart))
+    path = prefix + '/analyses/' + identifier(args.result)
+    if args.action == 'show':
+        return client.request(path)
+    if args.action == 'export-preview':
+        return client.request(path + '/export-preview')
+    if args.out.suffix.lower() != '.' + args.format:
+        raise OfficeError('Output extension must match the selected format.')
+    if args.format == 'csv':
+        if not args.confirmation:
+            raise OfficeError('Review the safe CSV export preview and pass its confirmation hash.')
+        raw = client.request(path + '/csv', dict(confirmation=args.confirmation))
+    else:
+        if args.confirmation:
+            raise OfficeError('A CSV export confirmation does not apply to an SVG chart.')
+        raw = client.request(path + '/svg')
+    return dict(write_new(args.out, raw), result_id=args.result, format=args.format)
 
 
 def _operate(args, client):
@@ -184,7 +278,9 @@ def _operate(args, client):
     if command == 'models':
         return client.request('/api/models', {'profile': args.select}) if args.select else client.request('/api/models'), 0
     if command == 'upgrade':
-        return client.request('/api/report-upgrade' if args.report_revisions else '/api/upgrade', {}), 0
+        path = ('/api/analysis-report-upgrade' if args.analysis_reports else '/api/analysis-upgrade'
+                if args.analyses else '/api/report-upgrade' if args.report_revisions else '/api/upgrade')
+        return client.request(path, {}), 0
     if command == 'search':
         return client.request('/api/search', dict(query=args.query, archived=args.archived)), 0
     if command == 'backup':
@@ -207,6 +303,8 @@ def _operate(args, client):
         except UnicodeError as exc:
             raise OfficeError('Material must be valid UTF-8 plain text.') from exc
         return client.request(prefix + '/sources', dict(name=args.file.name, text=text)), 0
+    if command == 'csv':
+        return _csv_operate(args, client, prefix), 0
     if command == 'export':
         if args.out.suffix.lower() != '.' + args.format:
             raise OfficeError('Output extension must match the selected format.')
@@ -218,9 +316,15 @@ def _operate(args, client):
         return client.request(path + '/stop', {}) if args.action == 'stop' else client.request(path), 0
     if command == 'report' and args.action == 'inspect':
         return client.request(prefix + '/artifacts/' + identifier(args.version) + '/document'), 0
+    if command == 'report' and args.action == 'review':
+        return client.request(prefix + '/artifacts/' + identifier(args.version) + '/review'), 0
     body = dict(prompt=args.prompt, intent='report' if command == 'report' else 'chat',
                 source_ids=args.source, revision_id=getattr(args, 'version', None),
                 request_id=identifier(args.request_id), consent=True)
+    if getattr(args, 'analysis', None) is not None:
+        from .office_analysis_report import descriptor, descriptors
+        body['analysis_refs'] = descriptors([descriptor(client.request(
+            prefix + '/analyses/' + identifier(aid))) for aid in args.analysis])
     if getattr(args, 'template', None) is not None:
         body['prompt'] = client.request('/api/writing-briefs', dict(
             template=args.template, audience=args.audience if args.audience is not None else 'General reader',
@@ -306,6 +410,9 @@ class _InteractiveOffice:
         draft = self.draft()
         print('Draft: %s (%s)' % (self.key(), draft['intent']), flush=True)
         print('Sources: ' + ', '.join(draft['source_ids']), flush=True)
+        if 'analysis_refs' in draft:
+            print('Selected analyses: ' + ', '.join(ref['analysis_id'] for ref in draft['analysis_refs']), flush=True)
+            print('Previously disclosed results remain in the exact request preview.', flush=True)
         if draft['revision_id']:
             print('Revision: ' + draft['revision_id'], flush=True)
         if draft.get('branch_from'):
@@ -487,6 +594,25 @@ class _InteractiveOffice:
             material = self.client.request('/api/conversations/' + cid + '/sources',
                                            dict(name=path.name, text=text))
             print('Imported material: ' + material['id'] + '; select with /sources.', flush=True)
+        elif name == '/analyses':
+            from .office_analysis_report import descriptor, descriptors
+            cid = identifier(self.state['current'])
+            prefix = '/api/conversations/' + cid
+            if not tail:
+                records = self.client.request(prefix + '/analyses')['items']
+                for record in records:
+                    print('%s | request %s' % (record['id'], record['request_id']), flush=True)
+                if not records:
+                    print('(no saved analyses)', flush=True)
+            else:
+                draft = self.draft()
+                if draft['intent'] != 'report':
+                    raise OfficeError('Choose /report or /revise before selecting analysis results.')
+                ids = [] if tail == 'none' else [identifier(value) for value in tail.replace(',', ' ').split()]
+                refs = descriptors([descriptor(self.client.request(prefix + '/analyses/' + aid)) for aid in ids])
+                draft['analysis_refs'] = refs
+                self.update_draft(draft)
+                self.show_draft()
         elif name in ('/sources', '/report', '/chat', '/revise'):
             draft = self.draft()
             if name == '/sources':
@@ -503,6 +629,8 @@ class _InteractiveOffice:
                 draft.update(intent=name[1:], revision_id=None)
             if name in ('/chat', '/report', '/revise'):
                 draft.pop('branch_from', None)
+            if name == '/chat':
+                draft.pop('analysis_refs', None)
             self.update_draft(draft)
             self.show_draft()
         elif name == '/send':
@@ -531,7 +659,7 @@ class _InteractiveOffice:
             print('Exported version: ' + version, flush=True)
         else:
             print('Unknown command. Use /new /open /list /draft /history /branch /sources /chat /report /revise '
-                  '/send /recover /stop /export /materials /import /models /model /quit.', flush=True)
+                  '/send /recover /stop /export /materials /import /analyses /models /model /quit.', flush=True)
         return True
 
     def run(self):

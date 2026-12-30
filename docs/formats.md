@@ -402,7 +402,10 @@ not the office database or a data-backup member. `schema` is
 `pocketchat-office-cli-state.v1`; `workspace` binds the canonical directory/device/
 inode; `state` contains `revision`, `current`, `drafts`, `pending`. Draft keys
 are conversation IDs or `new`, with `prompt`, `intent`, `source_ids`,
-`revision_id`; they do not imply consent or sent history. Pending additionally
+`revision_id`. A chat draft may add closed `branch_from`; a report draft may
+add closed `analysis_refs`. They do not imply consent or sent history. Result
+descriptors retain exact owned IDs and input/output digests, never replacement
+tables. Pending additionally
 pins the exact confirmed request, confirmation hash and optional run ID.
 
 The HTTP state route is native-authentication-only; browser cookies/CSRF do
@@ -483,14 +486,14 @@ Fresh workspaces remain v5. Explicit `office upgrade --report-revisions` or
 `POST /api/report-upgrade {}` admits v5 only after snapshot validation, exclusive
 durable backup write, byte-exact readback and parent-directory fsync, then changes
 user_version to 6 in one transaction. No table or column changes. Ordinary upgrade
-retains 2/3/4 → 5 and is a no-op at 5 or 6. Unsupported secure-I/O hosts refuse
+retains 2/3/4 → 5 and is a no-op at 5, 6, 7 or 8. Unsupported secure-I/O hosts refuse
 the explicit upgrade. Never downgrade a v6 database in place.
 
 Optional `report_target` in original wire and durable report payload is closed:
 `schema_version: pocketchat-report-target.v1`, `version_id`, `block_id`,
 `content_sha256`, `block_sha256`. The digests are 64 lowercase hexadecimal
 characters; block IDs use the existing `b_` plus 64 lowercase hexadecimal form.
-It requires report intent, matching non-null revision_id, v6 and no branch.
+It requires report intent, matching non-null revision_id, v6/v7/v8 and no branch.
 Resolve against the exact owned report-document.v1 projection. Caller offsets,
 separators, unknown fields and mismatched digests refuse. The shared office
 envelope adds `report_target: {descriptor: TARGET, block: EXACT_TEXT}` alongside
@@ -515,3 +518,151 @@ or missing targets or unknown fields. V1/v2 keep their strict original database
 version ranges. Restore preserves v6 logical identity to a new directory without
 transport credentials or page-tab drafts. To return to an older writer, restore
 the verified pre-upgrade v5 backup to a separate directory.
+
+### Office CSV analysis (database schema 7)
+
+Fresh workspaces remain v5. Explicit `office upgrade --analyses` or
+`POST /api/analysis-upgrade {}` admits v5/v6 after a validated private backup,
+byte-exact readback and parent-directory fsync. One transaction adds the
+`analyses` table and changes `user_version` to 7. Active/stopping model runs
+prevent the required backup; unsupported secure I/O refuses. V7 retains the
+exact-block report contract. Ordinary upgrade does not opt in, and v6 report
+upgrade is a no-op at v6/v7/v8. Older writers refuse v7; downgrade uses the
+verified pre-upgrade backup in a new directory.
+
+The table has exactly `id`, `cid`, `request_id` (globally unique), `request`,
+`document`, `created`. `request` is canonical JSON with `source_id`,
+`selection`, `types`, `steps`, `chart`; selection includes the exact
+`source_sha256`, selected source-column indexes and inclusive data-row
+bounds. Submitted requests additionally carry `request_id` and are bounded
+to 24 KiB UTF-8. The same ID, conversation and request recover the same
+record; any content mismatch refuses. Computation and insertion have one
+atomic transaction, with no partial/running analysis object.
+
+Read/API records wrap `id`, `conversation_id`, `request_id`, `created`,
+`document`. The document has exactly:
+
+| Field | Contents |
+|---|---|
+| `schema_version` | `pocketchat-csv-analysis.v1` |
+| `input` | Frozen `source`, `selection`, `types`, `steps`, `chart`. Source copies the owned preview identity/citation; selection here omits its duplicate source hash. |
+| `input_sha256` | SHA-256 of canonical UTF-8 `input`. |
+| `table` | `headers`, `types`, `rows`; every row has string `values` and `source_rows` containing original logical CSV row numbers, including the header in numbering. |
+| `summary` | `input_rows`, `output_rows`, `filtered_rows`, `deduplicated_rows`, ordered `{op,before,after}` steps, and frozen machine-readable `rules`. |
+| `output_sha256` | SHA-256 of canonical UTF-8 `{table,summary}`. |
+
+Canonical encoding is JSON with sorted object keys, no separator whitespace
+and unescaped Unicode (`ensure_ascii=False`). The entire document must fit
+48 KiB UTF-8; exceeding it refuses with 413 and saves nothing, without row
+truncation. Reads and backup validation recompute the document from the
+owned source and frozen request and compare it exactly. Rehashing a forged
+table does not make it valid. Unknown schemas and foreign references refuse.
+The read-only precursor remains `pocketchat-csv-preview.v1`. Fixed steps,
+typed null/decimal/date rules, arithmetic precision, lineage and chart limits
+are defined in [the CSV contract](office-csv.md#types-empty-values-and-fixed-steps).
+
+`pocketchat-office-backup.v4` admits database version 7 only. Its closed
+`{schema_version,sha256,data}` envelope retains v3 project/summaries/memory
+and logical tables, adds exact analysis rows, and validates their owned
+inputs and calculations. V1 remains database 2/3/4, v2 remains 5 and v3
+remains 6. Restore preserves source, result, request and conversation IDs
+at the recorded schema into a new directory. Transport credentials, config,
+external exports and browser/CLI UI state remain excluded. Archived results
+are readable/exportable; the slice adds no result mutation or deletion.
+
+Safe-copy previews use `office-safe-csv.v1`: `result_id`, `output_sha256`,
+`policy`, `encoding`, `rule`, `escaped_cells`, every
+`affected: [{row,column,original,exported},...]`, `csv_sha256`, and
+`confirmation`. Export coordinates are one-based in the result copy, with
+row 1 the header; they are not original source coordinates. Confirmation is
+SHA-256 of canonical UTF-8 preview fields excluding `confirmation`. It binds
+the exact result, fixed escaping policy and exported bytes. CSV is UTF-8
+without BOM, CRLF records and ordinary CSV field quoting. A leading
+apostrophe is added only under the documented text rule; valid decimals
+and dates retain exact values. See [escaping and its round-trip limits](office-csv.md#reviewed-office-safe-csv-copy).
+
+SVG is a fixed inert view of the frozen chart settings and exact result
+table, with ordinal x positions, all-label mark titles and explicit units.
+The table remains the exact alternative. SVG exports contain no executable
+or external resources. CSV/SVG responses include `X-Content-SHA256` for
+their bytes. Neither format establishes native spreadsheet acceptance or
+report-result references described below.
+
+### Office report analysis references (database schema 8)
+
+Fresh workspaces remain schema 5. Explicit `office upgrade --analysis-reports`
+or `POST /api/analysis-report-upgrade {}` admits schema 7 after a validated
+private v4 backup, byte-exact readback and parent-directory fsync. One
+transaction changes `user_version` to 8 without adding tables or columns.
+The immutable run payload owns report references; artifacts resolve that run
+through a unique `run_id` instead of storing a second mutable manifest.
+The operation is a no-op on 8; other versions must enable CSV analyses first.
+Active/stopping requests and unsupported secure I/O refuse. Schema-seven
+writers refuse schema 8, and downgrade uses the verified pre-upgrade backup
+in a new directory. Existing analyses and exact-block revisions remain
+available at 8.
+
+Optional `analysis_refs` in original report wire is an array of at most eight
+distinct closed objects:
+
+```json
+{
+  "schema_version": "pocketchat-report-analysis-ref.v1",
+  "analysis_id": "EXACT_RESULT_ID",
+  "input_sha256": "64 lowercase hexadecimal characters",
+  "output_sha256": "64 lowercase hexadecimal characters"
+}
+```
+
+It requires report intent and no `branch_from`, and may accompany
+`report_target`. A result is resolved in the same conversation, recomputed
+from the owned source and frozen request, then compared against both hashes.
+There is no latest alias, stale-by-age rule, caller table or automatic raw-CSV
+source selection. Historical owned results remain selectable.
+
+The durable payload normalizes active-history references, predecessor
+references, then explicit wire selection, in that order. Repeated IDs are
+combined only when both digests agree; contradictions refuse. Citation `A1`,
+`A2` and so on follows conversation-level saved-result order and stays stable
+when a later result exists. Normalized source IDs and result references
+together are limited to eight items. Source UTF-8 text bytes plus canonical
+UTF-8 complete result documents together must fit 48 KiB; ordinary prepared
+context/token limits also apply. Oversize data refuses without excerpts or
+silent omission.
+
+Preview adds `analysis_refs` (normalized manifests) and
+`explicit_analysis_ids`. A manifest contains the descriptor fields plus
+`citation` and the frozen input's `source`, `selection`, `types`, `steps`,
+`chart`. The exact `message` envelope contains
+`analysis_results: [{reference: MANIFEST, document: FULL_IMMUTABLE_DOCUMENT}]`.
+The prepared provider payload and content-bound confirmation retain that
+complete material. Run receipts preserve original explicit wire separately
+from effective inherited references. An unresolved send recovers that same
+receipt and confirmation; it does not select new data or fall back to an
+unconfirmed request.
+
+Artifact/view and report-document projections add optional `analysis_refs`
+resolved from that exact owned run. `pocketchat-report-review.v1` adds the
+same manifests and `analyses: [{reference,document}]`, separately from its
+five manual checks. Historical versions retain their own references through
+whole-report and block revisions. Source/result/report data is immutable,
+archive allows reads/exports but refuses writes, and deletion is unavailable.
+
+Markdown identity metadata includes the result manifests, followed by the
+unchanged saved body and a fenced canonical-JSON appendix containing each
+full reference and immutable document, including its exact table. Word retains
+the exact report version identifier and adds visible result identities,
+source hashes, selected range, recipe, input/output hashes and exact tables.
+Charts remain independent SVG exports, without report rasterization or
+embedded interactive charts. These projections do not certify model claims
+or imply native-reader acceptance.
+
+`pocketchat-office-backup.v5` admits database version 8 only. It retains v4
+logical tables, analysis rows, owned sources, original wires, prepared
+contexts, run/artifact relations and immutable report history. Validation
+recomputes results and effective reference normalization, then checks the
+exact full provider message and source/result budgets; changing an outer
+digest does not legalize a forged table or request relation. V1/v2/v3/v4 keep
+their original database-version ranges. Restore preserves IDs and schema in
+a new directory without replaying model or calculation requests. Credentials,
+config, external exports and browser/CLI UI state remain excluded.

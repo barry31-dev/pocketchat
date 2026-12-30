@@ -72,19 +72,33 @@ def remove_discovery(server):
     server.discovery_bytes = None
 
 
-def render_markdown_report(artifact, version_id):
+def render_markdown_report(artifact, version_id, analyses=()):
     """Bind an exported report body to its immutable version and source map."""
-    identity = encoded(dict(
+    metadata = dict(
         version_id=version_id,
         sources=[dict(citation=source['citation'], id=source['id'],
                       name=source['name'], sha256=source['sha256'])
                  for source in artifact['sources']],
-    ))
+    )
+    if 'analysis_refs' in artifact:
+        metadata['analysis_refs'] = artifact['analysis_refs']
+    identity = encoded(metadata)
     longest_backtick_run = max((len(run) for run in re.findall(r'`+', identity)), default=0)
     fence = '`' * max(3, longest_backtick_run + 1)
     prefix = ('## PocketChat report identity\n\n' + fence + 'json\n' + identity +
               '\n' + fence + '\n\n---\n\n')
-    return (prefix + artifact['content']).encode('utf-8')
+    suffix = ''
+    for item in analyses:
+        reference, document = item['reference'], item['document']
+        # The full canonical JSON preserves cell text, decimal precision and
+        # row lineage even where a Markdown pipe table would be lossy.
+        value = encoded(dict(reference=reference, document=document))
+        longest = max((len(run) for run in re.findall(r'`+', value)), default=0)
+        delimiter = '`' * max(3, longest + 1)
+        suffix += ('\n\n---\n\n## Exact analysis [' + reference['citation'] + ']\n\n' +
+                   'Saved deterministic result; review its scope and rules alongside the report.\n\n' +
+                   delimiter + 'json\n' + value + '\n' + delimiter + '\n')
+    return (prefix + artifact['content'] + suffix).encode('utf-8')
 
 
 def dispatch(app, path, method, body=None):
@@ -136,6 +150,16 @@ def dispatch(app, path, method, body=None):
         exact(body, [])
         with app.guard:
             return result(upgrade(app.store))
+    if path == '/api/analysis-report-upgrade' and method == 'POST':
+        from .office_backup import upgrade_analysis_reports
+        exact(body, [])
+        with app.guard:
+            return result(upgrade_analysis_reports(app.store))
+    if path == '/api/analysis-upgrade' and method == 'POST':
+        from .office_backup import upgrade_analyses
+        exact(body, [])
+        with app.guard:
+            return result(upgrade_analyses(app.store))
     if path == '/api/report-upgrade' and method == 'POST':
         from .office_backup import upgrade_report_revisions
         exact(body, [])
@@ -157,6 +181,38 @@ def dispatch(app, path, method, body=None):
     parts = path.strip('/').split('/')
     if len(parts) >= 3 and parts[:2] == ['api', 'conversations']:
         cid = parts[2]
+        if len(parts) == 4 and parts[3] == 'analyses':
+            from .office_analysis_store import analysis_list, save_analysis
+            if method == 'GET':
+                return result(dict(items=analysis_list(app.store, cid)))
+            if method == 'POST':
+                with app.guard:
+                    return result(save_analysis(app.store, cid, body), 201)
+        if len(parts) == 5 and parts[3] == 'analysis-requests' and method == 'GET':
+            from .office_analysis_store import analysis_receipt
+            return result(analysis_receipt(app.store, cid, parts[4]))
+        if len(parts) in (5, 6) and parts[3] == 'analyses':
+            from .office_analysis_store import analysis_result, export_csv, export_preview
+            record = analysis_result(app.store, cid, parts[4])
+            if len(parts) == 5 and method == 'GET':
+                return result(record)
+            if len(parts) == 6:
+                suffix = parts[5]
+                if suffix == 'export-preview' and method == 'GET':
+                    return result(export_preview(record))
+                if suffix == 'csv' and method == 'POST':
+                    exact(body, ['confirmation'])
+                    raw = export_csv(record, body['confirmation'])
+                    content_type = 'text/csv; charset=utf-8'
+                elif suffix == 'svg' and method == 'GET':
+                    from .office_chart import render_chart
+                    raw = render_chart(record['document'])
+                    content_type = 'image/svg+xml; charset=utf-8'
+                else:
+                    raise OfficeError('Not found.', 404)
+                return result(raw, content_type=content_type, extra={
+                    'Content-Disposition': 'attachment; filename="analysis-%s.%s"' % (parts[4][:8], suffix),
+                    'X-Content-SHA256': hashlib.sha256(raw).hexdigest()})
         if len(parts) == 4 and parts[3] == 'summary':
             from .office_context import office_summary_view, save_office_summary
             if method == 'GET':
@@ -167,6 +223,11 @@ def dispatch(app, path, method, body=None):
                     return result(save_office_summary(app.store, cid, **body))
         if len(parts) == 3 and method == 'GET':
             return result(app.store.get(cid))
+        if len(parts) == 6 and parts[3] == 'sources' and parts[5] == 'csv' and method in ('GET', 'POST'):
+            from .office_csv import csv_preview
+            if method == 'POST':
+                exact(body, ['source_sha256', 'columns', 'row_start', 'row_end'])
+            return result(csv_preview(app.store, cid, parts[4], body if method == 'POST' else None))
         if len(parts) == 5 and parts[3] == 'sources' and method == 'GET':
             # Return the immutable owned copy, never reopen a caller host path.
             with app.store.lock:
@@ -199,17 +260,26 @@ def dispatch(app, path, method, body=None):
             if parts[3] == 'runs':
                 return result(app.submit(cid, body), 202)
         if len(parts) == 6 and parts[3] == 'artifacts' and method == 'GET':
+            if parts[5] == 'review':
+                from .office_review import report_review
+                return result(report_review(app.store, cid, parts[4]))
             if parts[5] == 'document':
                 from .office_report import report_document
                 return result(report_document(app.store, cid, parts[4]))
             artifact = app.store.artifact(cid, parts[4])
             if parts[5] == 'view':
                 return result(artifact)
+            analyses = []
+            if artifact.get('analysis_refs'):
+                from .office_analysis_report import REF_FIELDS, resolve_references
+                refs = [{key: reference[key] for key in REF_FIELDS}
+                        for reference in artifact['analysis_refs']]
+                analyses = resolve_references(app.store, cid, refs)
             if parts[5] == 'docx':
-                raw = render_docx(artifact['content'], artifact['sources'], parts[4])
+                raw = render_docx(artifact['content'], artifact['sources'], parts[4], analyses=analyses)
                 mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
             elif parts[5] == 'md':
-                raw = render_markdown_report(artifact, parts[4])
+                raw = render_markdown_report(artifact, parts[4], analyses)
                 mime = 'text/markdown; charset=utf-8'
             else:
                 raise OfficeError('Not found.', 404)

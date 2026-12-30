@@ -258,19 +258,21 @@ class OfficePreparedTurnTests(unittest.TestCase):
         adapter = FakeContextAdapter([text_response()])
         config['provider_adapter'] = adapter
         messages = [dict(role='user', content='Pending')]
-        plan = PreparedOfficeTurn.create(messages, adapter.build_payload(messages, config), {'project_id': 'project-' + 'a' * 32})
+        payload = dict(adapter.build_payload(messages, config), stream=True)
+        plan = PreparedOfficeTurn.create(messages, payload, {'project_id': 'project-' + 'a' * 32})
         with tempfile.TemporaryDirectory() as tmp:
             for changes in [dict(tool_read_enabled=True), dict(retry_max_attempts=2), dict(fallback_config=config)]:
-                session = Session(dict(config, **changes), Path(tmp) / (str(len(adapter.calls)) + '.jsonl'))
+                session = Session(dict(config, **changes), Path(tmp) / (str(len(adapter.calls)) + '.jsonl'), on_delta=lambda *args: None)
                 with self.assertRaises((ValueError, RuntimeError)):
                     session.run_prepared(plan)
-            session = Session(config, Path(tmp) / 'tampered.jsonl')
+            session = Session(config, Path(tmp) / 'tampered.jsonl', on_delta=lambda *args: None)
             with self.assertRaises((ValueError, RuntimeError)):
                 session.run_prepared({'payload': plan.payload})
             self.assertEqual(adapter.calls, [])
 
     def test_prepared_snapshot_failure_or_payload_mismatch_never_sends(self):
         from pocketchat.office_context import PreparedOfficeTurn
+        from pocketchat.office_store import OfficeError
         from unittest.mock import patch
         config = dict(model='m', base_url='http://example.invalid/v1', api_key_env='OFFICE_TEST_KEY',
                       requires_api_key=False, max_context_chars=2000, timeout_seconds=5,
@@ -278,17 +280,18 @@ class OfficePreparedTurnTests(unittest.TestCase):
         adapter = FakeContextAdapter([text_response()])
         config['provider_adapter'] = adapter
         messages = [dict(role='user', content='Exact pending request')]
-        payload = adapter.build_payload(messages, config)
+        payload = dict(adapter.build_payload(messages, config), stream=True)
         plan = PreparedOfficeTurn.create(messages, payload, {'project_id': 'project-' + 'a' * 32})
         with tempfile.TemporaryDirectory() as tmp:
-            session = Session(config, Path(tmp) / 'write-failure.jsonl')
+            session = Session(config, Path(tmp) / 'write-failure.jsonl', on_delta=lambda *args: None)
             with patch.object(session, '_write_request_snapshot', side_effect=OSError('disk full')):
                 self.assertEqual(session.run_prepared(plan), 'failed')
             self.assertEqual(adapter.calls, [])
-            changed = dict(payload, temperature=0.123)
+            changed = dict(payload, model='different-model')
             bad = PreparedOfficeTurn.create(messages, changed, {'project_id': 'project-' + 'a' * 32})
-            session = Session(config, Path(tmp) / 'payload-mismatch.jsonl')
-            self.assertEqual(session.run_prepared(bad), 'failed')
+            session = Session(config, Path(tmp) / 'payload-mismatch.jsonl', on_delta=lambda *args: None)
+            with self.assertRaisesRegex(OfficeError, 'does not match its messages or configuration'):
+                session.run_prepared(bad)
             self.assertEqual(adapter.calls, [])
 
     def test_failed_or_cancelled_prepared_session_is_consumed_and_cannot_replay(self):
@@ -303,8 +306,9 @@ class OfficePreparedTurnTests(unittest.TestCase):
                 adapter = FakeContextAdapter([text_response()])
                 config['provider_adapter'] = adapter
                 messages = [dict(role='user', content='Exact pending request')]
-                plan = PreparedOfficeTurn.create(messages, adapter.build_payload(messages, config), {'project_id': 'project-' + 'a' * 32})
-                session = Session(config, Path(tmp) / ('consumed-%d.jsonl' % index))
+                payload = dict(adapter.build_payload(messages, config), stream=True)
+                plan = PreparedOfficeTurn.create(messages, payload, {'project_id': 'project-' + 'a' * 32})
+                session = Session(config, Path(tmp) / ('consumed-%d.jsonl' % index), on_delta=lambda *args: None)
                 with patch.object(adapter, 'complete', side_effect=effect) as complete:
                     self.assertIn(session.run_prepared(plan), ('failed', 'cancelled'))
                     self.assertEqual(complete.call_count, 1)

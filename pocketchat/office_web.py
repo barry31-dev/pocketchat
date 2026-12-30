@@ -16,7 +16,7 @@ from .office_service import dispatch, exact, native_proof, publish_discovery, re
 from .office_store import OfficeError
 
 MAX_BODY = 96 * 1024
-CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 ASSETS = {'/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css'}
 
 

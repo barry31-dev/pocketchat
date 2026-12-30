@@ -1,0 +1,605 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "slice": "Daily office workflow development delivery",
+  "candidate_base": "ef9c8e061c603446a493836f1296b97f67d6930f",
+  "commit_or_candidate_sha": "self",
+  "paths": [
+    "CHANGELOG.md",
+    "README.md",
+    "README.zh-CN.md",
+    "docs/chat-office-roadmap.zh-CN.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/compatibility.md",
+    "docs/demo-usability.md",
+    "docs/formats.md",
+    "docs/handovers/2026-12-10-tui-async-wait.md",
+    "docs/office-csv.md",
+    "docs/office-csv.zh-CN.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/review-daily-office-continuation-v1.json",
+    "docs/review-daily-office-delivery-v1.json",
+    "docs/review-daily-office-workflow-plan-v1.json",
+    "docs/review-daily-office-writing-v1.json",
+    "docs/review-demo-usability-v1.json",
+    "docs/review-office-analysis-report-v1.json",
+    "docs/review-office-csv-preview-v1.json",
+    "docs/review-office-csv-v1.json",
+    "docs/review-office-responses-v1.json",
+    "docs/review-tui-async-wait-20261210-v1.json",
+    "docs/superpowers/plans/2026-12-11-daily-office-writing.md",
+    "docs/superpowers/plans/2026-12-11-office-csv-preview.md",
+    "docs/superpowers/specs/2026-12-11-daily-office-workflow-design.md",
+    "pocketchat/config.py",
+    "pocketchat/office.py",
+    "pocketchat/office_analysis.py",
+    "pocketchat/office_analysis_report.py",
+    "pocketchat/office_analysis_store.py",
+    "pocketchat/office_backup.py",
+    "pocketchat/office_chart.py",
+    "pocketchat/office_cli.py",
+    "pocketchat/office_context.py",
+    "pocketchat/office_csv.py",
+    "pocketchat/office_docx.py",
+    "pocketchat/office_report.py",
+    "pocketchat/office_review.py",
+    "pocketchat/office_service.py",
+    "pocketchat/office_static/app.js",
+    "pocketchat/office_static/index.html",
+    "pocketchat/office_static/style.css",
+    "pocketchat/office_store.py",
+    "pocketchat/office_web.py",
+    "pocketchat/provider.py",
+    "pocketchat/provider_responses.py",
+    "pocketchat/request_admission.py",
+    "pocketchat/session.py",
+    "tests/office_p1_browser.cjs",
+    "tests/test_agent.py",
+    "tests/test_office_analysis.py",
+    "tests/test_office_analysis_browser.py",
+    "tests/test_office_analysis_report.py",
+    "tests/test_office_analysis_report_browser.py",
+    "tests/test_office_analysis_store.py",
+    "tests/test_office_chat_feedback.py",
+    "tests/test_office_csv.py",
+    "tests/test_office_csv_browser.py",
+    "tests/test_office_report_preview.py",
+    "tests/test_office_review.py",
+    "tests/test_office_review_browser.py",
+    "tests/test_office_web.py",
+    "tests/test_profiles.py",
+    "tests/test_provider_responses.py",
+    "tests/test_session.py"
+  ],
+  "changed_paths": [
+    "CHANGELOG.md",
+    "README.md",
+    "README.zh-CN.md",
+    "docs/chat-office-roadmap.zh-CN.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/compatibility.md",
+    "docs/demo-usability.md",
+    "docs/formats.md",
+    "docs/handovers/2026-12-10-tui-async-wait.md",
+    "docs/office-csv.md",
+    "docs/office-csv.zh-CN.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/review-daily-office-continuation-v1.json",
+    "docs/review-daily-office-delivery-v1.json",
+    "docs/review-daily-office-workflow-plan-v1.json",
+    "docs/review-daily-office-writing-v1.json",
+    "docs/review-demo-usability-v1.json",
+    "docs/review-office-analysis-report-v1.json",
+    "docs/review-office-csv-preview-v1.json",
+    "docs/review-office-csv-v1.json",
+    "docs/review-office-responses-v1.json",
+    "docs/review-tui-async-wait-20261210-v1.json",
+    "docs/superpowers/plans/2026-12-11-daily-office-writing.md",
+    "docs/superpowers/plans/2026-12-11-office-csv-preview.md",
+    "docs/superpowers/specs/2026-12-11-daily-office-workflow-design.md",
+    "pocketchat/config.py",
+    "pocketchat/office.py",
+    "pocketchat/office_analysis.py",
+    "pocketchat/office_analysis_report.py",
+    "pocketchat/office_analysis_store.py",
+    "pocketchat/office_backup.py",
+    "pocketchat/office_chart.py",
+    "pocketchat/office_cli.py",
+    "pocketchat/office_context.py",
+    "pocketchat/office_csv.py",
+    "pocketchat/office_docx.py",
+    "pocketchat/office_report.py",
+    "pocketchat/office_review.py",
+    "pocketchat/office_service.py",
+    "pocketchat/office_static/app.js",
+    "pocketchat/office_static/index.html",
+    "pocketchat/office_static/style.css",
+    "pocketchat/office_store.py",
+    "pocketchat/office_web.py",
+    "pocketchat/provider.py",
+    "pocketchat/provider_responses.py",
+    "pocketchat/request_admission.py",
+    "pocketchat/session.py",
+    "tests/office_p1_browser.cjs",
+    "tests/test_agent.py",
+    "tests/test_office_analysis.py",
+    "tests/test_office_analysis_browser.py",
+    "tests/test_office_analysis_report.py",
+    "tests/test_office_analysis_report_browser.py",
+    "tests/test_office_analysis_store.py",
+    "tests/test_office_chat_feedback.py",
+    "tests/test_office_csv.py",
+    "tests/test_office_csv_browser.py",
+    "tests/test_office_report_preview.py",
+    "tests/test_office_review.py",
+    "tests/test_office_review_browser.py",
+    "tests/test_office_web.py",
+    "tests/test_profiles.py",
+    "tests/test_provider_responses.py",
+    "tests/test_session.py"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "high",
+  "review_depth": "deep",
+  "rounds": 2,
+  "round_decision": "review",
+  "contract": {
+    "goal": "Deliver the approved local text and CSV daily-office loop through both supported clients, preserving the existing chat repair and inherited work; record the exact tested candidate, independent review, PR/CI and reviewed integration.",
+    "exclusions": [
+      "No PDF/DOCX input, XLSX, PDF product output, networking tools, expanded automation or remote service",
+      "No change to user provider settings or existing real workspaces",
+      "No tag, Release, package upload or destructive/shared-history operation"
+    ],
+    "completion": "Existing chat/reopen/config/failure/cancel behavior, selected text/CSV calculations, exact result-bound report with two controlled revisions, manual verification, historical Markdown/editable Word export and restart/new-directory recovery are accepted within recorded scopes. Required candidate checks and independent reviews pass, branch is pushed non-force, PR/CI complete and reviewed main integration is read back.",
+    "exclusive_write_scope": [
+      "docs/review-daily-office-delivery-v1.json"
+    ],
+    "references": "Reuse the approved roadmap/spec and both ChatGPT/Claude reference synthesis decisions in the serial slice contracts. No fresh reverse engineering or broader product identity claim.",
+    "verification_budget": "One integrated local suite and Ruff pass, followed by repository release_smoke and clean outside-source installation; matching reruns only for a named change/failure. Exact candidate CI is not inherited from prior SHAs.",
+    "evidence": "This review record, linked slice records, actual GitHub PR/checks and private raw synthetic acceptance receipts retained locally.",
+    "rollback": "Revert the bounded development changes without rewriting shared history; retain private workspaces and exact evidence. Schema rollback uses validated pre-upgrade snapshots restored to new directories."
+  },
+  "review_status": "approved",
+  "reviewer": "Independent read-only inherited/predecessor,Responses,CSV/browser,deep report core,qualified content/export and documentation reviewers; final context/fixture increment independently approved.",
+  "findings": [
+    {
+      "id": "DELIVERY-HANDOVER-PATH",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "inherited-handover-records-private-host-worktree-path",
+      "reason": "Independent predecessor review found a private absolute worktree path in the inherited TUI handover. The candidate document now uses a workspace-independent description. Existing branches/history are preserved; delivery will use a clean new branch from the remote-main base with exact reviewed content, then scan every new commit before push. This does not erase any existing remote history."
+    }
+  ],
+  "reused_review_records": [
+    "docs/review-tui-async-wait-20261210-v1.json",
+    "docs/review-daily-office-workflow-plan-v1.json",
+    "docs/review-daily-office-writing-v1.json",
+    "docs/review-office-csv-preview-v1.json",
+    "docs/review-demo-usability-v1.json",
+    "docs/review-office-responses-v1.json",
+    "docs/review-office-csv-v1.json",
+    "docs/review-office-analysis-report-v1.json"
+  ],
+  "reviewed_product_test_sha256": {
+    "pocketchat/config.py": "39a59953c4e17f46106a27da79b1df4189d650c82f4238ed56ffb329ced15467",
+    "pocketchat/office.py": "24f5fad241c4a372e4d760e169e2cf92b40877339eb5e359046a0152f4f9fa92",
+    "pocketchat/office_analysis.py": "7d3a3295c9c6b2ec4b8332ee4bd090ed31fdc37519c6c06e74326d581890fdea",
+    "pocketchat/office_analysis_report.py": "d590086adc9c4b91c407dd284ae8d116fb85fa0bfa68fe3ea4b4aff3d0cb18d4",
+    "pocketchat/office_analysis_store.py": "7ee272a97ce361acf3708e6792455b36fe9575ab1741b552ca0781ffd0fe62a8",
+    "pocketchat/office_backup.py": "39d127fe3ce15c31a13135c121544027fb75aa868ea423cc523f802889b1c027",
+    "pocketchat/office_chart.py": "fb0719962327b236a561622bc724cbdad74642b003c00b8db31c3e2eb9041b84",
+    "pocketchat/office_cli.py": "6bee6efd13c05f76f9ee5fd28ff34e7242485bc597ec33431b3adc1630dc40c2",
+    "pocketchat/office_context.py": "ab6366dcb7632d3ac1949830569943a617279f23249a9439688890bd4dfc97a9",
+    "pocketchat/office_csv.py": "e6e4856a5c8af86216511bdedb6ec8f4932814347b0cc600102184bb8d9f8dbb",
+    "pocketchat/office_docx.py": "4c88cd8c18fd599aaa9de323ce9bcc1a5a3356fd74ccdd3fad6cf7f809d5e55a",
+    "pocketchat/office_report.py": "757d209575519004721ae331548d1e9569fb81dcac317e02fd40fd81eb57b8a7",
+    "pocketchat/office_review.py": "839545ffe08eaae9036c74701b3f13e0e6887ceca31634afd61db3c31a34404f",
+    "pocketchat/office_service.py": "074575e6ec8bbbf0b6b0441663c80c7c4a3ee42aff49b7d3192b0382edbfcc2d",
+    "pocketchat/office_static/app.js": "61ea10407d176becca5324ae0b343389d492f7ac021af2a6b07d2cd80e4b9e41",
+    "pocketchat/office_static/index.html": "42ddda4bf8e3ce0f54b2883322998dcc074502eade05464a7e5b16f2d7af87f0",
+    "pocketchat/office_static/style.css": "0375c85e2b2455e36d5e66382aba0359b75693e6a7cd2cdc1ef6232380bc65ca",
+    "pocketchat/office_store.py": "c2cae0ede5678c123b9b37a0eb295c079adab6e3a500c898cd6252c959b1bbb7",
+    "pocketchat/office_web.py": "4ebd17d9cb3a183171b058cabd94605c896f196025eda1e9a7a9b3836ab00c78",
+    "pocketchat/provider.py": "597a6cd1380490dd8beda7940292944709ea25773f454602ef586d1148b22fa9",
+    "pocketchat/provider_responses.py": "d91d0079a08d8dc9fac56da2ea6afd3a443716b54fb6844ac72eefab95bf0182",
+    "pocketchat/request_admission.py": "b6ae9b813642648465ec95372dd4d668197be0124800ad7f51e9fa720bcd97bb",
+    "pocketchat/session.py": "dbab01ff478f1a698aa10ae9517d363d359e879d059143e69fdcd93ccaac3ceb",
+    "tests/office_p1_browser.cjs": "5631a3b2c5fb03fe4e08c11da1714db4c73755b4d368538eb9661a4f332ac641",
+    "tests/test_agent.py": "3fe4a5d75d77253315637744c817bbc96c4f10957681d2c445c6b4c0e5a0c12d",
+    "tests/test_office_analysis.py": "f97b010e824bf52870a010aa770ad0787bb92ea40b8dc7f0d3ffda43ebf9de35",
+    "tests/test_office_analysis_browser.py": "77b0e67fe812f40364d16f8cde70162627866692fd315ff11fae4e81bc5ce037",
+    "tests/test_office_analysis_report.py": "6627ceefeebce774657746a38f45d7731efefbbeb8e60b96c553fcf576adb881",
+    "tests/test_office_analysis_report_browser.py": "ef597aaa9bf7229a2086977b42605008746d6e4e86bb60438cbbd8efcfe67d31",
+    "tests/test_office_analysis_store.py": "ed9d2dd650ed74017621e120f8ab50d1283db12e650630a53ed81aa7ebdcc30e",
+    "tests/test_office_chat_feedback.py": "b2704527869958eb457f7f70eca1a8ff8909a2cdb9a52aa7e8a2eca93a0beabd",
+    "tests/test_office_csv.py": "48392c06c88e98aab19a9e6b7355c6aef8be7c9224609e0bd72f048fa0dc9464",
+    "tests/test_office_csv_browser.py": "de64b4347c77fd3d60ffaa4d3f3fc6077ccdf223af87db255d71a4c13a6d594b",
+    "tests/test_office_report_preview.py": "1d8f2c5c0c1581955bd849bc99604eaa68d141cc55298431060be7402d3206e7",
+    "tests/test_office_review.py": "fcfc2a08c6645adfcb7912b4d1ccaac149928ac5eada6f2123065720ced3eb4b",
+    "tests/test_office_review_browser.py": "19f697455142221c8e72792f1eb22d7b3359fad1126af69bf8edb8444efa405c",
+    "tests/test_office_web.py": "9c6f376e44a5ff7ba64e65019b7a4e4d8544ffd72d303deeca8fd7a8069404e9",
+    "tests/test_profiles.py": "2659ca51871f7ee3523fab22bb01e50e5bd1e3c8c7452f7816526c40135cdb82",
+    "tests/test_provider_responses.py": "928b242171b8a047b46b45a8bed295674edcb7874069115999303bf6bf680e72",
+    "tests/test_session.py": "84ff8142af205b433d4577e6fd9883e0b471ef70a0c8b24a4b76a1e033644a00"
+  },
+  "acceptance": {
+    "source_type": [
+      "current code/tests/schema (C)",
+      "local run (V)"
+    ],
+    "status": "verified within recorded scopes",
+    "chat": "Representative configured xingchigpt CLI context/exit/reopen and browser complete stream/stop/cancel/explicit retry ownership passed; historical failure/harness errors retained separately in Responses record.",
+    "csv": "Owned UTF-8 preview and explicit selection, fixed filtering/stable sorting/deduplication/group counts/sums/means, empty/precision/limit refusals, immutable result recovery and safe export verified against independent known answers.",
+    "report": "Selected brief plus exact immutable result, full request confirmation, first draft, selected-block revision and whole-report revision, history/source/result retention, manual fact review and all six exact-version Markdown/Word exports passed independent content checks.",
+    "recovery": "Actual three-version model workspace passed live owner, orderly exit, offline CLI, backup/new-directory restore and restarted owner with identical logical content; no recovery model calls.",
+    "native_docx": "Supported six-page body/60 table rows, corrected heading flow and exact-analysis appendix passed WPS12.1.29697 native reading/edit/save/close/reopen; original exports preserved. Microsoft Word not run and font substitutions unknown.",
+    "record": "docs/review-office-analysis-report-v1.json"
+  },
+  "local_checks": {
+    "source_type": "local run (V)",
+    "status": "verified",
+    "environment": {
+      "python": "Python 3.9.6",
+      "platform": "macOS-27.0-arm64-arm-64bit"
+    },
+    "scope": "Final product/test behavior verified by the recorded manifest. One redundant EOF newline in the new browser wrapper was removed after the full suite; both prior/current hashes and matching post-format checks are recorded below. Exact committed candidate CI is separate.",
+    "commands": [
+      {
+        "command": "python -m unittest discover -s tests -v",
+        "exit_code": 0,
+        "result": "2237 tests in224.268s; OK,1 runtime-inapplicable skip; optional DOCX tests executed",
+        "elapsed_seconds": 224.804,
+        "started_at_utc": "2026-12-30T12:54:47.061458+00:00",
+        "finished_at_utc": "2026-12-30T12:58:31.909590+00:00",
+        "log_sha256": "8ebbfc4809220df6906f41ee015ec848fd97cc704d9448740bb555a321a9216e"
+      },
+      {
+        "command": "python -m ruff check pocketchat tests",
+        "exit_code": 0,
+        "result": "All checks passed",
+        "elapsed_seconds": 0.133,
+        "log_sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+      },
+      {
+        "command": "python scripts/release_smoke.py --work-dir PRIVATE_ARTIFACT_DIR --json",
+        "exit_code": 0,
+        "result": "Isolated PEP517 wheel build,103-member archive validation,five schemas,clean venv install,installed version and11 task-command families passed",
+        "elapsed_seconds": 44.01,
+        "log_sha256": "ba1522946334175857c600a00f2bc07fad2ddf1a30562787b9be60e5fcdb1083"
+      },
+      {
+        "command": "Installed pocketchat --version / --help / office --help / office report create --help / office csv run --help",
+        "exit_code": 0,
+        "result": "All passed outside source directory with PYTHONPATH removed; --analysis and --step-json present",
+        "receipt_sha256": "53d674e361173fb308eb671eee98d42aa01be90dce15e61f309c76a3ebbc6578"
+      }
+    ],
+    "wheel": {
+      "version": "1.2.0",
+      "wheel": "pocketchat-1.2.0-py3-none-any.whl",
+      "wheel_bytes": 497751,
+      "wheel_sha256": "79d20be683bfa8645790770dbbe63669b06e03f5bca6e2068305a8bbfeefd682",
+      "members": 103
+    },
+    "initial_failure": {
+      "command": "python -m unittest discover -s tests -v",
+      "result": "2236 tests;2failures,3errors,1skip;exit1. Actual regressions corrected under final_regression_contract; original receipt retained.",
+      "log_sha256": "c0396b9fd36e1a78dd1560604e6c4dd0d8c0c9f51b3da7b9ba659cbd34fe45d9"
+    },
+    "format_only_followup": {
+      "source_type": [
+        "current code/tests/schema (C)",
+        "local run (V)"
+      ],
+      "status": "verified",
+      "path": "tests/test_office_analysis_report_browser.py",
+      "full_suite_sha256": "6964c0f4de1d153ae07bb6bebd1484fa940b36a7cd2b2a2365cae2f2b473dd84",
+      "final_sha256": "ef597aaa9bf7229a2086977b42605008746d6e4e86bb60438cbbd8efcfe67d31",
+      "change": "Remove exactly one redundant EOF newline; no statement change",
+      "checks": "python -B -m unittest tests.test_office_analysis_report_browser -v:2tests in0.309s,exit0; scoped Ruff:allchecks passed,exit0"
+    }
+  },
+  "integration": {
+    "status": "pending",
+    "repository": "barry31-dev/pocketchat",
+    "branch": "task/daily-office-delivery",
+    "remote_base": "ef9c8e061c603446a493836f1296b97f67d6930f",
+    "authorization": "Standing routine-development authorization in AGENTS.md; exact local published identity and existing account repository permission verified. No per-SHA human signature required.",
+    "next": "Preserve original work in a local checkpoint,create clean new branch from remote main using the exact reviewed final tree,scan stage/new history,non-force push,PR/exact candidate CI,reviewed main merge/readback.",
+    "source_branch": "task/daily-office-workflow",
+    "history_strategy": "Preserve source branches and commits untouched. Create a fresh delivery branch from the fetched remote-main base and commit the complete reviewed final snapshot, excluding the private-path-bearing inherited ancestry."
+  },
+  "security_and_rollback_review": "No provider fallback, caller-composed tables, unbounded tools, implicit raw CSV selection, new credential material or real user data. Closed report descriptors and full canonical report material bind immutable owned results; incompatible writers refuse newer schemas before changes. Backup restore targets new directories. Shared-history, private-store OS isolation and general model identity are not claimed.",
+  "limits": [
+    "Underlying model identity remains unknown; actual routing is verified separately from requested and response model labels",
+    "Qualified native acceptance is WPS, with missing-font warning; Microsoft Word not run",
+    "Browser acceptance is macOS Chrome/in-app scopes; other browsers and native IME not run",
+    "Broader PDF/DOCX/XLSX/cleanup roadmap capabilities remain outside this approved text+CSV delivery"
+  ],
+  "publication_status_source": "docs/release-ledger.md",
+  "updated_at_utc": "2026-12-30T13:13:07.157054+00:00",
+  "final_regression_contract": {
+    "goal": "Close the five actual integrated-suite regressions while preserving the independently accepted bound-report physical request and strict prepared protocol shape.",
+    "exclusions": "No weakening of closed request fields, no changed analysis arithmetic/source/result/backup/UI behavior, and no repeated real-provider batch.",
+    "completion": "The original recent-history tight-budget assertion passes with analysis-specific guidance present only where selected results require it; valid prepared-session lifecycle fixtures reach their intended failure/cancel/snapshot boundaries; browser wrapper asserts all current 12 handler groups; focused reds turn green and an independent new-diff review approves before full rerun.",
+    "exclusive_files": {
+      "coordinator": [
+        "pocketchat/office.py",
+        "pocketchat/office_context.py",
+        "tests/test_office.py",
+        "tests/test_office_analysis_report.py",
+        "docs/review-daily-office-delivery-v1.json",
+        "tests/test_office_analysis_report_browser.py"
+      ],
+      "fixture_maintainer": [
+        "tests/test_session.py",
+        "tests/test_office_report_preview.py"
+      ]
+    },
+    "references": "Adapt the same ChatGPT/Claude context-budget disclosure and explicit request/terminal evidence decisions; preserve complete recent-turn selection, exact bound-report instructions and no replay.",
+    "red_evidence": "Final integrated suite: 2236 tests, 2 failures, 3 errors, 1 runtime skip, exit1; log SHA256 c0396b9fd36e1a78dd1560604e6c4dd0d8c0c9f51b3da7b9ba659cbd34fe45d9.",
+    "budget": "One focused correction/review pass and final full suite rerun after the actual change. No build has run on the failed candidate.",
+    "rollback": "Revert only the new correction files; preserve failing receipts and leave integration gated.",
+    "implementation": "Complete: observed behavior reds corrected minimally,all focused and final2237-test suite passed,independent new-diff review approved. The later wrapper EOF cleanup is nonfunctional and separately documented with matching checks.",
+    "matching_real_acceptance": "Only changed ordinary-chat path rerun through actual configured xingchigpt route: two independent CLI processes,1600character budget, ACK then exact CEDAR-47 12; matching gateway response IDs confirm xingchiapi route. Bound report physical payload equivalence independently checked; no repeat report batch.",
+    "independent_new_diff_review": {
+      "source_type": [
+        "current code/tests/schema (C)",
+        "local run (V)"
+      ],
+      "status": "verified",
+      "verdict": "approved; no remaining finding",
+      "receipt_sha256": "7b1adf86ebeba8e86de4069bef928554bbde606590f9577afb4dec31e450fa00",
+      "review_delta_sha256": "067f0ead1018473d9064f7816cc71b3e6a4d82618f108adf9e97651b9b76627f",
+      "checks": "12focused tests,14independent previous-vs-current checks,scoped Ruff/diffcheck passed. Both protocols preserve exact bound-report preview,payload,manifest and confirmation; ordinary chat retains recent exchange within1600characters; completed old receipts recover without replay,old unsent confirmation expires with409; protocol closure unchanged.",
+      "bound_instructions_sha256": "5a25c70e060be641fb5720dd3d75b4d9c525a25984e54e0e14686a35f8f0067a"
+    },
+    "format_followup": "The first complete staged diff check includes newly added files and found a trailing blank line in tests/test_office_analysis_report_browser.py; remove only that redundant EOF line. No behavior change; run its matching wrapper and scoped lint, retain the full-suite pre-format hash and let exact committed CI cover final bytes."
+  },
+  "changed_chat_real_acceptance": {
+    "source_type": "local run (V)",
+    "status": "verified",
+    "scope": "Changed ordinary-chat guidance only; actual isolated CLI processes with explicit Responses config and max_context_chars1600; first turn then separately reopened second turn",
+    "request_route": "http://127.0.0.1:3425/v1 group/xingchi-gpt; exact usage linked to xingchiapi/gpt-6.1-sol",
+    "underlying_model_identity": "unknown",
+    "environment": {
+      "python": "3.9.6 (default, Aug 25 2026, 21:26:21) \n[Clang 21.0.0 (clang-2100.3.34.2)]",
+      "platform": "macOS-27.0-arm64-arm-64bit"
+    },
+    "catalog": {
+      "sha256": "7b858a48e7e0479b18984e3ad7b563901f08e84aa2c6d1b9f86b0a31fc8c9f0c",
+      "matches": [
+        {
+          "context_length": 900000,
+          "context_window": 900000,
+          "created": 0,
+          "created_at": "2025-01-01T00:00:00Z",
+          "description": "xingchi 专用 GPT 池：只要 xingchi-direct，模型按 6.3-astra → 6.2-astra → 6-astra → 6.2-sol → 6.1-sol → 6-sol 顺序，缺模型跳过",
+          "display_name": "xingchi GPT",
+          "id": "group/xingchi-gpt",
+          "magpie_label": "xingchi GPT · routing group",
+          "max_input_tokens": 900000,
+          "max_output_tokens": 128000,
+          "modalities": {
+            "input": [
+              "text",
+              "image",
+              "pdf"
+            ]
+          },
+          "name": "xingchi GPT",
+          "object": "model",
+          "owned_by": "xingchiapi",
+          "pricing": {
+            "completion": "0.00001",
+            "input_cache_read": "0.0000001",
+            "input_cache_write": "0.0000025",
+            "prompt": "0.000002"
+          },
+          "reasoning": true,
+          "reasoning_levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "service_tiers": [
+            {
+              "id": "priority",
+              "name": "Fast",
+              "description": "1.5x speed, increased usage"
+            },
+            {
+              "id": "ultrafast",
+              "name": "Ultrafast",
+              "description": ""
+            }
+          ],
+          "supported_parameters": [
+            "tools",
+            "tool_choice",
+            "reasoning"
+          ],
+          "supported_reasoning_levels": [
+            {
+              "effort": "low"
+            },
+            {
+              "effort": "medium"
+            },
+            {
+              "effort": "high"
+            },
+            {
+              "effort": "xhigh"
+            },
+            {
+              "effort": "max"
+            }
+          ],
+          "tool_call": true,
+          "type": "model"
+        }
+      ],
+      "checked_at_utc": "2026-12-30T13:01:03.766171+00:00"
+    },
+    "runs": [
+      {
+        "stage": "first",
+        "run_id": "11335fb77610421eb99801e32ee846a3",
+        "request_id": "chat-budget-first-20261230",
+        "request_model": "group/xingchi-gpt",
+        "response_model": "group/xingchi-gpt",
+        "response_id": "resp_0eaec8fe410e1da1016b3500b8cdc087d2a2b046022bebacf0",
+        "status": "completed",
+        "output": "ACK",
+        "cli_elapsed_seconds": 3.057,
+        "provider_duration_ms": 2839,
+        "usage": {
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_tokens": 214,
+          "output_tokens": 5,
+          "reasoning_tokens": 0
+        },
+        "usage_reported": true,
+        "command_argv": [
+          "python",
+          "-m",
+          "pocketchat",
+          "office",
+          "--data-dir",
+          "PRIVATE_TEST_WORKSPACE",
+          "--config",
+          "PRIVATE_TEST_CONFIG",
+          "--json",
+          "chat",
+          "--conversation",
+          "bdc74cec52df483b9852f1bb5aed7852",
+          "--prompt",
+          "For this conversation, project code CEDAR-47 has 12 completed items. Remember the code and count. Reply exactly ACK.",
+          "--request-id",
+          "chat-budget-first-20261230",
+          "--confirm",
+          "f33a03782a0812894ba365f22d4e26d0550e67697dc0c083609536257f347520"
+        ],
+        "command": "python -m pocketchat office --data-dir PRIVATE_TEST_WORKSPACE --config PRIVATE_TEST_CONFIG --json chat --conversation bdc74cec52df483b9852f1bb5aed7852 --prompt 'For this conversation, project code CEDAR-47 has 12 completed items. Remember the code and count. Reply exactly ACK.' --request-id chat-budget-first-20261230 --confirm f33a03782a0812894ba365f22d4e26d0550e67697dc0c083609536257f347520",
+        "trace_started_at_utc": "2026-12-30T13:01:43.188Z",
+        "trace_finished_at_utc": "2026-12-30T13:01:46.030Z"
+      },
+      {
+        "stage": "reopen",
+        "run_id": "338c0b6c333c4b32a1f2f25a87ccf345",
+        "request_id": "chat-budget-reopen-20261230",
+        "request_model": "group/xingchi-gpt",
+        "response_model": "group/xingchi-gpt",
+        "response_id": "resp_0bec422f16d48c48016b35012caed487d1ad5c02a908d66588",
+        "status": "completed",
+        "output": "CEDAR-47 12",
+        "cli_elapsed_seconds": 3.362,
+        "provider_duration_ms": 3131,
+        "usage": {
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_tokens": 245,
+          "output_tokens": 10,
+          "reasoning_tokens": 0
+        },
+        "usage_reported": true,
+        "command_argv": [
+          "python",
+          "-m",
+          "pocketchat",
+          "office",
+          "--data-dir",
+          "PRIVATE_TEST_WORKSPACE",
+          "--config",
+          "PRIVATE_TEST_CONFIG",
+          "--json",
+          "chat",
+          "--conversation",
+          "bdc74cec52df483b9852f1bb5aed7852",
+          "--prompt",
+          "What are the remembered project code and completed count? Reply exactly CEDAR-47 12.",
+          "--request-id",
+          "chat-budget-reopen-20261230",
+          "--confirm",
+          "7b3bc73299cc2130eb48954650a6b0ae72a86f6420ad36ab96865dd5222a9a4d"
+        ],
+        "command": "python -m pocketchat office --data-dir PRIVATE_TEST_WORKSPACE --config PRIVATE_TEST_CONFIG --json chat --conversation bdc74cec52df483b9852f1bb5aed7852 --prompt 'What are the remembered project code and completed count? Reply exactly CEDAR-47 12.' --request-id chat-budget-reopen-20261230 --confirm 7b3bc73299cc2130eb48954650a6b0ae72a86f6420ad36ab96865dd5222a9a4d",
+        "trace_started_at_utc": "2026-12-30T13:03:38.821Z",
+        "trace_finished_at_utc": "2026-12-30T13:03:41.954Z"
+      }
+    ],
+    "gateway_command": "magpie usage --csv --last 1h; filter exact two response IDs",
+    "gateway": [
+      {
+        "time": "2026-12-30T21:03:38+08:00",
+        "requested_model": "group/xingchi-gpt",
+        "provider": "xingchiapi",
+        "host": "api.xingchiapi.com",
+        "model": "gpt-6.1-sol",
+        "served_model": "gpt-6.1-sol",
+        "input_tokens": "245",
+        "output_tokens": "10",
+        "cache_read_tokens": "0",
+        "reasoning_tokens": "0",
+        "duration_ms": "3085",
+        "ttft_ms": "2873",
+        "status": "200",
+        "route_id": "1798527659977",
+        "request_id": "3e198172-e59b-491c-a7c0-9b92aa752deb",
+        "endpoint": "/v1/responses",
+        "response_id": "resp_0bec422f16d48c48016b35012caed487d1ad5c02a908d66588",
+        "tries": "",
+        "sent_model": ""
+      },
+      {
+        "time": "2026-12-30T21:01:43+08:00",
+        "requested_model": "group/xingchi-gpt",
+        "provider": "xingchiapi",
+        "host": "api.xingchiapi.com",
+        "model": "gpt-6.1-sol",
+        "served_model": "gpt-6.1-sol",
+        "input_tokens": "214",
+        "output_tokens": "5",
+        "cache_read_tokens": "0",
+        "reasoning_tokens": "0",
+        "duration_ms": "2786",
+        "ttft_ms": "2782",
+        "status": "200",
+        "route_id": "1798527659963",
+        "request_id": "47d5997b-3fbf-4ab0-87b4-21103c013e2c",
+        "endpoint": "/v1/responses",
+        "response_id": "resp_0eaec8fe410e1da1016b3500b8cdc087d2a2b046022bebacf0",
+        "tries": "",
+        "sent_model": ""
+      }
+    ],
+    "result": "Exact known-answer output and selected original first run in the second preview passed. No other provider or retry used.",
+    "recorded_at_utc": "2026-12-30T13:06:20.991714+00:00",
+    "gateway_redaction": "Only exact response-ID routing,status,timing and reported-token facts are retained. Local key metadata and unrelated usage rows are omitted."
+  },
+  "documentation_review": {
+    "source_type": [
+      "current code/tests/schema (C)",
+      "local run (V)"
+    ],
+    "status": "verified",
+    "scope": "Independent quick review of CHANGELOG,README Chinese link,demo instructions,review settlement,complete changed-path/product hash coverage and recovery/export receipt equivalence",
+    "result": "Approved; no finding. All10demo local links and both anchors resolve; four semantic documents identical; nine historical Markdown and nine decompressed DOCX cross-phase comparisons match. Later local-check and narrow regression receipts are additive evidence updates."
+  },
+  "inherited_review_reconciliation": {
+    "source_type": "current code/tests/schema (C)",
+    "status": "verified",
+    "scope": "Independent exact Git-object audit of3e3f8cb,7a91a2a,e9ed87b,06dabb4,d3a9e3a",
+    "result": "All five author/committer pairs use published identity. Four nonmerge changed-path sets and34recorded hashes match exact historical trees. d3a9e3a is exact union of26office and3TUI paths with no merge-only content. Existing independent reviews qualify. Handover path finding is fixed in this final tree; new clean delivery history will be scanned."
+  }
+}

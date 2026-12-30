@@ -3,7 +3,7 @@ import io
 import re
 
 from .office_report import FENCE, iter_blocks, table_cells
-from .office_store import MAX_REPLY_BYTES, OfficeError, text_value
+from .office_store import MAX_REPLY_BYTES, OfficeError, encoded, text_value
 
 MAX_TABLE_COLUMNS = 8
 MAX_TABLE_CELLS = 2048
@@ -237,6 +237,7 @@ def _body(doc, content):
     code.paragraph_format.widow_control = True
     code.paragraph_format.keep_together = code.paragraph_format.keep_with_next = False
     lists = _Lists(doc)
+    after_heading = False
     for block in _export_blocks(content):
         kind, lines = block['kind'], block['text'].splitlines()
         if kind != 'list':
@@ -246,6 +247,12 @@ def _body(doc, content):
                 continue
             for line in lines:
                 doc.add_paragraph().add_run(line)
+        elif kind == 'separator':
+            for _ in lines:
+                paragraph = doc.add_paragraph()
+                if after_heading:
+                    paragraph.paragraph_format.keep_with_next = True
+            continue
         elif kind == 'literal':
             for line in lines:
                 doc.add_paragraph().add_run(line)
@@ -273,20 +280,71 @@ def _body(doc, content):
                         paragraph.add_run(text)
                         continue
                 _inline(paragraph, text)
+        after_heading = kind == 'heading'
 
 
-def render_docx(content, sources, version_id=None):
+def _analysis_appendix(doc, item):
+    """Use literal editable cells, splitting wide results without omissions."""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    from docx.shared import Pt
+    reference, document = item['reference'], item['document']
+    doc.add_heading('Exact analysis [' + reference['citation'] + ']', level=2)
+    doc.add_paragraph('Saved deterministic result; review its scope and rules alongside the report.')
+    doc.add_paragraph('Analysis provenance: ' + encoded(reference))
+    doc.add_paragraph('Calculation summary and rules: ' + encoded(document['summary']))
+    headers, rows = document['table']['headers'], document['table']['rows']
+    # Two identity columns plus at most six result columns fit the supported
+    # eight-column Word layout. Every column and source row remains present.
+    for offset in range(0, len(headers), MAX_TABLE_COLUMNS - 2):
+        end = min(len(headers), offset + MAX_TABLE_COLUMNS - 2)
+        doc.add_paragraph('Result columns %d–%d of %d' % (offset + 1, end, len(headers)))
+        values = [['Result row', 'Source rows'] + headers[offset:end]]
+        values += [[str(index), ', '.join(str(n) for n in row['source_rows'])] + row['values'][offset:end]
+                   for index, row in enumerate(rows, 1)]
+        table = doc.add_table(rows=len(values), cols=len(values[0]))
+        table.autofit = False
+        usable = doc.sections[0].page_width - doc.sections[0].left_margin - doc.sections[0].right_margin
+        width = int(usable / len(values[0]))
+        for column in table.columns:
+            column.width = width
+        for index, (row, cells) in enumerate(zip(table.rows, values)):
+            if index == 0:
+                row._tr.get_or_add_trPr().append(OxmlElement('w:tblHeader'))
+            for cell, value in zip(row.cells, cells):
+                cell.width = width
+                paragraph = cell.paragraphs[0]
+                paragraph.paragraph_format.space_after = Pt(3)
+                paragraph.paragraph_format.keep_with_next = index == 0
+                run = paragraph.add_run(value)
+                run.bold = index == 0
+                run.font.size = Pt(9)
+                if index == 0:
+                    shading = OxmlElement('w:shd')
+                    shading.set(qn('w:fill'), 'F2F2F2')
+                    cell._tc.get_or_add_tcPr().append(shading)
+    # Canonical JSON also preserves CR/LF distinctions and exact empty strings
+    # that native Word text normalizes visually. This is editable plain text.
+    doc.add_paragraph('Exact result JSON (including value types and original line endings):')
+    paragraph = doc.add_paragraph(encoded(document))
+    for run in paragraph.runs:
+        run.font.size = Pt(8)
+
+
+def render_docx(content, sources, version_id=None, *, analyses=()):
     text_value(content, MAX_REPLY_BYTES, 'Report')
     try:
         from docx import Document
     except ImportError as exc:
         raise OfficeError('Word export requires the optional extra: pip install pocketchat[office]', 409) from exc
     sources = list(sources)
+    analyses = list(analyses)
     # UTF-8 text storage admits these characters; DOCX XML cannot represent them.
     values = [content] + [str(source.get(field, '')) for source in sources
                           for field in ('name', 'citation', 'sha256')]
     if version_id is not None:
         values.append(str(version_id))
+    values.extend(encoded(item) for item in analyses)
     if any('\ufffe' in value or '\uffff' in value for value in values):
         raise OfficeError('Word export cannot represent this saved text. '
                           'Export Markdown to preserve the original characters.', 409)
@@ -304,6 +362,8 @@ def render_docx(content, sources, version_id=None):
     if version_id is not None:
         doc.core_properties.identifier = version_id
         doc.add_paragraph('Report version: ' + version_id)
+    for item in analyses:
+        _analysis_appendix(doc, item)
     stream = io.BytesIO()
     doc.save(stream)
     return stream.getvalue()

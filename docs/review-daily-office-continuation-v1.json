@@ -1,0 +1,99 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "ef083787cf15ec97d40dedbfd163b4b723daa093",
+  "scope": "Daily office workflow continuation: reuse existing acceptance, close named delivery gaps, then implement the approved CSV and report-reference slices serially.",
+  "contract": {
+    "goal": "Verify the existing chat repair and supported Word delivery before extending the approved office workflow.",
+    "exclusions": "No existing user workspace or provider configuration changes; no binary document input, XLSX, PDF product output, agent tools, releases or background configuration.",
+    "completion": "Record the actual route and representative real-provider result, inspect supported DOCX pages and native edit/save when available, reuse matching prior tests, and preserve independent review and integration gates.",
+    "exclusive_write_scope": [
+      "docs/review-daily-office-continuation-v1.json"
+    ],
+    "references": "Adapt ChatGPT R-G-RUN/R-G-STORE/R-G-FLOW and Claude R-C-RESTORE/R-CD-ID/R-C-FLOW through synthesis M02/M03/M04/M06/M07. M08 leaves Office rendering and content quality to actual owned samples. No new competitor execution.",
+    "budget": "One bounded acceptance pass per unchanged criterion; investigate named failures, retain unknown and blocked results. Subsequent behavior changes require their own exact-file contract and observed red tests.",
+    "evidence": "This record; private command receipts, traces and synthetic exports retained locally outside Git.",
+    "rollback": "Remove this documentation checkpoint; synthetic workspaces are separate and no product or user data migration occurs.",
+    "delivery_reconciliation_scope": [
+      "docs/demo-usability.md",
+      "docs/review-daily-office-continuation-v1.json",
+      "docs/review-daily-office-delivery-v1.json",
+      "docs/review-demo-usability-v1.json",
+      "docs/review-office-analysis-report-v1.json",
+      "docs/review-office-csv-v1.json",
+      "docs/review-office-responses-v1.json",
+      "docs/handovers/2026-12-10-tui-async-wait.md"
+    ],
+    "delivery_reconciliation_rule": "Reconcile current review and acceptance against preserved historical failures; record exact candidate checks, PR/CI and integration only after their actual results. No product behavior or publication action is implied by this documentation scope. Sanitize the discovered historical handover worktree path; preserve all source branches and commits, then copy the reviewed final tree to a new branch from the fetched remote main. Scan its complete new history before non-force publication."
+  },
+  "baseline": {
+    "source_type": "local run (V)",
+    "status": "verified",
+    "scope": "Fetched remote main and inspected the clean local checkout on 2026-12-30.",
+    "local_branch": "task/demo-usability-fixes",
+    "local_head": "ef083787cf15ec97d40dedbfd163b4b723daa093",
+    "local_main": "d3a9e3a8aa035e664b6c386ef87c55ae5233559b",
+    "remote_main": "ef9c8e061c603446a493836f1296b97f67d6930f",
+    "reused_records": [
+      "docs/review-demo-usability-v1.json",
+      "docs/review-daily-office-writing-v1.json",
+      "docs/review-office-csv-preview-v1.json",
+      "docs/review-office-writing-fidelity-v1.json",
+      "docs/review-office-layout-acceptance-v1.json"
+    ]
+  },
+  "integration_gates": {
+    "independent_review": "Predecessor,Responses,CSV,browser,deep report core and documentation reviews passed. The actual full-suite followup has a separate independent new-diff review; see aggregate delivery record.",
+    "github_api": "Verified using the existing published barry31-dev account in a process-local credential environment; repository API reports push/maintain/admin permission and SSH dry-run push succeeded. Default environment credential belongs to a different account and was not globally changed.",
+    "publication_status_source": "docs/release-ledger.md"
+  },
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Existing ef08378 retry ownership on current source plus Responses compatibility",
+      "record": "docs/review-office-responses-v1.json",
+      "result": "Authorized Magpie route resolved; actual CLI and browser chat, stop, review/retry ownership and reopen exercised."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Supported synthetic DOCX native reader acceptance",
+      "result": "All six body pages and 60 table rows inspected; title edited/saved/closed/reopened. Heading flow verified after correction. Both analysis pages inspected; native A Sum cell changed 30.30 to 30.31, saved/closed/reopened with original export intact. Current exporter reproduces every decompressed package part of accepted fixed-body and analysis fixtures. Limits: WPS missing-font warning; exact substitutions unknown; Microsoft Word not run.",
+      "earlier_observation": "Current exporter produced the synthetic DOCX; WPS is present, but its custom file chooser did not accept the fixture path and one CUA call timed out. No visual or edit acceptance claimed. Continue available local-reader recovery separately; Microsoft Word absent."
+    },
+    {
+      "source_type": "current code/tests/schema (C)",
+      "status": "verified",
+      "scope": "Approved deterministic CSV workbench and immutable analysis-bound report implementation/review",
+      "records": [
+        "review-office-csv-v1.json",
+        "review-office-analysis-report-v1.json"
+      ]
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Representative xingchigpt report chain, independent content/export checks and actual workspace restart/new-directory restore",
+      "record": "review-office-analysis-report-v1.json",
+      "result": "First report plus selected-block and whole-report revisions; six historical exports; unchanged source/result/history after standalone and restarted-owner reopen and new-directory restore; no additional model calls for recovery."
+    }
+  ],
+  "delivery": {
+    "implementation": "Existing chat preserved; explicit Responses support, deterministic CSV workbench and immutable result-bound report loop implemented and independently reviewed.",
+    "user_acceptance": "Verified within the approved text+CSV scope: representative actual xingchigpt chat/report paths, independent known-answer/content/export checks, supported native WPS samples, browser/CLI reopening and actual live-workspace backup restoration.",
+    "integration": "Final integrated local suite,Ruff,build and clean install passed; final increment review and actual PR/CI/main integration recorded in review-daily-office-delivery-v1.json.",
+    "milestone": "Bounded user outcome and local checks verified; development integration active"
+  },
+  "historical_integration_gates": {
+    "independent_review": "blocked: previous service receipts report HTTP 403 subagent_disabled; no changed service condition established and no alternate AI review path used. Self-review is separate.",
+    "github_api": "Current credential reports pull=true and push=false; PR creation and main integration permission remains unavailable. Configured Git SSH transport is assessed separately.",
+    "publication_status_source": "docs/release-ledger.md"
+  },
+  "provider_scope": "Configured Magpie group/xingchi-gpt route was verified through xingchiapi membership, provider endpoint and exact request usage. Old port8138 xingcaimix catalog is not treated as the same upstream. Requested, returned and route model IDs remain distinct; underlying identity unknown.",
+  "remaining_limits": [
+    "Microsoft Word native acceptance not run; qualified native acceptance uses WPS 12.1.29697 with unresolved font substitutions",
+    "General model quality beyond owned representative samples is unverified",
+    "PDF/DOCX input, XLSX, PDF product output and deletion/cleanup are excluded by the current bounded contract; no implicit expansion",
+    "Formal publication status is owned only by release-ledger.md"
+  ]
+}
