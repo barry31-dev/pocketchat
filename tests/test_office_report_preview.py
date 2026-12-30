@@ -24,6 +24,6 @@ class ReportPreviewTests(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertEqual(proc.stderr, '')
         result = json.loads(proc.stdout.splitlines()[-1])
-        self.assertEqual(result['tests'], 9)
-        self.assertEqual(result['passed'], 9)
+        self.assertEqual(result['tests'], 12)
+        self.assertEqual(result['passed'], 12)
         self.assertEqual(result['failed'], 0)

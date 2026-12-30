@@ -1,5 +1,45 @@
 # Changelog
 
+## Unreleased — Complete text and CSV office workflow
+
+- Add explicit text-only Responses profiles, preserving exact request snapshots,
+  completed-stream checks, requested and reported model identities, and the
+  existing Chat Completions default without provider fallback.
+- Filter, stably sort, deduplicate selected columns, and group CSV rows with
+  deterministic decimal counts, sums and means. Retain immutable recipes,
+  selected ranges, source hashes, safe CSV exports and fixed SVG charts.
+- Explicitly bind saved calculation results to report requests and historical
+  versions. Preserve exact result identities through block and whole-report
+  revisions, manual fact review, Markdown and editable Word exports, restart
+  and validated backup restoration into a new directory.
+- Enable calculation and report references through separate verified-backup
+  schema upgrades. Refuse stale selections, inconsistent result bindings and
+  incompatible older writers before changing saved data.
+- Keep Word headings with their first body paragraph across retained blank
+  separators, and include exact result tables and provenance as editable text.
+- Preserve ordinary chat's recent-history budget by including calculation
+  guidance only when a report actually selects or inherits saved results.
+
+## Unreleased — Conversation feedback corrections
+
+- Clear a previous conversation's failure notice after a successful switch,
+  and prevent stale retry controls from replacing another or archived draft.
+- Keep copy feedback in its original conversation and explain how to select
+  text when the clipboard is unavailable or denied.
+
+## Unreleased — Local CSV preview
+
+- Add bounded local CSV table previews and explicit column/row selection in the browser and CLI, preserving saved source identity and exact text.
+- Preserve native dialog cancellation across navigation breakpoints.
+
+
+## Unreleased — Saved report fact review
+
+- Open an exact saved report with its original source text and a five-topic
+  human review checklist in the browser or the shared CLI.
+- Keep review marks temporary and distinguish manual review from fact
+  verification; preserve historical reports, exports and source identities.
+
 ## Unreleased — Word text boundary
 
 - Explain when saved Unicode text cannot be represented in Word and offer the

@@ -205,6 +205,17 @@ PDF/DOCX 阅读，也不把 S 编号当作引用真实性已核验。
 版本 2048 块会拒绝且不返回部分模型，原正文预览和导出仍可用。CLI `report inspect` 在
 重开、归档或备份恢复后返回同一版本化模型；[结构契约及限制](office-text-subset.md#inspect-structure-and-actual-saved-version-changes)。
 
+### 核对已保存报告中的事实
+
+指定报告的 **Preview** 加载后，点击 **Fact review**。页面提供日期、负责人、数字、结论、
+以及“需求与已确认能力／已完成结果”的五项人工核对清单，并绑定该版本的完整原始资料、
+来源名、引用标签和摘要。勾选表示人工查看过该项，不表示自动事实认证，也不会调用模型。
+
+勾选只在当前预览中存在；Close／Escape、导航或打开另一版本会清除它们，不写入草稿、
+工作区、报告或导出文件。没有资料时仍明确显示；保存的资料摘要不一致时拒绝核对，但保留
+报告预览。核对不会修改草稿或同意状态，也不会创建运行。可用
+`OFFICE_FACT_REVIEW_ONLY=1` 在新的私有输出目录中执行真实 loopback/Chrome 验收。
+
 ### 只改写选中的报告块
 
 在最新活动报告打开 **Preview → Structure & changes → Revise this block**，不能选择 separator。
@@ -246,3 +257,7 @@ v6 逻辑备份为 `pocketchat-office-backup.v3`，保留片段、整篇、来�
 [证据记录](review-office-writing-briefs-v1.json)。
 
 应用时若标签页存储失败，输入区保留明确的未保存警告；请先复制文本，再刷新或离开。
+
+### CSV 表格预览
+
+在 Materials & drafts 点击已保存 CSV 旁的 CSV table。读取原文单元格，明确选择列／数据行范围；仅本地读取，不改变模型选材。关闭或刷新清空临时范围。限额及双端 API 见 [CSV 预览](office-csv.zh-CN.md)。

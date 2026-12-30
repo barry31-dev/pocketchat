@@ -1,0 +1,177 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "candidate_base": "e9ed87ba7826c2645c164d0c8346304a92bf4bd6",
+  "slice_contract": "docs/superpowers/plans/2026-12-11-office-csv-preview.md",
+  "paths": [
+    "CHANGELOG.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/office-csv.md",
+    "docs/office-csv.zh-CN.md",
+    "docs/office-web.md",
+    "docs/office-web.zh-CN.md",
+    "docs/review-office-csv-preview-v1.json",
+    "docs/superpowers/plans/2026-12-11-office-csv-preview.md",
+    "pocketchat/office_cli.py",
+    "pocketchat/office_csv.py",
+    "pocketchat/office_service.py",
+    "pocketchat/office_static/app.js",
+    "pocketchat/office_static/index.html",
+    "pocketchat/office_static/style.css",
+    "tests/office_p1_browser.cjs",
+    "tests/test_office_csv.py",
+    "tests/test_office_csv_browser.py"
+  ],
+  "categories": [
+    "python-tools",
+    "browser",
+    "docs"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "review_status": "approved-no-actionable-findings",
+  "scope": "Stage B preview/selection increment only; stage A Word visual acceptance remains pending",
+  "findings": [],
+  "references": {
+    "source_type": "project interpretation",
+    "status": "verified",
+    "scope": "Existing synthesis M05/M07/M08, no competitor run",
+    "decision": "Adapt ChatGPT R-G-CTX/R-G-RUN and Claude R-C-CTX/R-CD-ID for closed admission and capability identity. Both lack CSV correctness evidence; use owned T02 answers."
+  },
+  "verification": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.9.6",
+      "command": "python3 -m unittest tests.test_office_csv -v",
+      "exit_code": 1,
+      "result": "Observed absent-route RED; 7 tests, 9 subtest failures and 5 errors. No import failure."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Node 22.23.4 real handlers; controlled DOM/I/O",
+      "command": "python3 -m unittest tests.test_office_csv_browser -v",
+      "exit_code": 1,
+      "result": "Observed missing-handler/markup RED. Added exact quote grammar and U+FEFF handler regressions; both observed RED before fixes."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.9.6 on macOS arm64",
+      "command": "python3 -m unittest tests.test_office_csv tests.test_office_csv_browser -v",
+      "exit_code": 0,
+      "result": "10 tests passed, including 5 Node handler groups, exact 2000 rows / 32 columns / 2048 Unicode characters, hash refusal, owned selections, archive/restart/restore and real CLI. Restore is guarded on unsupported secure-I/O systems."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Adjacent CLI/browser/docs surface",
+      "command": "python3 -m unittest tests.test_office_csv tests.test_office_csv_browser tests.test_office_review_browser tests.test_office_report_preview tests.test_office_cli tests.test_release_process_docs -v",
+      "exit_code": 0,
+      "result": "62 run: 61 passed, 1 optional-extra skip. Before subsequent U+FEFF-only guarded delta; that delta covered by final focused tests."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Node 22.23.4",
+      "command": "OFFICE_RACE_ONLY=1 node tests/office_p1_browser.cjs",
+      "exit_code": 0,
+      "result": "79/79 handler groups passed before new U+FEFF group; the new group passed in final focused run."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Chrome 158.0.8127.108; Node 22.23.4; owned NoProvider fixture",
+      "command": "OFFICE_CSV_PREVIEW_ONLY=1 node tests/office_p1_browser.cjs",
+      "exit_code": 0,
+      "result": "Four actual browser checks passed: shared source/selection with CLI; BOM/quoted newline/leading zeros/inert text; 320/390/1440 width; open-resize/nested Escape; narrow/desktop navigation resync; close/reload resets. One read-projection POST only, no provider calls, no page errors, unchanged conversation."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Chrome 158.0.8127.108; owned saved report",
+      "command": "OFFICE_FACT_REVIEW_ONLY=1 node tests/office_p1_browser.cjs",
+      "exit_code": 0,
+      "result": "Five actual browser checks passed including the previously failed open-report cross-breakpoint Escape path; zero POST and no provider calls."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Ruff 0.17.6, Node 22.23.4",
+      "command": "ruff check pocketchat tests; node --check app.js; node --check office_p1_browser.cjs",
+      "exit_code": 0,
+      "result": "All checks passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.9.6 clean venv outside source; no published artifact",
+      "command": "python3 -m build; pip install --force-reinstall --no-deps candidate.whl; pocketchat --version; pocketchat office csv preview --help",
+      "exit_code": 0,
+      "result": "Wheel/sdist build and clean-environment install passed. Version unchanged at 1.2.0; CSV help available. Existing setuptools license classifier notice only."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "not run",
+      "scope": "Full product suite for this CSV increment, Windows runtime, Word all-page visual acceptance, PR/CI/main integration",
+      "result": "Proportional focused checks used; previous full suite belongs to e9ed87b. No inherited exact-candidate full-suite pass."
+    }
+  ],
+  "review_history": [
+    {
+      "reviewer_id": "01a26359-18b3-7e40-894c-294fb59996c3",
+      "scope": "Independent static complete preview diff and contracts; no rerun of evidence",
+      "decision": "approved-scoped-checkpoint",
+      "result": "P2 secure-I/O guard and P3 header whitespace parity both corrected; no remaining actionable findings."
+    }
+  ],
+  "review_rounds": {
+    "count": 2,
+    "maximum": 3,
+    "decision": "approved",
+    "scope": "Complete static slice then correction delta"
+  },
+  "source_hashes": {
+    "CHANGELOG.md": "824f67dd36d4a5c95eb2db2ef2f22471e993a40bb5e98c4c3de738d32b1e00b8",
+    "docs/cli.md": "88853844192bc57b817b8a17082bac6fcfef0e0f2f1a17ba28176e84caa6f811",
+    "docs/cli.zh-CN.md": "e99c43365dd78b4d4c3a1975621a8df5f996e246d5cdf67ba5766704c72f7166",
+    "docs/office-csv.md": "0097b7170cab1c2cd95505d3534b8c3443bb0a6820c57c845541025e820b46b1",
+    "docs/office-csv.zh-CN.md": "c0359f3f31555e7b5238f244e09a4e329d6c31ab550084fb87ef472ddfa3cb05",
+    "docs/office-web.md": "d6975ce5c07c8e12abe3e7ba187a4b5e6eb4ebf90cb1bf6f3ec1db5058603594",
+    "docs/office-web.zh-CN.md": "0d33e326b3d1f91da76033edbd049f01e5575132a06af17d6c898a136dc5b0c5",
+    "docs/superpowers/plans/2026-12-11-office-csv-preview.md": "be6fe0bb9b1e9cfb603751adc6e568a205545a5167b7007be5ff9cfa2418df41",
+    "pocketchat/office_cli.py": "f5f97a3c7e653d0848670a7ff8d21bbcb656014ac5f5ba3ae58b62c42e7ddded",
+    "pocketchat/office_csv.py": "e6e4856a5c8af86216511bdedb6ec8f4932814347b0cc600102184bb8d9f8dbb",
+    "pocketchat/office_service.py": "98d18f48a7707178bbea78128ae04ac1c67adcd3c60227a218de6d6a0b9e5f63",
+    "pocketchat/office_static/app.js": "f6eb6095bf239780a2bd9035b24ce449c9fdfa85fc9f5d982c26bad667cc75e9",
+    "pocketchat/office_static/index.html": "ff40bcf2a21fe41c4fcf92659ae7901de63749148945043828f42de2495aa7ce",
+    "pocketchat/office_static/style.css": "352a9f8d3b634e70106d2cbacb24743f299243c41a4d86205984ea5b2ef9985d",
+    "tests/office_p1_browser.cjs": "bdfebc4a925b3d638abc90fc651dd065b7cb1b7c7da9390a0fc050c23d7d2e89",
+    "tests/test_office_csv.py": "48392c06c88e98aab19a9e6b7355c6aef8be7c9224609e0bd72f048fa0dc9464",
+    "tests/test_office_csv_browser.py": "de64b4347c77fd3d60ffaa4d3f3fc6077ccdf223af87db255d71a4c13a6d594b"
+  },
+  "private_evidence_hashes": {
+    "csv-preview-red.log": "a4abd3128cfcfc85ecd9ed1ec7671471a79546ed3a791374eda9221109bb8dd2",
+    "csv-quotes-red.log": "d792c8357ea7835a833cba6b8bda8e09a0a6e4421623609ac8bafb80024d10ed",
+    "csv-browser-red.log": "a4099b77f525bbef8951aa230855aea05cbb6dbd9dcde084d3ad1af1747ca6b1",
+    "csv-header-red.log": "133676ae34232eb7b036fac7e6a674e6af707dc0d96033d1ae68eefba8c295bf",
+    "csv-final-focused.log": "63ab893d61885cc52a694124a0edb7f021f699aad1e1d8a21e42fc1f57ca7775",
+    "csv-regression.log": "d8c83f401e9e633c2f20c9bd6d56a96e29b6d692e271bb5610faf0ee5a640e4b",
+    "csv-all-handlers.log": "0e2d9f1b8b32edbb62e0a85c08123fdb1508a1abeebd275c92a86d33846e8b41",
+    "csv-browser-r4/csv-preview-result.json": "e3b1c5ed67ff0446d437ee6a1a5084980a2ee3fae358a1c9ca6af7ca47ffe4da",
+    "csv-browser-r4/fixture/provider-attempts.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "review-navigation-r1/fact-review-result.json": "9cf2811ac8f9076ef8ea25c75b9fd9a5f6db31f79369d32ea93fc9af8230b429",
+    "csv-ruff.log": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+    "csv-final-build.log": "22a45a68bfe78ffa702fe5c9d3ede6fb3fc3ab0f49b6cc294a31eaff99d71811",
+    "csv-install.log": "b8dbd0a672ade68835ce0ccb3d2c8ceb3de490ed7168c0a0d0c721b4c1d81ae8"
+  },
+  "delivery": {
+    "implementation": "CSV preview/selection complete at recorded layers; no schema change",
+    "user_acceptance": "Owned actual browser and CLI preview loop passed; no pixel/Word claim",
+    "integration": "Prior checkpoint e9ed87b pushed through configured SSH and exact remote ref read back. PR creation failed: current API token cannot createPullRequest; workflow only triggers main/PR, so no exact-candidate CI.",
+    "publication": "No tag, Release or package upload",
+    "milestone": "active and incomplete",
+    "next": "Serial CSV transform and immutable result slice; retain Word visual acceptance gap and PR permission blocker"
+  }
+}

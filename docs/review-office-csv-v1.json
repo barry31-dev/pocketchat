@@ -1,0 +1,127 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "slice": "Daily office deterministic CSV workbench",
+  "base_commit": "80b7fd4",
+  "state": "implemented and independently reviewed; integrated candidate checks remain",
+  "contract": {
+    "goal": "From an owned CSV selection, explicitly declare types and up to eight fixed operations, save an immutable exact result, inspect statistics and a fixed chart, safely export a copy, and reopen or restore that result through browser and CLI.",
+    "exclusions": [
+      "Model-generated recipes or local code execution",
+      "XLSX, PDF or DOCX input",
+      "Automatic normalization, type inference or unit inference",
+      "Deletion or mutation of saved results",
+      "Report references, implemented in the dependent next slice"
+    ],
+    "done": [
+      "Browser and CLI expose filter, stable null-last sort, selected-column first-row deduplication and grouped row/numeric count, decimal sum and half-even six-place mean",
+      "Known answers and error locations independently checked; no partial result on refusal",
+      "Explicit verified-backup schema-seven upgrade; older writers refuse; validated new-directory restore retains identities",
+      "Fixed bar/line SVG with exact underlying table, escaped labels and enforced limits",
+      "Office-safe CSV export previews every changed text cell and binds confirmation to exact export; legitimate negative decimals remain numeric",
+      "Request IDs bind content, interrupted clients resolve saved results without duplicating effects; archive is read-only and recoverable",
+      "Actual CLI and browser journeys cover successful result, failure, close-before-execution, reopening and export"
+    ],
+    "exclusive_files": [
+      "pocketchat/office_analysis.py",
+      "pocketchat/office_chart.py",
+      "pocketchat/office_analysis_store.py",
+      "pocketchat/office_store.py",
+      "pocketchat/office_backup.py",
+      "pocketchat/office_context.py",
+      "pocketchat/office.py",
+      "pocketchat/office_service.py",
+      "pocketchat/office_cli.py",
+      "pocketchat/office_web.py",
+      "pocketchat/office_static/app.js",
+      "pocketchat/office_static/index.html",
+      "pocketchat/office_static/style.css",
+      "tests/test_office_analysis.py",
+      "tests/test_office_analysis_store.py",
+      "tests/test_office_analysis_browser.py",
+      "tests/office_p1_browser.cjs",
+      "tests/test_office_web.py",
+      "docs/office-csv.md",
+      "docs/compatibility.md",
+      "docs/cli.md",
+      "docs/formats.md",
+      "README.md",
+      "README.zh-CN.md",
+      "docs/review-office-csv-v1.json"
+    ],
+    "references": {
+      "ChatGPT": "R-G-CTX/R-G-RUN, M05/M07 from the versioned reference synthesis; adapt closed admission and separate actual completion from declarations.",
+      "Claude": "R-C-CTX/R-CD-ID, M05/M07; adopt explicit identity and immutable inputs, reject generalized scripts and provider-selected tools.",
+      "limits": "Neither reference proves CSV arithmetic, injection protection or office-reader behavior (M08). Independent known answers, local runs and native file acceptance supply those checks.",
+      "design": "https://www.figma.com/board/m2xUZsVwkBbEhTzh7u74iA — PocketChat CSV workbench and report handoff, generated before implementation."
+    },
+    "interfaces": {
+      "engine": "office_analysis.analyze(preview, options) returns a bounded document with schema_version, input, input_sha256, table, summary and output_sha256. options has exactly types, steps, chart; input includes source, selection and these exact options. Table rows have values and source_rows (original logical rows including header).",
+      "chart": "office_chart.render_chart(document) returns UTF-8 SVG bytes for the frozen input.chart, or a named refusal. No external resources or executable content.",
+      "storage": "Schema seven adds analyses(id,cid,request_id UNIQUE,request,document,created). API record wraps id, conversation_id, request_id, created, document. Reads/backup recompute from owned input and compare exact documents.",
+      "upgrade": "Fresh workspaces remain schema five. Explicit CSV upgrade from five or six durably validates backup, enables the existing block-revision contract plus analysis records, and refuses active model runs. No in-place downgrade.",
+      "cancellation": "Local bounded computation has one atomic commit and no background job. Close before Run and save writes nothing. Once submitted, keep a durable client request receipt and resolve it by ID; a lost reply is not labelled cancellation.",
+      "export": "Text headers/cells starting with tab/CR/LF or whose first non-whitespace character is =,+,-,@ gain a leading apostrophe in the exported copy. All other strings and declared numeric/date cells retain their exact values. Preview lists each affected cell and binds result/digest/policy before export."
+    },
+    "budget": "Up to six focused implementation hours plus two hours matching-layer verification; reassess named failures without reducing the approved milestone. Full suite/build/clean install once on the integrated product candidate.",
+    "evidence_location": "This record, matching tests, and private synthetic acceptance artifacts under the continuation acceptance root; private paths and credentials are not committed.",
+    "rollback": "Revert new entry points with ordinary commits. Preserve schema-seven data and backups; an older writer restores the validated pre-upgrade backup into a new directory."
+  },
+  "evidence": [
+    {
+      "source_type": "current code/tests/schema (C)",
+      "status": "verified",
+      "scope": "CSV engine/chart red-to-green regressions",
+      "result": "Missing-module and stub execution observed red before implementation. CRLF labels, unsupported preview schemas and regrouped rounded means each reproduced red before correction. Final 28 engine/chart tests passed; independent 120 Fraction-based cases and maximum lineage/chart checks passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython 3.9.6; deterministic storage/API/CLI and affected compatibility",
+      "commands": [
+        "python -m unittest tests.test_office_analysis_store -v",
+        "python -m unittest tests.test_office_csv tests.test_office_backup tests.test_office_context tests.test_office_report_revision tests.test_office_report_revision_store tests.test_office_cli tests.test_office_service -v"
+      ],
+      "result": "13 matching persistence tests and 138 existing affected tests passed, exit 0. Regression failures for duplicate/unknown saved request keys and missing schema-seven analyses table observed before fixes. Upgrade rollback, known answers, archive, source ownership, restart, create-only exports and recomputed restore checked."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Node 22.23.4 browser handlers; final app SHA-256 47ce8f3568e293d960318cdc9f86ba513a99ca5a5f2c45d208789ab3038d61de",
+      "commands": [
+        "OFFICE_RACE_ONLY=1 node tests/office_p1_browser.cjs"
+      ],
+      "result": "Initial 13 new groups failed before implementation. Final harness 107/107 passed, preserving original 87 groups. Extra red-to-green guards cover detached cards, incomplete export proof, readable summary, 36/64-column derived tables, 65-column refusal and recovery view ownership. Six focused Python browser tests passed before the final matching handler corrections."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Chrome 159.0.8154.113; Node 22.23.4; CPython 3.9.6; isolated synthetic NoProvider workspace",
+      "entry_point": "OFFICE_CSV_WORKBENCH_ONLY=1 tests/office_p1_browser.cjs",
+      "result": "Seven real-browser journey checks passed; page_errors empty and provider requests zero. Explicit five-to-seven backup hash, all fixed operations, negative decimals and dates, chart naturalWidth at 320/390/1440, reviewed browser/CLI byte equality, commit followed by lost response and reload/GET recovery, invalid-date atomic refusal and Escape/draft preservation covered. Later ownership/width-only fixes verified with matching handler regressions; unchanged whole journey not repeated.",
+      "private_evidence": "csv-browser-final/csv-workbench-result.json, runtime.json, csv-records.json and csv-result.png under the private continuation acceptance root"
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Current-owner HTTP and safe-copy export; independent reviewer",
+      "result": "Upgrade/save/recover/export ran with provider completion patched to raise; zero calls. All escape trigger forms covered, signed decimal/date spelling preserved, exact preview/CSV hash matched, foreign result confirmation refused409 and source unchanged. Concurrent same-request saves produce one result; conflicting content refused. Rehashed forged analysis provenance refused. Original 80b7fd4 writer refused schema seven without changing database bytes."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "HTTP CSP and scoped Ruff; final slice source",
+      "result": "Missing blob image admission reproduced as one failing real HTTP test, then passed after img-src-only change. Self-hosted script/object restrictions retained. Scoped Ruff and git diff --check passed. Six documentation files checked for links, JSON examples and shell syntax. Full suite/build/install deferred once to the final integrated product candidate."
+    }
+  ],
+  "review": {
+    "self": "verified: parent read the persistence/admission/export changes, reviewed scope and receipts, and ran final scoped Ruff/diff checks. Authored test evidence is distinguished from independent runs.",
+    "independent": "verified: review_chat_responses independently reviewed engine/chart/store/upgrade/backup/API/CLI and final browser/CSP/docs. Earlier two engine findings and P2 recovery-owner race were reproduced and corrected; exact independent ownership regression and four generation variants now pass. No unresolved finding. Reviewer inspected authored Chrome receipt; did not independently operate Chrome."
+  },
+  "settlement": {
+    "implementation": "done for the bounded CSV workbench slice",
+    "user_acceptance": "verified for synthetic deterministic/browser/CLI journeys; no native spreadsheet-reader or model quality claim",
+    "integration": "independent slice review passed; main integration and exact final candidate CI remain separate",
+    "publication": "See release ledger."
+  },
+  "effective_base_commit": "857a6c3"
+}

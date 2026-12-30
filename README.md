@@ -31,6 +31,19 @@ extra dependency. Local-first does not mean the configured model is offline.
 See [limits, permissions and recovery](docs/office-web.md). Offline fixture
 results do not establish real-model quality or formal release.
 
+The local [CSV workbench](docs/office-csv.md) previews an owned UTF-8 table,
+then lets you declare types, filter, stably sort, deduplicate and group it
+without sending data to a model. Explicit `office upgrade --analyses` enables
+immutable saved results after a verified backup. Browser and `office csv`
+share exact results, request-ID recovery, fixed charts and reviewed
+office-safe CSV copies. A separate `office upgrade --analysis-reports` opt-in
+enables schema-eight report references after another verified backup. Choose
+an exact saved result in the browser or add repeated `--analysis RESULT_ID`
+to `report create` or `report revise`, review explicitly selected and inherited full result documents,
+then confirm. Each report version retains its provenance and exact table for
+manual fact review and Markdown/Word export. The raw CSV is sent only when
+separately selected. These contracts do not imply native spreadsheet acceptance.
+
 ## Unreleased: project guidance continuity
 
 Explicitly save and accept project guidance, reopen with a current-config next-turn preview, and retire guidance without rewriting old evidence. Fixed instructions survive layered compaction. Run `python3 examples/project-context-demo.py` for the offline real-CLI journey, or see [project context](docs/project-context.md). No real-model or formal-release claim.

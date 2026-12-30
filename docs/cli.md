@@ -8,6 +8,16 @@ rules about credentials and the written evidence are in
 [security.md](security.md). The README carries the overview and the
 quickstart.
 
+A profile can opt into a text-only Responses endpoint with `"wire_api":
+"responses"` in the configuration file. Omit it, or use `"chat"`, for the
+existing Chat Completions protocol. This option applies equally to `chat`,
+`run` and the office profile selector. Responses always requests a stream and
+waits for its completed terminal event, including in noninteractive CLI use.
+It sends the full selected local context with `store: false`; reopen continues
+from the saved local session. Provider tools are refused in this mode. Configure
+credentials through the existing environment-variable field; never put a key
+in the URL, model or request text.
+
 ## Automation JSON
 
 `init`, `run`, `chat`, `branch`, `checkpoint`, `rewind`, `show`, `context` and `export`
@@ -1085,6 +1095,7 @@ pocketchat office --data-dir PRIVATE_DIR --json report create --conversation CID
 pocketchat office --data-dir PRIVATE_DIR chat --conversation CID --prompt "Hello" --request-id ANOTHER_ID
 pocketchat office --data-dir PRIVATE_DIR report revise --conversation CID --version VERSION_ID --prompt "Shorten it" --request-id REVISION_REQUEST_ID
 pocketchat office --data-dir PRIVATE_DIR --json report inspect --conversation CID --version VERSION_ID
+pocketchat office --data-dir PRIVATE_DIR --json report review --conversation CID --version VERSION_ID
 pocketchat office --data-dir PRIVATE_DIR runs show --run RUN_ID
 pocketchat office --data-dir PRIVATE_DIR runs stop --run RUN_ID
 pocketchat office --data-dir PRIVATE_DIR export --conversation CID --version VERSION_ID --format md --out report.md
@@ -1094,8 +1105,10 @@ pocketchat office --data-dir NEW_PRIVATE_DIR restore --from backup.json
 ```
 
 `chat` and `report create/revise` without `--confirm` only preview; they do not call the model.
-Repeat `--source SID` to select more material. The hash binds the exact request
-ID/content, normalized sources/predecessor, current history and model config.
+Repeat `--source SID` to select more material. On schema 8, reports also accept
+repeated `--analysis RESULT_ID` for owned saved CSV results. The hash binds the
+exact request ID/content, normalized source/result references, predecessor,
+current history and model config.
 Changes invalidate it. Keep the ID, arguments and original hash until the final
 receipt is known: replaying them recovers the original run, including after
 restart, rather than calling the provider twice. A different payload with the
@@ -1105,7 +1118,8 @@ after `runs stop`; `stopping` is not a terminated worker.
 An offline writer needs `--config CONFIG [--profile NAME]` before `chat` or `report create/revise`.
 When connected, the server owns config: CLI overrides are refused rather than
 silently ignored. Read/import/export/backup/restore require no provider config.
-This checkpoint supplies single-request commands, not an interactive office REPL.
+These single-request commands coexist with the
+[interactive office entrance](#configured-office-models-and-the-interactive-entrance).
 
 `--json` emits one `pocketchat-office-cli.v1` object with `ok` plus `result` or
 `error`; command failures keep stderr empty. Exit 0: success or unsent preview;
@@ -1119,7 +1133,9 @@ bounded TXT/Markdown/CSV, not PDF/DOCX input. DOCX output needs the existing
 `office` extra. Backup details and exclusions are in [formats.md](formats.md).
 Markdown report downloads include the selected immutable version ID and its
 conversation-scoped source map (citation, source ID, name and SHA-256) before
-the unchanged report body. CLI and browser downloads use the same bytes.
+the unchanged report body. Versions with saved result references additionally
+include their manifests and a complete exact-result appendix. CLI and browser
+Markdown downloads use the same bytes.
 Word exports include that version ID in the document's identifier property and
 a visible `Report version:` line; Word ZIP bytes are not promised byte-stable.
 Word exports support native simple rectangular pipe tables (2-8 columns, at
@@ -1180,13 +1196,18 @@ explicit config again; selection is not a new persistent global configuration.
 `interactive` is an ordinary line entrance, not the historical task agent.
 Each non-command line appends to the current **unsent** draft; Enter never sends.
 Use `/new TITLE`, `/open CID`, `/list`, `/draft`, `/materials`, `/import PATH`,
-`/sources ID [ID…]`, `/chat`, `/report`, `/revise VERSION`, `/models`, `/model PROFILE`,
+`/sources ID [ID…]`, `/analyses [ID…|none]`, `/chat`, `/report`, `/revise VERSION`, `/models`, `/model PROFILE`,
 `/send`, `/recover`, `/stop`, `/export VERSION md|docx PATH`, `/quit`.
 The source file is an explicitly selected bounded TXT/Markdown/CSV copy, not
 arbitrary provider file access. `/export` uses the same exact-version export and
 exclusive-create destination rules as the noninteractive office command.
+`/analyses` alone lists saved results. Choose `/report` or `/revise VERSION`
+before `/analyses ID [ID…]` to select exact owned result descriptors without
+sending. `/analyses none` clears explicit selection, and `/chat` clears
+explicit result references. Already disclosed inherited references remain
+part of later report previews; clearing a draft does not rewrite history.
 
-`/send` displays the actual history, selected material/message, endpoint/model
+`/send` displays the actual history, selected and inherited material/message, endpoint/model
 and content-bound preview hash. Only typing the **entire hash** sends. A mismatch,
 EOF or Ctrl+C at confirmation leaves the draft unsent. Each confirmed request is
 saved as pending before the network operation. Reopening never resends; `/recover`
@@ -1325,6 +1346,29 @@ change, migration or backup-format change occurs. Reopening or restoring a backu
 into a new directory reproduces the same model. The browser's **Structure & changes**
 uses this same read. See [the model and matching limits](office-text-subset.md#inspect-structure-and-actual-saved-version-changes).
 
+### Review facts in one saved report
+
+`pocketchat office --data-dir PRIVATE_DIR --json report review --conversation CID --version VERSION_ID`
+reads one exact completed version. Its `pocketchat-report-review.v1` result contains
+`conversation_id`, `version_id`, `content_sha256`, the frozen `sources`,
+complete owned `materials`, a manual-only `notice` and five `checks` for dates,
+owners, numbers, conclusions and requirements. Each check has `id`, `label` and
+`guidance`. Material rows contain the same source identity plus full `text`.
+Schema-eight reports with saved CSV references also return `analysis_refs`
+and complete `analyses: [{reference,document}]`. These expose the exact
+version's frozen range, recipe, hashes, result table and original row lineage
+separately from manual checklist marks.
+
+This read performs no fact certification, model request, draft mutation or
+review-state write. Browser checkboxes are temporary and reset on closing or
+changing the preview; they are not included in saved reports or exports. Missing
+or digest-mismatched source copies refuse without returning report content.
+Historical and archived versions remain readable after restart and backup
+recovery. No model configuration, request ID or confirmation is required.
+Success exits 0, refusal exits 2; the existing CLI envelope and empty JSON stderr
+are unchanged. The office interactive REPL can export saved versions; this
+review entry is the single-command interface above.
+
 ### Revise one exact saved report block
 
 Inspect the latest report with `report inspect` and choose a non-separator block ID.
@@ -1392,3 +1436,112 @@ can continue and export these reports; template composition uses the explicit
 single-command entrance. Missing facts are model instructions to retain gaps,
 not proof of factual correctness. Email output is a draft only. See
 [writing brief contract and limits](office-writing-briefs.md).
+
+### Local CSV workbench
+
+`office csv` previews, calculates, reopens and exports one owned CSV locally.
+It requires no provider configuration and sends no model request. Workspace
+options precede `csv`; the existing `pocketchat-office-cli.v1` JSON envelope
+and exit codes apply. The interactive office REPL does not compose recipes.
+
+```sh
+pocketchat office --data-dir PRIVATE_DIR --json csv preview --conversation CID --source SID
+pocketchat office --data-dir PRIVATE_DIR --json upgrade --analyses
+pocketchat office --data-dir PRIVATE_DIR --json csv run \
+  --conversation CID --source SID --source-sha256 SOURCE_SHA256 \
+  --column 0 --column 1 --row-start 1 --row-end 6 --types text,decimal \
+  --step-json '{"op":"deduplicate","columns":[0,1]}' \
+  --step-json '{"op":"group","columns":[0],"value_column":1}' \
+  --chart bar --x 0 --y 3 --unit '' --request-id csv-t01-1
+pocketchat office --data-dir PRIVATE_DIR --json csv list --conversation CID
+pocketchat office --data-dir PRIVATE_DIR --json csv show --conversation CID --result RESULT_ID
+pocketchat office --data-dir PRIVATE_DIR --json csv recover --conversation CID --request-id csv-t01-1
+pocketchat office --data-dir PRIVATE_DIR --json csv export-preview --conversation CID --result RESULT_ID
+pocketchat office --data-dir PRIVATE_DIR csv export --conversation CID --result RESULT_ID --format csv --confirmation CONFIRMATION_SHA256 --out result.csv
+pocketchat office --data-dir PRIVATE_DIR csv export --conversation CID --result RESULT_ID --format svg --out chart.svg
+```
+
+For a selected preview, supply source hash, repeated zero-based `--column`
+indexes and inclusive one-based data-row bounds together. `run` always
+requires that explicit selection, comma-separated `--types`, and a stable
+`--request-id`; it executes immediately. Repeat `--step-json` up to eight
+times for closed filter, stable sort, deduplication and grouping steps. Every
+step and optional chart uses its current output columns. `--chart bar|line`
+requires `--x` and decimal `--y`; `--unit` is explicit and may be blank. Omit
+all chart options for no chart.
+
+Saving requires schema 7 or 8; schemas 2/3/4 first need ordinary `upgrade`, then
+`upgrade --analyses`. The opt-in validates a durable backup before changing
+schema 5 or 6, and retains existing block revisions. Preview itself performs
+no upgrade or write. Saved results are immutable, with exact source/range,
+types, recipe, table, lineage and digests; at most 250 per conversation.
+
+Keep the request ID and exact arguments through an interrupted or unknown
+save. `recover` is read-only; an unavailable lookup is not cancellation.
+After a missing-result response, an explicit repeat of the identical `run`
+and request ID may calculate it. A matching saved request returns its
+original result; reusing the ID for different content refuses. Archive blocks
+new calculations but permits reads, recovery and exports. Backup/restore
+preserves saved result identities in a new directory, without replaying.
+
+CSV export requires `export-preview` and its exact `confirmation`, even for
+zero changed cells. It creates an office-safe value copy without altering
+the source/result; SVG requires a saved chart and takes no CSV confirmation.
+The extension must match `--format`, and destinations are private new files
+that are never overwritten. See [CSV types, arithmetic, limits, recovery and
+escaping rules](office-csv.md) for the complete contract and T01 fixture.
+
+### Select saved CSV results for a report
+
+After `upgrade --analyses` enables saved calculations, explicitly enable
+schema-eight result references with a second verified-backup opt-in:
+
+```sh
+pocketchat office --data-dir PRIVATE_DIR --json upgrade --analysis-reports
+pocketchat office --data-dir PRIVATE_DIR --json report create \
+  --conversation CID --prompt 'Explain these exact totals and their scope.' \
+  --analysis RESULT_ID --analysis SECOND_RESULT_ID --request-id report-results-1
+pocketchat office --data-dir PRIVATE_DIR --json report revise \
+  --conversation CID --version VERSION_ID --prompt 'Clarify this paragraph.' \
+  --block BLOCK_ID --analysis RESULT_ID --request-id report-results-2
+```
+
+The opt-in admits 7 → 8 only after a durable validated pre-upgrade backup,
+readback and directory sync. Repeating it on 8 is a no-op. Existing CSV
+calculations and block revisions remain available; ordinary `upgrade` does
+not select either capability. Fresh workspaces remain schema 5. Schema-seven
+writers refuse 8; returning to older code uses the verified pre-upgrade
+backup in a new directory, without downgrading in place.
+
+Each repeated `--analysis` resolves an owned exact result to its immutable
+ID and input/output digests before the usual preview/`--confirm HASH` flow.
+It is report-only, accepts historical results even when newer ones exist,
+and may accompany one exact `--block` target. A new revision must still
+target the latest active version. Unknown, foreign, missing, altered or
+duplicate explicit results refuse; there is no latest alias or caller table.
+Selecting a result does not automatically select its raw CSV source. Add
+`--source SOURCE_ID` only when that full source should also be sent.
+
+Preview returns `analysis_refs` manifests and `explicit_analysis_ids`,
+and the exact provider message includes whole immutable result documents.
+Active-history and predecessor references are retained before adding explicit
+selection. Stable `A1`/`A2` citations follow saved-result order. Normalized
+sources/results together are limited to eight items and 48 KiB of complete
+source text plus canonical result documents; ordinary context limits still
+apply. Oversize content refuses rather than excerpting. Inspect the exact
+documents and distinguish explicit from inherited material before confirming.
+Changes invalidate confirmation; unresolved sends retain their original
+request ID, wire and hash for receipt recovery, without automatic replay.
+
+`report inspect` exposes the exact saved version's result manifest;
+`report review` additionally returns full result documents and tables.
+Markdown exports add full canonical result-document
+appendices; Word exports add visible identity, provenance and exact tables.
+The saved model body remains unchanged. No chart image is embedded; use the
+existing independent SVG export when required. Manual fact-review marks do
+not certify the model's claims. Archive permits reads/exports and refuses
+writes; deletion of source/result/report data is unavailable. Schema-eight
+backup/restore uses `pocketchat-office-backup.v5`, preserving owned bindings
+in a new directory while excluding UI drafts, config and transport credentials.
+See the [browser and CLI workflow](office-csv.md#use-an-exact-saved-result-in-a-report)
+and [closed format](formats.md#office-report-analysis-references-database-schema-8).

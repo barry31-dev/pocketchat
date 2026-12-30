@@ -1,0 +1,756 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "slice": "Immutable CSV results in exact report versions",
+  "base_commit": "654223acd31ba868a4761463eefa57d47cc1d6f3",
+  "state": "implemented and independently approved; bounded acceptance and final integrated local checks verified; development integration pending",
+  "contract": {
+    "goal": "Explicitly select an owned saved CSV result for a report, inspect exactly what will be sent, retain immutable result provenance through block and whole-report revisions, manually compare facts and exact tables, export any saved version as Markdown or editable Word, and reopen or restore through browser and CLI.",
+    "exclusions": [
+      "No automatic analysis selection, recipe generation, fact certification, remote tools or new provider",
+      "No PDF/DOCX input, XLSX, PDF product output or new reader/font installation",
+      "No result/report/source deletion; no cleanup endpoint with incomplete reference protection",
+      "No chart rasterization or embedded interactive chart; exact tables and provenance are included in reports and the existing fixed SVG remains independently exportable"
+    ],
+    "completion": [
+      "Explicit verified-backup schema-seven to eight upgrade; schema-seven writers refuse eight without changing bytes",
+      "Closed analysis reference descriptors bind ID, input/output digests and owned recomputed immutable documents; historical results remain selectable",
+      "Combined explicit and inherited sources/results obey eight-item and 48 KiB material limits without excerpts; preview exposes whole result documents and inheritance before content-bound confirmation",
+      "Reports retain exact provenance in immutable run payloads linked by unique artifact run_id; projected report manifest, fact review and exports resolve the same stored result",
+      "Selected-block replacement preserves all outside bytes; two revisions retain earlier versions and result identities",
+      "Failure, cancellation, request recovery, stale confirmation, foreign/missing/tampered reference, archived read-only behavior and restart/new-directory restore are checked at matching layers",
+      "Actual browser and real CLI journeys plus the explicitly required Magpie Codex xingchigpt report chain are recorded; numerical answers and writing constraints are checked independently"
+    ],
+    "exclusive_files": [
+      "pocketchat/office_analysis_report.py",
+      "pocketchat/office.py",
+      "pocketchat/office_context.py",
+      "pocketchat/office_store.py",
+      "pocketchat/office_analysis_store.py",
+      "pocketchat/office_backup.py",
+      "pocketchat/office_report.py",
+      "pocketchat/office_review.py",
+      "pocketchat/office_docx.py",
+      "pocketchat/office_service.py",
+      "pocketchat/office_cli.py",
+      "pocketchat/office_static/app.js",
+      "pocketchat/office_static/index.html",
+      "pocketchat/office_static/style.css",
+      "tests/test_office_analysis_report.py",
+      "tests/test_office_analysis_report_browser.py",
+      "tests/office_p1_browser.cjs",
+      "docs/office-csv.md",
+      "docs/compatibility.md",
+      "docs/cli.md",
+      "docs/formats.md",
+      "README.md",
+      "README.zh-CN.md",
+      "docs/review-office-analysis-report-v1.json",
+      "docs/cli.zh-CN.md",
+      "docs/office-csv.zh-CN.md",
+      "CHANGELOG.md"
+    ],
+    "references": {
+      "ChatGPT": "Adapt R-G-STORE/R-G-FLOW and synthesis M03/M04 as immutable request, run and artifact identities.",
+      "Claude": "Adapt R-C-RESTORE/R-C-FLOW and synthesis M03/M04 as explicit restoration and retained history. Neither studied host is equated with consumer web products.",
+      "limits": "M08 proves neither arithmetic, writing facts nor native Word behavior. Reuse the qualified CSV engine, independently known T01 answers and original-source checklist; record native reader observations separately.",
+      "Figma": "https://www.figma.com/board/m2xUZsVwkBbEhTzh7u74iA — PocketChat exact result to report, generated before implementation in the existing office board."
+    },
+    "interfaces": {
+      "wire": "Report-only optional analysis_refs array of at most eight distinct {schema_version: pocketchat-report-analysis-ref.v1, analysis_id, input_sha256, output_sha256}. It can accompany report_target but not branch_from. No latest alias, caller table or inferred source selection.",
+      "normalization": "Retain result references disclosed in active history, then predecessor references, then explicit selection; de-duplicate by ID only when hashes agree. Stable conversation-level A1/A2 citations follow saved analysis order. Underlying raw CSV is not automatically selected or sent.",
+      "budget": "At most eight normalized source IDs plus result references combined. Count source UTF-8 text bytes plus canonical UTF-8 full immutable analysis documents against 48 KiB. Existing whole-context/token admission also applies. Refuse rather than excerpt or silently omit.",
+      "storage": "Explicit schema eight is a semantic admission gate, analogous to schema six, with no new table columns. Canonical analysis_refs live in the immutable run payload; artifacts uniquely reference that run, so no second mutable manifest copy is introduced. Artifact, document, review and export projections validate the owned run/result relation. Old artifacts project no result references.",
+      "upgrade": "Only explicit analysis-report upgrade from seven to eight, after durable snapshot validation/readback. Existing analysis and block-revision capabilities remain available on eight. Backup v5 admits exactly database eight; earlier backup versions retain their closed contracts. Restore always targets a new directory.",
+      "presentation": "Saved result cards and exact result dialog permit explicit report selection. Drafts, request previews and receipts retain descriptor identities. Report preview and temporary fact-review checklist show traced results, ranges and exact tables separately from manually reviewed facts. Markdown and Word add exact identity/provenance/table appendices without changing the saved model body.",
+      "cli": "report create/revise --analysis RESULT_ID resolves exact descriptors before existing preview/confirm flow. Interactive /analyses selection and saved drafts preserve descriptor fields; recovery reuses original receipt without automatic send.",
+      "lifecycle": "Calculation results and sources remain immutable; every historical report keeps references. Archive permits inspection/export and refuses writes. There is no delete endpoint, so referenced data deletion is explicitly unavailable. Backups recompute analyses and validate normalized request/result relations rather than accepting rehashed self-reports."
+    },
+    "ownership": {
+      "coordinator": "All core, CLI, export, backup, tests/test_office_analysis_report.py, docs and review record",
+      "csv_browser": "Only three office_static files, tests/test_office_analysis_report_browser.py and tests/office_p1_browser.cjs; independent red-to-green UI work after this contract",
+      "csv_engine": "Private native Word acceptance only; no repository writes",
+      "review_chat_responses": "Independent read-only review; no implementation or model calls"
+    },
+    "verification_budget": "Six focused implementation hours and two matching-layer acceptance hours. Use initial red regressions, then smallest implementation. Reuse existing CSV and five-template writing evidence; run full suite, Ruff, build and clean outside-source installation once on the integrated final candidate, unless a later named change requires a matching rerun.",
+    "evidence_location": "This record and matching tests; private synthetic request traces, actual command/browser/Word receipts and exports under the existing continuation acceptance root. No credentials, bootstrap tokens or private absolute paths enter Git.",
+    "rollback": "Ordinary revert of new entry points preserves all saved data. No in-place downgrade of schema eight; use the verified pre-upgrade backup in a new directory with the older writer.",
+    "native_export_followup": "Native WPS six-page acceptance exposed a heading separated from its body by an empty Word paragraph at a page boundary. Preserve existing blank paragraphs but carry heading keep-with-next through their separator chain. Add a matching red regression before this minimal exporter correction, then native-reopen the affected page and exact-analysis appendix.",
+    "documentation_closeout": "Before documentation edits, extend exact scope to both Chinese CLI/CSV manuals. Synchronize opt-in Responses, CSV calculation/recovery/export, schema-eight references and interactive analysis selection; no behavior changes. Existing document guards plus independent diff review; no separate product slice.",
+    "delivery_documentation_amendment": "2026-12-30: include CHANGELOG.md for the resulting Responses, deterministic CSV and exact result-bound report behavior; no product behavior change in this amendment."
+  },
+  "evidence": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "CPython3.9.6 macOS arm64; synthetic owned workspace and local fake adapter only",
+      "command": "python -m unittest tests.test_office_analysis_report tests.test_office_report_revision tests.test_office_report_revision_store tests.test_office_docx tests.test_office_docx_delivery tests.test_office_report_document tests.test_office_review tests.test_office_backup tests.test_office_cli tests.test_office_analysis_store -v",
+      "result": "Historical implementation checkpoint:179tests passed in73.735s. The subsequent prepared-message correction has matching coverage in prepared-binding-tests.log. Final2237-test integrated suite,Ruff,build/install and the later approved narrow context correction are recorded in review-daily-office-delivery-v1.json; this historical run is not relabeled as that candidate."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Observed red-to-green report reference tests",
+      "result": "Initial explicit upgrade and admission reds, four revision/review/export/backup reds, seven direct-store and eight projection tamper cases, real CLI upgrade/selection and interactive red cases, pending-ref omission and both protocol prepared-message tampering observed before corresponding corrections."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Actual Chrome159.0.8154.113,Node22.23.4,CPython3.9.6; local synthetic adapter, app9c115904 before later narrow race guard",
+      "evidence": "analysis-report-browser-final/analysis-report-result.json",
+      "result": "Six journeys passed; three report versions and six historical Markdown/Word exports checked against CLI; lost-reply receipt recovered without replay; two exact-block revisions preserved outside bytes; archive and320/390/1440 layouts checked. Zero page errors and zero external provider calls."
+    },
+    {
+      "source_type": "current code/tests/schema (C)",
+      "status": "verified",
+      "scope": "Independent browser review and matching Node regressions at final app61ea10407d176becca5324ae0b343389d492f7ac021af2a6b07d2cd80e4b9e41",
+      "result": "Delayed selection ownership finding fixed; both independent reproductions and dialog digest ownership cases passed. Eighteen authored report handler groups green. No remaining browser finding."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Exact schema-seven writer654223a against restored schema-eight bound-report fixture,CPython3.9.6, no provider calls",
+      "evidence": "old-writer-seven-refusal.json",
+      "result": "Old writer refused Unsupported office workspace version before data changes; identical SQLite bytes before/after, SHA256f3825535257f191e47ea6cd3a81a6e06da54a2b1f5b6d8419c6c3af7305998ac."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Native WPS12.1.29697, synthetic six-page supported body and minimal heading correction",
+      "evidence": [
+        "word/native-acceptance.json",
+        "word/fixed-native-acceptance.json"
+      ],
+      "result": "Native supported body/edit/save/reopen and corrected heading flow verified. Exact-analysis native appendix acceptance subsequently passed; see native_reader_acceptance. Missing-font and Microsoft Word limitations remain."
+    }
+  ],
+  "review": {
+    "self": "Changed core and entry-point behavior inspected; matching tests and actual exports verified. Self-review is not independent approval.",
+    "independent": "Approved: independent browser review, deep core review and separate Chinese documentation review; no remaining blocking finding. See independent_core_acceptance."
+  },
+  "settlement": {
+    "implementation": "done for the approved immutable CSV result to report slice",
+    "user_acceptance": "verified within bounded synthetic browser/CLI, representative xingchigpt report chain, native WPS samples and actual live-workspace restart/restore scopes",
+    "integration": "Final integrated2237-test suite,Ruff,isolated build and clean installed entries passed. Independent narrow context/fixture increment approved; actual PR/CI/main integration recorded separately in review-daily-office-delivery-v1.json.",
+    "publication": "See release ledger."
+  },
+  "paths": [
+    "README.md",
+    "README.zh-CN.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/compatibility.md",
+    "docs/formats.md",
+    "docs/office-csv.md",
+    "docs/office-csv.zh-CN.md",
+    "docs/review-office-analysis-report-v1.json",
+    "pocketchat/office.py",
+    "pocketchat/office_analysis_report.py",
+    "pocketchat/office_analysis_store.py",
+    "pocketchat/office_backup.py",
+    "pocketchat/office_cli.py",
+    "pocketchat/office_context.py",
+    "pocketchat/office_docx.py",
+    "pocketchat/office_report.py",
+    "pocketchat/office_review.py",
+    "pocketchat/office_service.py",
+    "pocketchat/office_static/app.js",
+    "pocketchat/office_static/index.html",
+    "pocketchat/office_static/style.css",
+    "pocketchat/office_store.py",
+    "tests/office_p1_browser.cjs",
+    "tests/test_office_analysis_report.py",
+    "tests/test_office_analysis_report_browser.py",
+    "CHANGELOG.md"
+  ],
+  "changed_paths": [
+    "README.md",
+    "README.zh-CN.md",
+    "docs/cli.md",
+    "docs/cli.zh-CN.md",
+    "docs/compatibility.md",
+    "docs/formats.md",
+    "docs/office-csv.md",
+    "docs/office-csv.zh-CN.md",
+    "docs/review-office-analysis-report-v1.json",
+    "pocketchat/office.py",
+    "pocketchat/office_analysis_report.py",
+    "pocketchat/office_analysis_store.py",
+    "pocketchat/office_backup.py",
+    "pocketchat/office_cli.py",
+    "pocketchat/office_context.py",
+    "pocketchat/office_docx.py",
+    "pocketchat/office_report.py",
+    "pocketchat/office_review.py",
+    "pocketchat/office_service.py",
+    "pocketchat/office_static/app.js",
+    "pocketchat/office_static/index.html",
+    "pocketchat/office_static/style.css",
+    "pocketchat/office_store.py",
+    "tests/office_p1_browser.cjs",
+    "tests/test_office_analysis_report.py",
+    "tests/test_office_analysis_report_browser.py",
+    "CHANGELOG.md"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "high",
+  "review_depth": "deep",
+  "rounds": 2,
+  "round_decision": "review",
+  "candidate_base": "654223acd31ba868a4761463eefa57d47cc1d6f3",
+  "commit_or_candidate_sha": "self",
+  "review_status": "approved",
+  "reviewer": "Independent read-only browser/core technical review; independent source-content/export and Chinese documentation acceptance",
+  "findings": [
+    {
+      "id": "ANALYSIS-SELECTION-OWNER",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "delayed-analysis-selection-outlives-originating-view",
+      "reason": "Independent card-close and newer-report repros observed red, then generation/draft ownership guards turned both green; result-dialog digest races also covered."
+    },
+    {
+      "id": "ANALYSIS-PREPARED-PENDING",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "coordinated-prepared-message-payload-change-detached-from-analysis-manifest",
+      "reason": "Both Chat and Responses admission/projection reds were corrected by canonical final actual-user text binding. Independent begin, artifact and rehashed-backup tamper checks passed with selected prior history, accepted memory and summary."
+    },
+    {
+      "id": "WORD-HEADING-SEPARATOR",
+      "severity": "minor",
+      "status": "fixed",
+      "fingerprint": "heading-kept-with-empty-separator-instead-of-first-body",
+      "reason": "Observed native page split, red structural regression, minimal keep-next propagation through retained separators, then native page-break readback passed."
+    }
+  ],
+  "security_and_rollback_review": "Closed descriptors and owned immutable results; no arbitrary caller tables, dynamic code, additional provider, deletion or raw-CSV auto-selection. Explicit schema8 backup gate prevents older semantic writers. Restore only to new directories. Revert entry points and retain data; older writers use pre-upgrade backup rather than downgrade in place. No user configuration or real workspace changes; credentials and raw receipts remain local.",
+  "independent_core_acceptance": {
+    "source_type": [
+      "current code/tests/schema (C)",
+      "local run (V)"
+    ],
+    "status": "verified",
+    "scope": "Original independently reviewed core checkpoint on base654223acd31ba868a4761463eefa57d47cc1d6f3; its recorded product/test digests remained unchanged during that review. The later intentional office.py/office_context.py/test_office_analysis_report.py context-budget delta and two fixture updates received separate independent new-diff approval in review-daily-office-delivery-v1.json. Original hashes below remain historical checkpoint identities.",
+    "verdict": "approved; no open blocking finding",
+    "checks": [
+      "79 focused tests: exit 0, nine optional DOCX skips in system interpreter",
+      "129 complementary tests: exit 0, no skips with office extra",
+      "18 independently authored Chat/Responses journey checks: exit 0",
+      "Exact old schema-seven writer refused schema eight without SQLite byte changes; both validated pre-upgrade snapshots restored and reopened with that old writer",
+      "Canonical pending-message mutation rejected at begin, artifact projection and rehashed backup, for both protocols with history, memory and summary"
+    ],
+    "evidence_sha256": "3ee4836c0e04caf4d1fb66309f8980b98685adb0276225808e1852878b11bcd1",
+    "reviewed_product_test_sha256": {
+      "pocketchat/office.py": "ae4fc936c5f4ae726564a77aba12abacf8cf43f60063635b8bf2ac3e8d6358c2",
+      "pocketchat/office_analysis_report.py": "d590086adc9c4b91c407dd284ae8d116fb85fa0bfa68fe3ea4b4aff3d0cb18d4",
+      "pocketchat/office_analysis_store.py": "7ee272a97ce361acf3708e6792455b36fe9575ab1741b552ca0781ffd0fe62a8",
+      "pocketchat/office_backup.py": "39d127fe3ce15c31a13135c121544027fb75aa868ea423cc523f802889b1c027",
+      "pocketchat/office_cli.py": "6bee6efd13c05f76f9ee5fd28ff34e7242485bc597ec33431b3adc1630dc40c2",
+      "pocketchat/office_context.py": "ebc806d17097a6f17a1cda3b09ba61a379b1b4e85077a92be2280e3fbdd109e5",
+      "pocketchat/office_docx.py": "4c88cd8c18fd599aaa9de323ce9bcc1a5a3356fd74ccdd3fad6cf7f809d5e55a",
+      "pocketchat/office_report.py": "757d209575519004721ae331548d1e9569fb81dcac317e02fd40fd81eb57b8a7",
+      "pocketchat/office_review.py": "839545ffe08eaae9036c74701b3f13e0e6887ceca31634afd61db3c31a34404f",
+      "pocketchat/office_service.py": "074575e6ec8bbbf0b6b0441663c80c7c4a3ee42aff49b7d3192b0382edbfcc2d",
+      "pocketchat/office_static/app.js": "61ea10407d176becca5324ae0b343389d492f7ac021af2a6b07d2cd80e4b9e41",
+      "pocketchat/office_static/index.html": "42ddda4bf8e3ce0f54b2883322998dcc074502eade05464a7e5b16f2d7af87f0",
+      "pocketchat/office_static/style.css": "0375c85e2b2455e36d5e66382aba0359b75693e6a7cd2cdc1ef6232380bc65ca",
+      "pocketchat/office_store.py": "c2cae0ede5678c123b9b37a0eb295c079adab6e3a500c898cd6252c959b1bbb7",
+      "tests/office_p1_browser.cjs": "5631a3b2c5fb03fe4e08c11da1714db4c73755b4d368538eb9661a4f332ac641",
+      "tests/test_office_analysis_report.py": "920cc1e13b3ab4ccc70573988ee6e085dacf0c8e04ab509f7f66a6b37466f555",
+      "tests/test_office_analysis_report_browser.py": "6964c0f4de1d153ae07bb6bebd1484fa940b36a7cd2b2a2365cae2f2b473dd84"
+    },
+    "limits": "Direct same-user private-store edits are not authenticated. Public inputs do not admit prepared plans; manually altered historical/model/project prepared metadata can be admitted by live projection while stricter backup validation refuses it. This bounded pre-existing trust limitation is not an open finding against the new canonical final report binding. Real model, native reader and browser evidence are separate."
+  },
+  "native_reader_acceptance": {
+    "source_type": "local run (V)",
+    "status": "verified",
+    "scope": "WPS Office 12.1.29697, macOS 27.0 arm64; supported synthetic body, heading correction and exact-analysis appendix fixtures",
+    "result": "All six body pages and 60 table rows inspected; title edited/saved/closed/reopened. Heading flow verified after correction. Both analysis pages inspected; native A Sum cell changed 30.30 to 30.31, saved/closed/reopened with original export intact. Current exporter reproduces every decompressed package part of accepted fixed-body and analysis fixtures.",
+    "exporter_sha256": "4c88cd8c18fd599aaa9de323ce9bcc1a5a3356fd74ccdd3fad6cf7f809d5e55a",
+    "receipts": {
+      "native-acceptance.json": "d03637b8290801794e755572660452e2071fdf90fc7375a9914ef94772881e4d",
+      "fixed-native-acceptance.json": "2d253b0222fd7fb205fee518fbd0af51158e89156b62845cf63dc156bf0008c1",
+      "analysis-native-acceptance.json": "f36a4cd76392a8d9726c8e9e01ec8494b9b8667ca9e31ae800cfdf859378ca03"
+    },
+    "limits": [
+      "WPS displayed a missing-font warning; exact font substitutions unknown",
+      "Microsoft Word not run",
+      "Native samples do not certify every live report or all native readers"
+    ]
+  },
+  "real_route_acceptance": {
+    "source_type": "local run (V)",
+    "status": "verified",
+    "scope": "CPython 3.9.6 macOS 27.0 arm64; isolated synthetic CEDAR-47/T01 workspace; product CLI through authenticated local web owner, then read-only browser reopen",
+    "environment": {
+      "python": "3.9.6 (default, Aug 25 2026, 21:26:21) \n[Clang 21.0.0 (clang-2100.3.34.2)]",
+      "platform": "macOS-27.0-arm64-arm-64bit"
+    },
+    "routing": {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Live local catalog, configured group membership/provider routing and exact response-ID usage match on 2026-12-30",
+      "discovery_receipt_sha256": "3032ebf7af79549c0926cf72f6ce1bda4022f5cc7a47dd2fc77d2eb6938b7f45",
+      "old_profile": {
+        "endpoint": "http://127.0.0.1:8138/v1",
+        "configured_model": "gpt-6.1-sol",
+        "live_model": "gpt-6.3-astra",
+        "owned_by": "xingcaimix",
+        "identity": "not equated with xingchigpt; unchanged and unused for acceptance"
+      },
+      "accepted_route": {
+        "endpoint": "http://127.0.0.1:3425/v1",
+        "wire_api": "responses",
+        "requested_model": "group/xingchi-gpt",
+        "response_model": "group/xingchi-gpt",
+        "group_membership": "xingchiapi members only; no other-vendor fallback",
+        "route_provider": "xingchiapi",
+        "provider_name": "xingchi-direct",
+        "provider_endpoint": "https://api.xingchiapi.com/v1",
+        "route_model": "gpt-6.1-sol",
+        "underlying_model_identity": "unknown"
+      },
+      "credential_handling": "Existing authorized local credential loaded only into the isolated server process; never printed or committed. User config and workspaces preserved."
+    },
+    "runs": [
+      {
+        "stage": "first",
+        "command": "python -m pocketchat office --data-dir PRIVATE_TEST_WORKSPACE --json report create --conversation 510cadfa325342dfadc1a1378423725d --source 79d4de0c461a492f9b92b7d72fbbaf9d --analysis c1a4ab39d2e74eaf91e5ddb5db69883e --template weekly-report --audience 'Project reviewer' --tone concise --prompt 'Write in English, under 260 words. Use five sections with exact headings Period, Progress, Risks, Next steps, Open questions. Use Markdown level-two headings. Keep one concise paragraph per section. Cite the brief as [S2] and exact calculation as [A1]. In Progress explicitly give per-group USD sums and means, row counts and numeric counts, and combined total 50.30 USD. State the whole-row deduplication scope and exclude missing B amount from numeric mean. Preserve the supplied period, 12 completed items, owner unassigned, missing due date and not-yet-given approval; do not invent facts. No external actions.' --request-id magpie-report-first-20261230 --confirm 0190c49f1774885ebd3f4c51bd4411241b1ec23e20f647b85aac37b9cdf7a833",
+        "candidate_base": "654223acd31ba868a4761463eefa57d47cc1d6f3",
+        "working_diff_sha256": "8a76e1ff03c7d088bb18426b65bcca5228d82803c7e752f725548d9877823c04",
+        "request_id": "magpie-report-first-20261230",
+        "run_id": "99cb8637e77f4011adb1d134e57ba801",
+        "version_id": "519a019794634002b360eed604d0298a",
+        "request_model": "group/xingchi-gpt",
+        "response_model": "group/xingchi-gpt",
+        "response_id": "resp_08c5351d770e11bf016b34e8d16f1087d2a60fb24c0afd0834",
+        "status": "completed",
+        "started_at_utc": "2026-12-30T11:19:41.858869+00:00",
+        "finished_at_utc": "2026-12-30T11:20:02.020424+00:00",
+        "cli_elapsed_seconds": 20.162,
+        "provider_duration_ms": 19880,
+        "usage_reported": true,
+        "usage": {
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "input_tokens": 1701,
+          "output_tokens": 328,
+          "reasoning_tokens": 46
+        },
+        "gateway": {
+          "time": "2026-12-30T19:19:42+08:00",
+          "requested_model": "group/xingchi-gpt",
+          "provider": "xingchiapi",
+          "host": "api.xingchiapi.com",
+          "model": "gpt-6.1-sol",
+          "served_model": "gpt-6.1-sol",
+          "duration_ms": "19782",
+          "ttft_ms": "8921",
+          "status": "200",
+          "route_id": "1798527659235",
+          "request_id": "544e49a7-d3bb-45b0-8c33-5016c1817930",
+          "endpoint": "/v1/responses",
+          "response_id": "resp_08c5351d770e11bf016b34e8d16f1087d2a60fb24c0afd0834",
+          "tries": "",
+          "sent_model": "",
+          "input_tokens": "1701",
+          "output_tokens": "328",
+          "reasoning_tokens": "46",
+          "cache_read_tokens": "0"
+        },
+        "saved_body_sha256": "045d0b13b8ad83b0618ee631a26827f72a7137f9c75f5c1a69347a31e624eeb1",
+        "saved_body": "## Period\n\nProject CEDAR-47 reporting period: 2026-12-21 through 2026-12-25. [S2]\n\n## Progress\n\nCompleted items: 12. [S2] Whole-row deduplication across the selected Group and amount columns removed one duplicate from six input rows, leaving five. Group A: 2 rows, 2 numeric amounts, sum 30.30 USD, mean 15.150000 USD. Group B: 3 rows, 2 numeric amounts, sum 20.00 USD, mean 10.000000 USD. Combined total: 50.30 USD. The missing B amount is excluded from the numeric mean, not treated as zero. [A1]\n\n## Risks\n\nThe next review’s owner is unassigned and its due date is not supplied. Approval has not yet been given; the confirmed decision is to review the deduplicated amounts before approval. [S2]\n\n## Next steps\n\nReview the deduplicated amounts before approval, and ask for an owner and a due date for the next review. These are required actions, not confirmed completed outcomes. [S2]\n\n## Open questions\n\nWho will own the next review, and what is its due date? Will approval be given after the deduplicated amounts are reviewed? These matters remain unresolved. [S2]",
+        "exports": {
+          "md": {
+            "version_id": "519a019794634002b360eed604d0298a",
+            "bytes": 5312,
+            "sha256": "74a92ce249a1c15873a135945a67e18e22d6b5a390db549dea652e539ef0fd37"
+          },
+          "docx": {
+            "version_id": "519a019794634002b360eed604d0298a",
+            "bytes": 40571,
+            "sha256": "3069cb2cb925db81757c9ee58b47275543dcff79fa4182d4503c9f212c4e1c0a"
+          }
+        },
+        "command_argv": [
+          "python",
+          "-m",
+          "pocketchat",
+          "office",
+          "--data-dir",
+          "PRIVATE_TEST_WORKSPACE",
+          "--json",
+          "report",
+          "create",
+          "--conversation",
+          "510cadfa325342dfadc1a1378423725d",
+          "--source",
+          "79d4de0c461a492f9b92b7d72fbbaf9d",
+          "--analysis",
+          "c1a4ab39d2e74eaf91e5ddb5db69883e",
+          "--template",
+          "weekly-report",
+          "--audience",
+          "Project reviewer",
+          "--tone",
+          "concise",
+          "--prompt",
+          "Write in English, under 260 words. Use five sections with exact headings Period, Progress, Risks, Next steps, Open questions. Use Markdown level-two headings. Keep one concise paragraph per section. Cite the brief as [S2] and exact calculation as [A1]. In Progress explicitly give per-group USD sums and means, row counts and numeric counts, and combined total 50.30 USD. State the whole-row deduplication scope and exclude missing B amount from numeric mean. Preserve the supplied period, 12 completed items, owner unassigned, missing due date and not-yet-given approval; do not invent facts. No external actions.",
+          "--request-id",
+          "magpie-report-first-20261230",
+          "--confirm",
+          "0190c49f1774885ebd3f4c51bd4411241b1ec23e20f647b85aac37b9cdf7a833"
+        ]
+      },
+      {
+        "stage": "revision1",
+        "command": "python -m pocketchat office --data-dir PRIVATE_TEST_WORKSPACE --json report revise --conversation 510cadfa325342dfadc1a1378423725d --version 519a019794634002b360eed604d0298a --block b_90e61907ce906ee0aceca7c2e62c266d2775b75453fa5ea884d004da1eccb8eb --prompt 'Replace only the selected Risks paragraph with one concise English sentence that retains the missing owner, missing due date, and approval not yet given, citing [S2]. Do not add a heading, other sections or new facts.' --request-id magpie-report-revision1-20261230 --confirm f64bcef76eddcc0fc3fa1a5f6835fabb54d891fee7ec5d03263c8ff4e03b0eab",
+        "candidate_base": "654223acd31ba868a4761463eefa57d47cc1d6f3",
+        "working_diff_sha256": "49597390c213c47a08387d6829b8bdb0d6b4f5736d8ed22771352e5e87ba4fd3",
+        "request_id": "magpie-report-revision1-20261230",
+        "run_id": "fbcde0e0bd304ac3b80205f18ccfec1b",
+        "version_id": "09b925a47f48472989b873aa2ec6218d",
+        "request_model": "group/xingchi-gpt",
+        "response_model": "group/xingchi-gpt",
+        "response_id": "resp_0003c18d6b46a1c9016b34e9a56f1c87d2af5fe5b0687af660",
+        "status": "completed",
+        "started_at_utc": "2026-12-30T11:23:14.778096+00:00",
+        "finished_at_utc": "2026-12-30T11:23:19.745166+00:00",
+        "cli_elapsed_seconds": 4.967,
+        "provider_duration_ms": 4711,
+        "usage_reported": true,
+        "usage": {
+          "cache_read_tokens": 1536,
+          "cache_write_tokens": 0,
+          "input_tokens": 3781,
+          "output_tokens": 32,
+          "reasoning_tokens": 0
+        },
+        "gateway": {
+          "time": "2026-12-30T19:23:14+08:00",
+          "requested_model": "group/xingchi-gpt",
+          "provider": "xingchiapi",
+          "host": "api.xingchiapi.com",
+          "model": "gpt-6.1-sol",
+          "served_model": "gpt-6.1-sol",
+          "duration_ms": "4683",
+          "ttft_ms": "3647",
+          "status": "200",
+          "route_id": "1798527659267",
+          "request_id": "101b2e27-abbf-4fce-b095-446251711791",
+          "endpoint": "/v1/responses",
+          "response_id": "resp_0003c18d6b46a1c9016b34e9a56f1c87d2af5fe5b0687af660",
+          "tries": "",
+          "sent_model": "",
+          "input_tokens": "2245",
+          "output_tokens": "32",
+          "reasoning_tokens": "0",
+          "cache_read_tokens": "1536"
+        },
+        "saved_body_sha256": "46389973b93087113c042bc98eb6661dbea3952c56cce4760a4df78b6578c966",
+        "saved_body": "## Period\n\nProject CEDAR-47 reporting period: 2026-12-21 through 2026-12-25. [S2]\n\n## Progress\n\nCompleted items: 12. [S2] Whole-row deduplication across the selected Group and amount columns removed one duplicate from six input rows, leaving five. Group A: 2 rows, 2 numeric amounts, sum 30.30 USD, mean 15.150000 USD. Group B: 3 rows, 2 numeric amounts, sum 20.00 USD, mean 10.000000 USD. Combined total: 50.30 USD. The missing B amount is excluded from the numeric mean, not treated as zero. [A1]\n\n## Risks\n\nThe next review’s owner is unassigned, its due date is not supplied, and approval has not yet been given. [S2]\n\n## Next steps\n\nReview the deduplicated amounts before approval, and ask for an owner and a due date for the next review. These are required actions, not confirmed completed outcomes. [S2]\n\n## Open questions\n\nWho will own the next review, and what is its due date? Will approval be given after the deduplicated amounts are reviewed? These matters remain unresolved. [S2]",
+        "exports": {
+          "md": {
+            "version_id": "09b925a47f48472989b873aa2ec6218d",
+            "bytes": 5235,
+            "sha256": "fdf1c93430626d6b23c2da87992c9af693dea11da2f0711df06ab91f66b14bb7"
+          },
+          "docx": {
+            "version_id": "09b925a47f48472989b873aa2ec6218d",
+            "bytes": 40557,
+            "sha256": "8aad497f75d82c04a6896f96e3f99fa6668fde969b4e5e7314cda84e2415af39"
+          }
+        },
+        "command_argv": [
+          "python",
+          "-m",
+          "pocketchat",
+          "office",
+          "--data-dir",
+          "PRIVATE_TEST_WORKSPACE",
+          "--json",
+          "report",
+          "revise",
+          "--conversation",
+          "510cadfa325342dfadc1a1378423725d",
+          "--version",
+          "519a019794634002b360eed604d0298a",
+          "--block",
+          "b_90e61907ce906ee0aceca7c2e62c266d2775b75453fa5ea884d004da1eccb8eb",
+          "--prompt",
+          "Replace only the selected Risks paragraph with one concise English sentence that retains the missing owner, missing due date, and approval not yet given, citing [S2]. Do not add a heading, other sections or new facts.",
+          "--request-id",
+          "magpie-report-revision1-20261230",
+          "--confirm",
+          "f64bcef76eddcc0fc3fa1a5f6835fabb54d891fee7ec5d03263c8ff4e03b0eab"
+        ]
+      },
+      {
+        "stage": "revision2",
+        "command": "python -m pocketchat office --data-dir PRIVATE_TEST_WORKSPACE --json report revise --conversation 510cadfa325342dfadc1a1378423725d --version 09b925a47f48472989b873aa2ec6218d --prompt 'Revise the whole report into a concise final English weekly report under 260 words, keeping the exact five headings Period, Progress, Risks, Next steps, Open questions. Preserve period, 12 completed items, unassigned owner, missing due date, approval not yet given, all per-group sums and six-place means, row counts and valid counts, combined total 50.30 USD, deduplication scope, missing-value rule and citations. Make required next work explicit without claiming completion. Do not invent facts.' --request-id magpie-report-revision2-20261230 --confirm ad2f9306165e7323d00371397eb83760797d91b76d18ea2247d4cb7aead64e90",
+        "candidate_base": "654223acd31ba868a4761463eefa57d47cc1d6f3",
+        "working_diff_sha256": "49597390c213c47a08387d6829b8bdb0d6b4f5736d8ed22771352e5e87ba4fd3",
+        "request_id": "magpie-report-revision2-20261230",
+        "run_id": "261771a9c276444591fbbe46c845fba7",
+        "version_id": "4eadf88ac8b74dca86430d2a1bb3598d",
+        "request_model": "group/xingchi-gpt",
+        "response_model": "group/xingchi-gpt",
+        "response_id": "resp_02d8b9a627c98b67016b34ea03158887d28c69312ccbe809d0",
+        "status": "completed",
+        "started_at_utc": "2026-12-30T11:24:47.947476+00:00",
+        "finished_at_utc": "2026-12-30T11:25:02.481552+00:00",
+        "cli_elapsed_seconds": 14.534,
+        "provider_duration_ms": 14260,
+        "usage_reported": true,
+        "usage": {
+          "cache_read_tokens": 3778,
+          "cache_write_tokens": 0,
+          "input_tokens": 5450,
+          "output_tokens": 277,
+          "reasoning_tokens": 0
+        },
+        "gateway": {
+          "time": "2026-12-30T19:24:48+08:00",
+          "requested_model": "group/xingchi-gpt",
+          "provider": "xingchiapi",
+          "host": "api.xingchiapi.com",
+          "model": "gpt-6.1-sol",
+          "served_model": "gpt-6.1-sol",
+          "duration_ms": "14253",
+          "ttft_ms": "5439",
+          "status": "200",
+          "route_id": "1798527659287",
+          "request_id": "eb6de570-0f3c-4943-9874-87b293210559",
+          "endpoint": "/v1/responses",
+          "response_id": "resp_02d8b9a627c98b67016b34ea03158887d28c69312ccbe809d0",
+          "tries": "",
+          "sent_model": "",
+          "input_tokens": "1672",
+          "output_tokens": "277",
+          "reasoning_tokens": "0",
+          "cache_read_tokens": "3778"
+        },
+        "saved_body_sha256": "22341500d07b3c0bacb0eac8a7e44d836a39ff95731faabbe811b5ff10c69099",
+        "saved_body": "## Period\n\nProject CEDAR-47 reporting period: 2026-12-21 through 2026-12-25. [S2]\n\n## Progress\n\nCompleted items: 12. [S2] Whole-row deduplication across the selected Group and amount columns removed one duplicate from six input rows, leaving five before grouping. Group A: 2 rows, 2 valid numeric amounts, sum 30.30 USD, mean 15.150000 USD. Group B: 3 rows, 2 valid numeric amounts, sum 20.00 USD, mean 10.000000 USD. Combined total: 50.30 USD. Blank amounts are missing, never zero; B’s missing amount is excluded from its numeric mean. [A1][S2]\n\n## Risks\n\nThe next review’s owner is unassigned, its due date is not supplied, and approval has not yet been given. [S2]\n\n## Next steps\n\nRequired work is to review the deduplicated amounts before approval and ask for an owner and a due date for the next review; these actions are not confirmed completed. [S2]\n\n## Open questions\n\nWho will own the next review, what is its due date, and will approval be given after the deduplicated amounts are reviewed? These questions remain unresolved. [S2]",
+        "exports": {
+          "md": {
+            "version_id": "4eadf88ac8b74dca86430d2a1bb3598d",
+            "bytes": 5287,
+            "sha256": "b273cebf6172b6feaf562ed8ff19e2e98443cac025c8fe72fe6a9502b58f6ddf"
+          },
+          "docx": {
+            "version_id": "4eadf88ac8b74dca86430d2a1bb3598d",
+            "bytes": 40575,
+            "sha256": "c6420966095ca4d89d202b790c8d53efc6e5853c0e3b9412ee3104b770d3b737"
+          }
+        },
+        "command_argv": [
+          "python",
+          "-m",
+          "pocketchat",
+          "office",
+          "--data-dir",
+          "PRIVATE_TEST_WORKSPACE",
+          "--json",
+          "report",
+          "revise",
+          "--conversation",
+          "510cadfa325342dfadc1a1378423725d",
+          "--version",
+          "09b925a47f48472989b873aa2ec6218d",
+          "--prompt",
+          "Revise the whole report into a concise final English weekly report under 260 words, keeping the exact five headings Period, Progress, Risks, Next steps, Open questions. Preserve period, 12 completed items, unassigned owner, missing due date, approval not yet given, all per-group sums and six-place means, row counts and valid counts, combined total 50.30 USD, deduplication scope, missing-value rule and citations. Make required next work explicit without claiming completion. Do not invent facts.",
+          "--request-id",
+          "magpie-report-revision2-20261230",
+          "--confirm",
+          "ad2f9306165e7323d00371397eb83760797d91b76d18ea2247d4cb7aead64e90"
+        ]
+      }
+    ],
+    "usage_interpretation": "Trace input_tokens includes cached input; gateway CSV input_tokens is uncached input with cache_read_tokens reported separately. Usage is reported data, not an independent billing or underlying-identity claim.",
+    "independent_semantic_acceptance": "Independent read-only comparison against original brief, raw CSV and Decimal answers passed all three versions and six exports. Five exact headings/one paragraph each/under 260 words; period, 12 completions, missing owner/date and unapproved state retained; [S2]/[A1] citations correct. Six rows deduplicate to five; A rows=2, valid=2, sum=30.30, mean=15.150000; B rows=3, valid=2, sum=20.00, mean=10.000000; total=50.30. Missing amount excluded, never zero. Risks replacement preserved all outside bytes; whole revision has no report_target. Immutable result identities retained.",
+    "browser_acceptance": "Actual browser reopened first and final saved versions, fact-review provenance and exact table; three-run history visible. No additional model send.",
+    "limits": "Representative xingchigpt-route behavior only; no general model-quality or underlying-model certification."
+  },
+  "restart_restore_acceptance": {
+    "source_type": "local run (V)",
+    "status": "verified",
+    "scope": "Actual three-version xingchigpt report workspace through current CLI/service; no model calls",
+    "command_pattern": "python -m pocketchat office --data-dir TARGET --json conversations show / csv show / materials show / runs show / report inspect / report review / export / backup / restore",
+    "result": "Live-owner baseline, orderly SIGINT exit 0, standalone CLI reopen, validated backup restore into a new directory, and restarted live-owner reopen all passed. All three completed run receipts, report bodies/history/reviews, original material and exact calculation documents match. All six historical exports preserve exact Markdown bytes and all decompressed Word package parts. Restored physical workspace identity differs while logical data identities remain equal.",
+    "phases": [
+      {
+        "status": "verified",
+        "source_type": "local run (V)",
+        "phase": "baseline",
+        "environment": {
+          "python": "3.9.6 (default, Aug 25 2026, 21:26:21) \n[Clang 21.0.0 (clang-2100.3.34.2)]",
+          "platform": "macOS-27.0-arm64-arm-64bit"
+        },
+        "identity": {
+          "workspace_id": "39095809111bf178f5d5cff527b6d24cfd31c79ea05de0ca4c007b42ab102da3",
+          "remote_owner": true,
+          "database_version": 8
+        },
+        "conversation_id": "510cadfa325342dfadc1a1378423725d",
+        "analysis_id": "c1a4ab39d2e74eaf91e5ddb5db69883e",
+        "run_ids": [
+          "99cb8637e77f4011adb1d134e57ba801",
+          "fbcde0e0bd304ac3b80205f18ccfec1b",
+          "261771a9c276444591fbbe46c845fba7"
+        ],
+        "version_ids": [
+          "519a019794634002b360eed604d0298a",
+          "09b925a47f48472989b873aa2ec6218d",
+          "4eadf88ac8b74dca86430d2a1bb3598d"
+        ],
+        "checks": {
+          "three_completed_runs": true,
+          "three_historic_fact_reviews": true,
+          "raw_sources_equal": true,
+          "analysis_equal": true,
+          "markdown_bytes_equal": true,
+          "docx_package_parts_equal": true,
+          "baseline_semantics_equal": false
+        },
+        "provider_calls": 0,
+        "finished_at_utc": "2026-12-30T11:56:37.610784+00:00",
+        "semantic_sha256": "ff8b7cf1c0f9ebafec0b9fab05a347beac41c607b2d39e62618bc153ce6557bb",
+        "receipt_sha256": "d63dc2fe8779f22def699739e4d6f3b5884347114e10e97d98c63d12e2c29653"
+      },
+      {
+        "status": "verified",
+        "source_type": "local run (V)",
+        "phase": "offline",
+        "environment": {
+          "python": "3.9.6 (default, Aug 25 2026, 21:26:21) \n[Clang 21.0.0 (clang-2100.3.34.2)]",
+          "platform": "macOS-27.0-arm64-arm-64bit"
+        },
+        "identity": {
+          "workspace_id": "39095809111bf178f5d5cff527b6d24cfd31c79ea05de0ca4c007b42ab102da3",
+          "remote_owner": false,
+          "database_version": 8
+        },
+        "conversation_id": "510cadfa325342dfadc1a1378423725d",
+        "analysis_id": "c1a4ab39d2e74eaf91e5ddb5db69883e",
+        "run_ids": [
+          "99cb8637e77f4011adb1d134e57ba801",
+          "fbcde0e0bd304ac3b80205f18ccfec1b",
+          "261771a9c276444591fbbe46c845fba7"
+        ],
+        "version_ids": [
+          "519a019794634002b360eed604d0298a",
+          "09b925a47f48472989b873aa2ec6218d",
+          "4eadf88ac8b74dca86430d2a1bb3598d"
+        ],
+        "checks": {
+          "three_completed_runs": true,
+          "three_historic_fact_reviews": true,
+          "raw_sources_equal": true,
+          "analysis_equal": true,
+          "markdown_bytes_equal": true,
+          "docx_package_parts_equal": true,
+          "baseline_semantics_equal": true
+        },
+        "provider_calls": 0,
+        "finished_at_utc": "2026-12-30T11:59:58.101688+00:00",
+        "semantic_sha256": "ff8b7cf1c0f9ebafec0b9fab05a347beac41c607b2d39e62618bc153ce6557bb",
+        "receipt_sha256": "be085c5ef0599cb86a6a7193f398e0f1d9462f60e5817d355d12e79b1eaf647c"
+      },
+      {
+        "status": "verified",
+        "source_type": "local run (V)",
+        "phase": "restore",
+        "environment": {
+          "python": "3.9.6 (default, Aug 25 2026, 21:26:21) \n[Clang 21.0.0 (clang-2100.3.34.2)]",
+          "platform": "macOS-27.0-arm64-arm-64bit"
+        },
+        "identity": {
+          "workspace_id": "8ba8354fbb4bc7a6311562203f46db6ee0bd8f43559ee4d266c1be63c02555db",
+          "remote_owner": false,
+          "database_version": 8
+        },
+        "conversation_id": "510cadfa325342dfadc1a1378423725d",
+        "analysis_id": "c1a4ab39d2e74eaf91e5ddb5db69883e",
+        "run_ids": [
+          "99cb8637e77f4011adb1d134e57ba801",
+          "fbcde0e0bd304ac3b80205f18ccfec1b",
+          "261771a9c276444591fbbe46c845fba7"
+        ],
+        "version_ids": [
+          "519a019794634002b360eed604d0298a",
+          "09b925a47f48472989b873aa2ec6218d",
+          "4eadf88ac8b74dca86430d2a1bb3598d"
+        ],
+        "checks": {
+          "three_completed_runs": true,
+          "three_historic_fact_reviews": true,
+          "raw_sources_equal": true,
+          "analysis_equal": true,
+          "markdown_bytes_equal": true,
+          "docx_package_parts_equal": true,
+          "baseline_semantics_equal": true
+        },
+        "provider_calls": 0,
+        "finished_at_utc": "2026-12-30T12:01:39.284161+00:00",
+        "semantic_sha256": "ff8b7cf1c0f9ebafec0b9fab05a347beac41c607b2d39e62618bc153ce6557bb",
+        "receipt_sha256": "135a6beb41750ef7949fb19ef7c33bb0fe2061c77c235941a026605a700f975d"
+      },
+      {
+        "status": "verified",
+        "source_type": "local run (V)",
+        "phase": "online",
+        "environment": {
+          "python": "3.9.6 (default, Aug 25 2026, 21:26:21) \n[Clang 21.0.0 (clang-2100.3.34.2)]",
+          "platform": "macOS-27.0-arm64-arm-64bit"
+        },
+        "identity": {
+          "workspace_id": "39095809111bf178f5d5cff527b6d24cfd31c79ea05de0ca4c007b42ab102da3",
+          "remote_owner": true,
+          "database_version": 8
+        },
+        "conversation_id": "510cadfa325342dfadc1a1378423725d",
+        "analysis_id": "c1a4ab39d2e74eaf91e5ddb5db69883e",
+        "run_ids": [
+          "99cb8637e77f4011adb1d134e57ba801",
+          "fbcde0e0bd304ac3b80205f18ccfec1b",
+          "261771a9c276444591fbbe46c845fba7"
+        ],
+        "version_ids": [
+          "519a019794634002b360eed604d0298a",
+          "09b925a47f48472989b873aa2ec6218d",
+          "4eadf88ac8b74dca86430d2a1bb3598d"
+        ],
+        "checks": {
+          "three_completed_runs": true,
+          "three_historic_fact_reviews": true,
+          "raw_sources_equal": true,
+          "analysis_equal": true,
+          "markdown_bytes_equal": true,
+          "docx_package_parts_equal": true,
+          "baseline_semantics_equal": true
+        },
+        "provider_calls": 0,
+        "finished_at_utc": "2026-12-30T12:05:58.216022+00:00",
+        "semantic_sha256": "ff8b7cf1c0f9ebafec0b9fab05a347beac41c607b2d39e62618bc153ce6557bb",
+        "receipt_sha256": "b94817e35ebd715111d7e21c188462cb6f577256271f3172961374fef5ada333"
+      }
+    ],
+    "backup_sha256": "b856aecbd037d114c6c4625fbd25f63005c027c7d27618226c9d1e9abf5c557f",
+    "harness_corrections": "Initial import-path error occurred before work; initial ordering assertion expected oldest-first although the documented list is newest-first. Read-only receipt retained, assertion corrected; no provider request or source change was made."
+  },
+  "documentation_acceptance": {
+    "source_type": "current code/tests/schema (C)",
+    "status": "verified",
+    "scope": "Independent read-only English/Chinese CLI and CSV contract synchronization",
+    "files": {
+      "docs/cli.zh-CN.md": "2eb312ea542a38b070587f36a77bdb075221653c0c70071a71433808bd35b8cf",
+      "docs/office-csv.zh-CN.md": "5ba60517990d9777692b345f09e08cd2290b01dcf912509e3e2215d006157bda"
+    },
+    "result": "No mismatch in commands, schema upgrades, result selection, limits, lifecycle or export contracts; five existing doc guards passed."
+  },
+  "final_regression_followup": "The result-specific fixed guidance is now included only for requests with normalized result references. Bound report physical payload/manifest/confirmation are unchanged; unselected chat/report recovers252characters of budget. Matching reds/greens and integration evidence are recorded in review-daily-office-delivery-v1.json."
+}

@@ -1,0 +1,19 @@
+# CSV preview and selection
+
+Goal: open one owned CSV as a bounded table in the browser and CLI, explicitly select columns and an inclusive data-row range, and reproduce that selection after reopening.
+
+Approved scope: stage B's first serial slice in [daily office design](../specs/2026-12-11-daily-office-workflow-design.md). Stage A's checklist checkpoint is e9ed87b; Word visual acceptance and the observed cross-breakpoint nested-dialog cancellation defect remain open. They do not alter CSV parsing or source identity; neither stage A nor the milestone is declared complete.
+
+Exclusions: sorting, filtering, deduplication, numerical/date declarations, aggregation, charts, export, durable analysis objects, model calls and database upgrade. Default values remain exact text. Selected table cells do not change the material selected for a provider request.
+
+Completion: strict UTF-8 comma CSV from an immutable owned source; disclose BOM; preserve quoted newlines and whitespace; unique nonblank headers; rectangular rows; 2,000 data rows, 32 columns, 2,048 characters per cell and existing 12 KiB source bound. Content-free errors identify original logical row and column where known. GET previews all columns/rows; POST is a read projection with exact source hash, explicit distinct column indexes and inclusive data-row range. Show original logical row numbers, exact source identity and selection. Both clients reopen the source and reproduce the explicit selection; archive/restart/new-directory restore keep identity. Reject foreign/missing sources, mismatched hashes and unknown parameters. No store writes, consent changes or provider calls. Cancel/close/navigation invalidate late browser responses; errors allow explicit retry.
+
+Exclusive write scope: pocketchat/office_csv.py, pocketchat/office_service.py, pocketchat/office_cli.py, pocketchat/office_static/app.js, pocketchat/office_static/index.html, pocketchat/office_static/style.css, tests/test_office_csv.py, tests/test_office_csv_browser.py, tests/office_p1_browser.cjs, docs/office-csv.md, docs/office-csv.zh-CN.md, docs/cli.md, docs/cli.zh-CN.md, docs/office-web.md, docs/office-web.zh-CN.md, CHANGELOG.md, this contract and docs/review-office-csv-preview-v1.json. All writes serial in the task worktree; no shared queue edit.
+
+Evidence: observed parser/API/CLI RED then GREEN; handler lifecycle RED then GREEN; actual browser on owned CSV; neighboring regression; documentation guards; independent review. Budget: one bounded preview slice within stage B's 4–6 engineering days. Rollback: revert read-only entry points; existing material copies and backups are unchanged.
+
+References: adapt ChatGPT R-G-CTX/R-G-RUN and Claude R-C-CTX/R-CD-ID, synthesis M05/M07, for closed input admission and declared capabilities. M08 supplies no CSV correctness or injection evidence; owned T02 answers and refusals supply parsing evidence. CSV export remains unavailable until its separate safety contract/tests.
+
+Selection contract: zero-based column indexes in requested order; one-based inclusive data rows (header excluded), with original logical CSV row = data row + 1. Header-only input has start=1/end=0 and zero rows. Names are case-sensitive and whitespace-preserving; whitespace-only names are empty. No delimiter, encoding, type or date inference. The selection is a read, not a persisted result; users reapply parameters after reopening.
+
+Observed scope refinement: the real CSV browser reproduced the previously recorded cross-breakpoint Escape failure (CSV and materials dialogs remain modal; Escape keydown arrives but no native cancel event). Defer closing/reopening the background sidebar during any foreground dialog; resynchronize navigation after the last dialog closes. The actual browser regression resizes the open preview and checks Escape and the underlying materials dialog. This repair is required for the preview's cancellation loop.

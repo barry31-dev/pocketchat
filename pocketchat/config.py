@@ -148,7 +148,7 @@ def _profile_record(provider: Dict[str, Any], where: str) -> Dict[str, Any]:
     "this model is free" are different facts and only one of them is true.
     """
     allowed = {
-        "base_url", "model", "api_key_env", "timeout_seconds",
+        "base_url", "model", "wire_api", "api_key_env", "timeout_seconds",
         "max_context_chars", "summary_prefix_chars",
         "input_price_per_million", "output_price_per_million",
         "reasoning_effort_supported", "requires_api_key",
@@ -172,6 +172,9 @@ def _profile_record(provider: Dict[str, Any], where: str) -> Dict[str, Any]:
     base_url = _require_string(provider, "base_url", where)
     if not _URL_PATTERN.match(base_url):
         raise ConfigError("%s: base_url must start with http:// or https://" % where)
+    wire_api = provider.get("wire_api", "chat")
+    if wire_api not in ("chat", "responses"):
+        raise ConfigError("%s: wire_api must be chat or responses" % where)
     requires_api_key = _optional_bool(provider, "requires_api_key", where, True)
     if requires_api_key:
         api_key_env = _require_string(provider, "api_key_env", where)
@@ -194,6 +197,7 @@ def _profile_record(provider: Dict[str, Any], where: str) -> Dict[str, Any]:
             "memory_recall_workspace_id" % where)
     return {
         "base_url": base_url.rstrip("/"),
+        "wire_api": wire_api,
         "model": _require_string(provider, "model", where),
         "api_key_env": api_key_env,
         "timeout_seconds": _optional_int(
@@ -287,7 +291,7 @@ def _profile_record(provider: Dict[str, Any], where: str) -> Dict[str, Any]:
 
 PROFILE_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$")
 _PROFILE_FIELDS = {
-    "base_url", "model", "api_key_env", "timeout_seconds",
+    "base_url", "model", "wire_api", "api_key_env", "timeout_seconds",
     "max_context_chars", "summary_prefix_chars",
     "input_price_per_million", "output_price_per_million",
     "reasoning_effort_supported", "requires_api_key",

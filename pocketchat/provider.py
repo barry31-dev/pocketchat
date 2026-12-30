@@ -208,10 +208,13 @@ def build_payload(messages: List[Dict[str, str]],
     snapshot evidence for a request that did not happen, which is the failure
     this package is built to avoid.
 
-    ``stream`` is pinned false: streaming is not implemented, and a snapshot
-    claiming it was requested would be a lie about what the provider was asked
-    for.
+    Chat payloads start with streaming disabled; callers admitting a streaming
+    turn set it before writing their snapshot. Explicit Responses profiles
+    always request streaming, including CLI turns without a delta callback.
     """
+    if config.get("wire_api", "chat") == "responses":
+        from .provider_responses import build_responses_payload
+        return build_responses_payload(messages, config)
     payload = {
         "model": config["model"],
         "messages": messages,
@@ -377,14 +380,20 @@ def complete(messages: List[Dict[str, str]], config: Dict[str, Any],
         payload["stream"] = True
     body = canonical_bytes(payload)
 
+    responses_api = config.get("wire_api", "chat") == "responses"
+    endpoint = _completions_url(config["base_url"])
+    if responses_api:
+        base = config["base_url"].rstrip("/")
+        endpoint = base if base.endswith("/responses") else base + "/responses"
+    streaming = payload.get("stream") is True
     request = urllib.request.Request(
-        _completions_url(config["base_url"]),
+        endpoint,
         data=body,
         method="POST",
         headers={
             "Content-Type": "application/json",
             "Authorization": "Bearer %s" % api_key,
-            "Accept": "text/event-stream" if on_delta is not None else "application/json",
+            "Accept": "text/event-stream" if streaming else "application/json",
         },
     )
 
@@ -397,6 +406,10 @@ def complete(messages: List[Dict[str, str]], config: Dict[str, Any],
             if check is not None:
                 check()
             status_code = int(getattr(response, "status", 0) or 0)
+            if responses_api and "text/event-stream" in (
+                    response.headers.get("Content-Type") or ""):
+                from .provider_responses import read_responses_stream
+                return read_responses_stream(response, status_code, on_delta, check, api_key)
             if on_delta is not None and "text/event-stream" in (
                     response.headers.get("Content-Type") or ""):
                 return _stream_response(response, config["model"], status_code,
@@ -454,6 +467,9 @@ def complete(messages: List[Dict[str, str]], config: Dict[str, Any],
     except OSError as exc:
         raise ProviderError("io_error", "request failed: %s" % exc)
 
+    if responses_api:
+        from .provider_responses import parse_responses_body
+        return parse_responses_body(raw, status_code, api_key)
     return _parse_response(raw, status_code, config, api_key)
 
 

@@ -138,7 +138,10 @@ def report_document(store, cid, aid):
             comparison = dict(base_version_id=selected['predecessor'], changes=[dict(
                 kind=kind, before=previous[i:j], after=blocks[k:l])
                 for kind, i, j, k, l in matcher.get_opcodes()])
-        return dict(schema_version=SCHEMA, conversation_id=cid, version_id=aid,
+        result = dict(schema_version=SCHEMA, conversation_id=cid, version_id=aid,
                     predecessor=selected['predecessor'],
                     content_sha256=hashlib.sha256(selected['content'].encode('utf-8')).hexdigest(),
                     sources=selected['sources'], blocks=blocks, comparison=comparison)
+        if 'analysis_refs' in selected:
+            result['analysis_refs'] = selected['analysis_refs']
+        return result

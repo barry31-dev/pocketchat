@@ -5,6 +5,13 @@
 [formats.zh-CN.md](formats.zh-CN.md)；凭据与证据的安全规则见
 [security.zh-CN.md](security.zh-CN.md)。README 保留概览与快速上手。
 
+可在配置文件的 profile 中设置 `"wire_api": "responses"`，显式使用仅文本的 Responses
+端点。省略此字段或设置为 `"chat"` 时，沿用 Chat Completions 协议。此选项同时适用于
+`chat`、`run` 和办公 profile 选择器。Responses 始终请求流式响应，并等待完成终态事件，
+非交互 CLI 也一样。请求以 `store: false` 发送完整选中的本地上下文；重开后从已保存的
+本地会话接续。此模式拒绝 provider 工具。凭据仍通过既有环境变量字段配置，不得把密钥
+写入 URL、模型名或请求正文。
+
 ## Automation JSON
 
 `init`、`run`、`chat`、`branch`、`checkpoint`、`rewind`、`show`、`context`、`export`
@@ -865,18 +872,20 @@ pending/unknown/blocked 返回 1；拒绝输入返回 2。观察契约见
 
 子命令及参数以[英文手册 Office 节](cli.md#office--shared-browsercli-workspace-p1-foundation)
 为完整语法来源：会话 `conversations create/list/show/rename`；文本资料 `materials add`；
-单次普通聊天 `chat`；报告 `report create/revise`、只读结构与变化 `report inspect`；回执与停止 `runs show/stop`；
+单次普通聊天 `chat`；报告 `report create/revise`、只读结构与变化 `report inspect`、人工核对 `report review`；回执与停止 `runs show/stop`；
 指定不可变版本 `export --format md|docx --out ...`；`backup --out ...`；
 `restore --from ...`（`--data-dir` 必须是不存在的新目录）。
 
 聊天／报告创建或修订首次不带 `--confirm` 只生成预览，不请求模型。检查模型、端点、历史、资料和
-问题后，用**原参数及 request ID** 加 `--confirm 返回的摘要` 发送。确认绑定请求、上下文、
-资料／前序版本及模型配置；变化后旧确认拒绝。保留原参数、ID、摘要直到回执明确；
+问题后，用**原参数及 request ID** 加 `--confirm 返回的摘要` 发送。重复 `--source SID` 可选择
+多份资料；schema 8 的报告还接受重复的 `--analysis RESULT_ID`，选择本会话已保存的 CSV
+结果。确认绑定精确 request ID／内容、归一化后的来源／结果引用、前序版本、当前历史及
+模型配置；变化后旧确认拒绝。保留原参数、ID、摘要直到回执明确；
 相同请求恢复原运行，不重复调用，内容不同则拒绝。`unknown` 不自动重放。
 `runs stop` 的 `stopping` 不等于线程已退出，应继续查 `runs show`。
 
 无服务时，模型请求需要显式配置；连接服务时不得覆盖其配置。只读、导入、导出、备份恢复
-无需模型配置。本检查点是单次命令，不是交互式办公 REPL。
+无需模型配置。这些单次命令与下文的交互式办公入口并存。
 
 `--json` 输出单个 `pocketchat-office-cli.v1` 对象，含 `ok` 与 `result` 或 `error`；
 命令错误不向 stderr 混入诊断。退出码 0 为成功／尚未发送的预览；1 为已知运行失败、取消、
@@ -888,7 +897,8 @@ stderr 与退出码 2。输出不含发现令牌；预览与备份仍含用户�
 降级。既有网页及旧 CLI 不因此禁用。Word 输出沿用可选 `office` 依赖，仍不接受 PDF/DOCX
 输入。备份含义和排除范围见[格式说明](formats.zh-CN.md)。
 Markdown 报告导出会在原样正文前附上所选不可变版本 ID 和会话来源映射（引用标签、来源
-ID、名称与 SHA-256）；CLI 与浏览器下载使用相同字节。
+ID、名称与 SHA-256）。保存了结果引用的版本还包含相应 manifest 和完整精确结果附录；
+CLI 与浏览器下载使用相同字节。
 Word 导出在文档 identifier 属性和可见的 `Report version:` 行中记录同一版本 ID；
 不承诺 Word ZIP 文件逐字节稳定。
 Word 导出将简单矩形管道表格（2–8 列、最多 2048 个单元格）、无缩进的平面项目／
@@ -923,19 +933,25 @@ Word 使用固定 Letter 版式、文稿标题页眉和原生页码。阅读器�
 pocketchat office --data-dir PRIVATE_DIR models
 pocketchat office --data-dir PRIVATE_DIR models --select PROFILE
 pocketchat office --data-dir PRIVATE_DIR interactive
+# 无服务时显式加载既有 profile；运行中的服务拥有自己的配置。
 pocketchat office --data-dir PRIVATE_DIR --config config.json --profile PROFILE interactive
 ```
 
 只列出／选择显式加载的既有 profile，不探测端点、不调用模型、不添加凭据或工具／fallback。
-选择归当前工作区写入者，只影响新请求；请求或线程仍在飞时拒绝切换。重启仍读取显式配置，
+列表显示 profile、模型、安全的 provider 端点和办公聊天／报告能力。选择归当前工作区写入者，
+只影响新请求；请求或线程仍在飞时拒绝切换。重启仍读取显式配置，
 本选择不是新的全局持久配置；网页版运行时不能用 CLI config/profile 覆盖它。
 
 普通文本行仅追加到当前**未发送草稿**，回车不发送。命令为 `/new TITLE`、`/open CID`、`/list`、
-`/draft`、`/materials`、`/import PATH`、`/sources ID…`、`/chat`、`/report`、`/revise VERSION`、
+`/draft`、`/materials`、`/import PATH`、`/sources ID [ID…]`、`/analyses [ID…|none]`、`/chat`、`/report`、`/revise VERSION`、
 `/models`、`/model PROFILE`、`/send`、`/recover`、`/stop`、`/export VERSION md|docx PATH`、`/quit`。
 资料导入与指定版本导出复用既有大小／格式和目标不覆盖门禁，不授予模型任意文件访问。
+单独输入 `/analyses` 列出已保存的结果。先用 `/report` 或 `/revise VERSION` 选择报告模式，
+再用 `/analyses ID [ID…]` 选择归属明确的精确结果描述符，不会发送请求。`/analyses none`
+清除显式选择，`/chat` 清除显式结果引用。历史中已披露的继承引用仍会出现在后续报告预览中；
+清除草稿不会改写历史。
 
-`/send` 展示实际历史、资料／消息、端点、模型与内容绑定哈希，输入**完整哈希**才发送。
+`/send` 展示实际历史、显式选中及继承的资料／消息、端点、模型与内容绑定哈希，输入**完整哈希**才发送。
 不匹配、EOF 或确认时 Ctrl+C 都保留草稿不发送。确认后先保存 pending 再请求；重开不重放。
 `/recover` 只 GET 精确 request ID 回执并核对会话和内容；不存在／unknown 仍保留 pending，
 不视作可以再调用。只有当前已鉴权写入者明确返回 `request_not_accepted`（陈旧预览，
@@ -1038,6 +1054,21 @@ envelope 的 result 为 `pocketchat-report-document.v1`：`conversation_id`、`v
 仍可原样预览／导出；不新增运行、不改正文／schema／备份格式。重开及恢复到新目录重建
 相同模型。网页 **Structure & changes** 使用同一读取；[模型及限制](office-text-subset.md#inspect-structure-and-actual-saved-version-changes)。
 
+### 人工核对已保存报告
+
+`pocketchat office --data-dir PRIVATE_DIR --json report review --conversation CID --version VERSION_ID`
+只读准确的已完成报告。`pocketchat-report-review.v1` 包含 `conversation_id/version_id/content_sha256`、
+冻结的 `sources`、完整原始资料 `materials`、人工核对说明 `notice` 和五项 `checks`：日期、负责人、
+数字、结论以及需求与已确认能力／已完成结果。每项有 `id/label/guidance`；资料行在来源身份之外含完整 `text`。
+schema 8 的报告若保存了 CSV 引用，还返回 `analysis_refs` 和完整的
+`analyses: [{reference,document}]`，单独展示该精确版本冻结的范围、步骤、摘要、结果表及
+原始行来源，不与人工核对勾选混为一谈。
+
+它不进行事实认证、不调用模型、不修改草稿，也不写入核对状态。网页勾选只在当前预览存在，
+关闭或切换即清除，不进入报告或导出。缺少或摘要不匹配的资料会拒绝且不回传正文；历史和
+归档版本在重开、恢复到新目录后可读。无需模型配置、request ID 或发送确认；成功退出 0、
+拒绝退出 2，沿用 CLI envelope，JSON stderr 为空。交互式 REPL 可导出历史，核对使用上述单命令。
+
 ### 定点改写一个已保存报告块
 
 先用 `report inspect` 查看最新报告，选择非 separator 块。每个工作区显式执行一次
@@ -1086,3 +1117,88 @@ pocketchat office --data-dir PRIVATE_DIR report create --conversation CID --requ
 `report revise --version`，沿用指定版本、来源继承、恢复和导出。交互式 office CLI 可
 接续／导出，模板编写使用上述单命令。缺失事实留空是模型要求，不是事实核验；
 邮件只生成草稿。见[契约和限制](office-writing-briefs.md)。
+
+### 本地 CSV 工作台
+
+`office csv` 在本地预览、计算、重开和导出一份归属明确的 CSV，无需 provider 配置，
+不发送模型请求。工作区选项放在 `csv` 之前；沿用 `pocketchat-office-cli.v1` JSON
+envelope 和退出码。交互式办公 REPL 不编写计算步骤。
+
+```sh
+pocketchat office --data-dir PRIVATE_DIR --json csv preview --conversation CID --source SID
+pocketchat office --data-dir PRIVATE_DIR --json upgrade --analyses
+pocketchat office --data-dir PRIVATE_DIR --json csv run \
+  --conversation CID --source SID --source-sha256 SOURCE_SHA256 \
+  --column 0 --column 1 --row-start 1 --row-end 6 --types text,decimal \
+  --step-json '{"op":"deduplicate","columns":[0,1]}' \
+  --step-json '{"op":"group","columns":[0],"value_column":1}' \
+  --chart bar --x 0 --y 3 --unit '' --request-id csv-t01-1
+pocketchat office --data-dir PRIVATE_DIR --json csv list --conversation CID
+pocketchat office --data-dir PRIVATE_DIR --json csv show --conversation CID --result RESULT_ID
+pocketchat office --data-dir PRIVATE_DIR --json csv recover --conversation CID --request-id csv-t01-1
+pocketchat office --data-dir PRIVATE_DIR --json csv export-preview --conversation CID --result RESULT_ID
+pocketchat office --data-dir PRIVATE_DIR csv export --conversation CID --result RESULT_ID --format csv --confirmation CONFIRMATION_SHA256 --out result.csv
+pocketchat office --data-dir PRIVATE_DIR csv export --conversation CID --result RESULT_ID --format svg --out chart.svg
+```
+
+指定范围的预览须同时提供来源摘要、可重复的从零开始 `--column` 索引，以及从 1 开始、
+包含首尾的数据行范围。`run` 始终要求显式范围、逗号分隔的 `--types` 和稳定的
+`--request-id`，调用后立即执行。重复 `--step-json` 最多八次，使用封闭的筛选、稳定排序、
+去重和分组操作。每一步及可选图表均使用当时输出表的列索引。`--chart bar|line` 要求
+`--x` 和声明为 decimal 的 `--y`；`--unit` 显式填写，可为空。不需要图表时省略全部图表选项。
+
+保存要求 schema 7 或 8；schema 2/3/4 先普通 `upgrade`，再 `upgrade --analyses`。
+此显式升级先验证已持久保存的备份，再更改 schema 5 或 6，并保留既有定点块修订能力。
+预览本身不升级、不写入；输出 schema 仍为 `pocketchat-csv-preview.v1`。保存的结果不可变，
+包含精确来源／范围、类型、步骤、表格、原始行来源及摘要，每会话最多 250 份。
+
+保存中断或结果未知时，保留 request ID 和精确参数。`recover` 只读；查询不可用不代表
+计算已取消。确认无结果后，可显式用相同 `run` 参数及 request ID 再计算。相同已保存请求
+返回原结果；相同 ID 配不同内容则拒绝。归档阻止新计算，允许读取、恢复及导出。备份恢复
+到新目录时保留结果身份，不重放请求。
+
+CSV 导出必须先 `export-preview`，再提交其精确 `confirmation`，即使没有单元格发生变化
+也一样。导出生成适合办公软件读取的值副本，不改来源／结果；SVG 要求已保存图表，
+不使用 CSV 确认。扩展名须匹配 `--format`，目标为私有新文件，绝不覆盖。完整的类型、
+算术、限制、恢复、转义规则及 T01 样例见 [CSV 工作台](office-csv.zh-CN.md)。
+
+### 选择已保存的 CSV 结果用于报告
+
+`upgrade --analyses` 启用计算结果保存后，再通过独立的已验证备份升级启用 schema 8
+结果引用：
+
+```sh
+pocketchat office --data-dir PRIVATE_DIR --json upgrade --analysis-reports
+pocketchat office --data-dir PRIVATE_DIR --json report create \
+  --conversation CID --prompt 'Explain these exact totals and their scope.' \
+  --analysis RESULT_ID --analysis SECOND_RESULT_ID --request-id report-results-1
+pocketchat office --data-dir PRIVATE_DIR --json report revise \
+  --conversation CID --version VERSION_ID --prompt 'Clarify this paragraph.' \
+  --block BLOCK_ID --analysis RESULT_ID --request-id report-results-2
+```
+
+此升级只接纳 7 → 8，先持久保存、验证、回读升级前备份并同步目录。已为 8 时不重复升级。
+既有 CSV 计算和定点块修订仍可使用；普通 `upgrade` 不启用这两项能力。新工作区仍为
+schema 5。schema 7 写入者拒绝 8；退回旧程序须把已验证的升级前备份恢复到新目录，
+不能原地降级。
+
+每个重复的 `--analysis` 在普通预览／`--confirm HASH` 流程前，解析为归属明确的精确结果
+不可变 ID 及输入／输出摘要。它只适用于报告，允许选择已有较新计算时的历史结果，也可与
+一个精确 `--block` 目标一起使用。新修订仍须针对最新活动版本。未知、跨会话、缺失、
+被改动或显式重复的结果均拒绝；不支持 latest 别名或调用者自带表格。选择结果不会自动
+选择原始 CSV；只有需要同时发送完整来源时才添加 `--source SOURCE_ID`。
+
+预览返回 `analysis_refs` manifest 和 `explicit_analysis_ids`；精确 provider 消息包含
+完整不可变结果文档。先保留活动历史和前序版本的引用，再加入显式选择。稳定的 `A1`／
+`A2` 引用号按结果保存顺序分配。归一化后的来源和结果合计最多八项，完整来源文本加规范
+结果文档最多 48 KiB；一般上下文限制也继续适用。超限直接拒绝，不截取内容。确认前检查
+精确文档，区分显式选择与继承资料。内容变化使确认失效；结果未明的发送保留原 request ID、
+wire 和哈希用于回执恢复，不自动重放。
+
+`report inspect` 展示指定已保存版本的精确结果 manifest；`report review` 还返回完整
+结果文档和表格。Markdown 导出附完整规范结果文档；Word 导出附可见身份、来源及精确
+表格，已保存的模型正文保持不变。不嵌入图表图片，需要时单独导出既有 SVG。人工事实
+核对勾选不认证模型说法。归档允许读取／导出并拒绝写入；不提供来源／结果／报告数据
+删除。schema 8 的备份恢复使用 `pocketchat-office-backup.v5`，在新目录保留归属绑定，
+不含 UI 草稿、配置和传输凭据。见[网页和 CLI 流程](office-csv.zh-CN.md#在报告中使用精确的已保存结果)
+及[封闭格式](formats.md#office-report-analysis-references-database-schema-8)。

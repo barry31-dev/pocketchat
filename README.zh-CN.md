@@ -15,6 +15,17 @@ pocketchat web --config ./pocketchat.json --data-dir ~/.pocketchat/office
 后文旧 CLI-only 表述不再限制本次明确批准的本地网页切片；不引入远程服务或多 Agent。
 离线演示不等于真实模型效果已验收，也不是正式发布。
 
+本地 [CSV 工作台](docs/office-csv.zh-CN.md) 可预览已保存的 UTF-8 表格，显式声明列类型，
+再筛选、稳定排序、去重和分组统计；运算不向模型发送数据。执行
+`office upgrade --analyses`，通过备份校验后启用不可变结果存储。网页与
+`office csv` 共用精确结果、按请求 ID 恢复、固定图表和逐项预览的办公安全 CSV 副本。
+再显式执行 `office upgrade --analysis-reports`，通过另一份已校验备份后启用
+schema 8 的报告结果引用。网页可选择一个确切的已保存结果，CLI 可向 `report create`
+或 `report revise` 重复添加 `--analysis RESULT_ID`；先查看显式选择和继承的完整结果文档，
+再确认发送。每个报告版本保留自己的来源、范围、配方、摘要哈希与精确表格，供人工
+事实核对及 Markdown/Word 导出。原始 CSV 只有另行选作资料时才会发送。这些契约
+不代表已完成 Excel 等原生表格软件验收。
+
 
 v1.2 源码候选准备与精确产物验收见[发布候选说明](docs/release-1.2.zh-CN.md)。
 发布事实只看[发布台账](docs/release-ledger.md)；源码和离线 fixture 成功不认证真实

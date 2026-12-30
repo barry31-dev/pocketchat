@@ -98,6 +98,10 @@ class HTTPTests(unittest.TestCase):
         status, headers, raw = self.request('GET', '/')
         self.assertEqual(status, 200)
         self.assertIn("default-src 'self'", headers['Content-Security-Policy'])
+        policy = headers['Content-Security-Policy']
+        self.assertIn("img-src 'self' data: blob:", policy)
+        self.assertIn("script-src 'self';", policy)
+        self.assertIn("object-src 'none';", policy)
         self.assertNotIn(b'<script src="http', raw)
         self.assertEqual(self.request('GET', '/api/conversations?token=bad')[0], 400)
 

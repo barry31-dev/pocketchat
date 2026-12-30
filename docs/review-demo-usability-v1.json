@@ -1,0 +1,118 @@
+{
+  "schema": "pocketchat-review-record.v1",
+  "paths": [
+    "CHANGELOG.md",
+    "docs/demo-usability.md",
+    "docs/review-demo-usability-v1.json",
+    "pocketchat/office_static/app.js",
+    "tests/office_p1_browser.cjs",
+    "tests/test_office_chat_feedback.py"
+  ],
+  "changed_paths": [
+    "CHANGELOG.md",
+    "docs/demo-usability.md",
+    "docs/review-demo-usability-v1.json",
+    "pocketchat/office_static/app.js",
+    "tests/office_p1_browser.cjs",
+    "tests/test_office_chat_feedback.py"
+  ],
+  "categories": [
+    "docs",
+    "python-tools"
+  ],
+  "tier": "medium",
+  "review_depth": "standard",
+  "rounds": 1,
+  "round_decision": "review",
+  "candidate_base": "d3a9e3a8aa035e664b6c386ef87c55ae5233559b",
+  "commit_or_candidate_sha": "self",
+  "contract": "docs/demo-usability.md",
+  "scope": "Existing conversation-bound failure/retry and copy feedback; no new capability, interface, provider or storage format.",
+  "authority": {
+    "kind": "agent-delegated",
+    "basis": "The user requested testing, usability and interaction improvements without new features; AGENTS delegates bounded maintenance slices."
+  },
+  "review_status": "approved",
+  "reviewer": "Independent read-only predecessor technical review; exact historical ef08378 app/harness replay on 2026-12-30",
+  "findings": [
+    {
+      "id": "FEEDBACK-NAVIGATION",
+      "severity": "major",
+      "status": "fixed",
+      "fingerprint": "previous-conversation-failure-retry-overwrites-destination-draft",
+      "reason": "Failing real-handler cases proved stale notices and retry callbacks crossed conversation ownership. Successful readback now clears the old notice; retry retains its original conversation and refuses archives. Failed navigation preserves the current draft and feedback."
+    },
+    {
+      "id": "FEEDBACK-CLIPBOARD-UNAVAILABLE",
+      "severity": "minor",
+      "status": "fixed",
+      "fingerprint": "missing-or-synchronous-clipboard-error-escapes-promise-catch",
+      "reason": "The red case raised TypeError before the original promise catch. Async try/catch now handles absent APIs, synchronous throws and rejected writes; exact saved text is retained."
+    },
+    {
+      "id": "FEEDBACK-CLIPBOARD-OWNERSHIP",
+      "severity": "minor",
+      "status": "fixed",
+      "fingerprint": "delayed-copy-overwrites-other-conversation-notice",
+      "reason": "Red then green cases verify delayed success and failure do not replace another conversation's notice. Chrome also verified delayed success after a real conversation switch."
+    }
+  ],
+  "reviewed_evidence": [
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "macOS 27.0 arm64, CPython 3.9.6, Node 22.23.4, Chrome 159.0.8154.113; owned loopback fixtures only",
+      "result": "Seven targeted handler cases changed from 3 passed / 4 failed to 7 passed; all 87 handler cases pass. Final full suite: 2160 tests in 214.092 seconds, OK with one runtime-inapplicable skip. Ruff, build, outside-source wheel install/version/help and installed runtime asset identity passed."
+    },
+    {
+      "source_type": "local run (V)",
+      "status": "verified",
+      "scope": "Default existing office browser journey, eleven composer journeys, targeted repair probe and separate prepared demo",
+      "result": "Chat, materials, revisions, historical Markdown/Word exports, search, archive/restore, receipt recovery, backup/restore, branches, consent, Stop/retry and repaired feedback passed; no page errors. Repair probe failure notice was injected; no upstream-provider failure is claimed."
+    },
+    {
+      "source_type": "current code/tests/schema (C)",
+      "status": "verified",
+      "scope": "Primary-agent diff, confirmation, draft, archive and rollback review",
+      "result": "Changes stay in existing UI handlers, preserve failed-navigation feedback, retain explicit consent and do not dispatch from retry or copy. Self-review is not independent approval."
+    }
+  ],
+  "runtime_asset_sha256": "453bebe4f32900327a6be81bead9e24f03d1f0cd8258de147ab47b0a2ee3cd37",
+  "private_evidence_hashes": {
+    "final-suite.log": "62f48213a918c067a79e0dfb73fae61b2f1b394a916479feb051730c9bf6a82c",
+    "handler-regressions.log": "aaa91dc95511f0512e278ad8d0d6a7c83bd197b5b4c19a9bc21e6f4565b098bb",
+    "feedback-browser-result.json": "550376ba830624b53e9f6edaaa6890462ddbe2e10d76ad8b8fef858347f47f06",
+    "p1-browser-result.json": "f0c3245cf6a7b8b60acd1da897f3413801a228a7494133a57a37c463d197e85a",
+    "composer-result.json": "8c57b40909fcbb4639678be379cb1d1192538c50e0ea178c4b40eaf1d37c6ffb",
+    "build.log": "830a39f3db1ceba795a801fef69a8faad7bc7717a5eb139a110b25d7af4155ee",
+    "install-smoke.log": "81f8730b3e55eb52cff1aef387cb00bdb0599f2838bc0913023d4d6e87b3d85b"
+  },
+  "security_and_rollback_review": "Existing APIs, auth, consent, receipt locks and data formats are unchanged. Retry restores a draft without sending; stale and archived retry refuses. No real user data, credentials or external model was used. Revert this commit; no migration. Raw logs, launch tokens and captures stay outside Git.",
+  "independent_review": {
+    "source_type": [
+      "current code/tests/schema (C)",
+      "local run (V)"
+    ],
+    "status": "verified",
+    "scope": "Exact ef083787cf15ec97d40dedbfd163b4b723daa093 feedback implementation and historical app/harness, independently read from Git",
+    "result": "No open finding. All seven independently replayed feedback cases passed; app SHA-256 retained below. Later representative real-route browser retry ownership also passed; see review-office-responses-v1.json. Original failed delegation attempts remain historical, not a current service block."
+  },
+  "unverified_scope": [
+    "General model quality beyond representative recorded xingchigpt chat/report samples",
+    "Safari/Firefox, native OS IME and Linux/Windows browser execution",
+    "Microsoft Word, native PDF and exact WPS font substitutions; supported WPS samples passed separately",
+    "Exact final candidate CI and main integration pending; see review-daily-office-continuation-v1.json"
+  ],
+  "publication_status_source": "docs/release-ledger.md",
+  "historical_independent_review": {
+    "source_type": "current code/tests/schema (C)",
+    "status": "not run",
+    "scope": "Independent fresh-context technical review required for integration",
+    "result": "Three requested read-only child agents were rejected with HTTP 403 subagent_disabled. Zero delegated tasks completed; no four-agent or independent-review completion is claimed. Integration remains pending."
+  },
+  "later_acceptance": {
+    "responses": "review-office-responses-v1.json",
+    "csv_and_report": "review-office-analysis-report-v1.json",
+    "scope": "Later evidence supplements the unchanged original repair checkpoint; it does not relabel its fixture calls as real provider calls."
+  }
+}
